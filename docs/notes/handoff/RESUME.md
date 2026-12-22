@@ -6,7 +6,10 @@ described below. C (GST bills) and the challenge set are finished and frozen.
 ## State
 - No real Patram result has been scored yet. The fit queue (658 calls) has not run. Calibrate and test are untouched.
 - Main is WIP: B's proof gate is in, with 10 tests failing (listed in B.md). The eval, reader and app tests were not run on that code.
-- The review app is being built by the Neon agent. A snapshot is on the branch `backup/app-wip`.
+- The review app (Neon agent) is finished and on main (`78e8d66`): `app/`, `tests/test_app_*.py`. Its agent reports 10 of 10 app tests passing on
+  pakka-vm. Nobody else has reviewed it yet, and it has not run on real Patram answers. It builds `Config(today=...)` itself; B asks for
+  `Config.live()`. The branch `backup/app-wip` is an older snapshot and can go.
+- First GPU/CPU check, 27 of 40 calls: 4 of 108 fields differ (3.7%), above the limit of about 1%. See A.md.
 
 ## Frozen sets
 | Set | Size | Hash |
