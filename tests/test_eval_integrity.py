@@ -162,6 +162,19 @@ def test_a_gst_split_is_used_only_when_its_author_marked_it_final(tmp_path, monk
         truth.check_final("gst", "fit")
 
 
+def test_test_pages_are_queued_only_when_asked_for(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(collect, "collect", lambda names, tier, roles, *a: asked.append(list(roles)) or {})
+    collect.main(["--tier", "S", "--cache", str(tmp_path)])
+    collect.main(["--tier", "S", "--cache", str(tmp_path), "--roles", "test"])
+    assert asked == [["fit", "calibrate"], ["test"]]
+
+
+def test_a_test_only_set_leaves_no_trace_before_its_turn(tmp_path):
+    assert collect.collect(["challenge"], "S", ("fit", "calibrate"), tmp_path / "cache", tmp_path / "jobs") == {}
+    assert not list(tmp_path.iterdir())
+
+
 def test_nothing_from_an_unfrozen_test_set_is_queued(site):
     config.FROZEN.unlink()
     with pytest.raises(IntegrityError, match="not frozen"):
@@ -202,7 +215,7 @@ def test_collect_refuses_other_pixels(released):
 
 
 def test_public_test_sets_are_the_frozen_ones():
-    for name in ("cord", "dude", "gst"):
+    for name in truth.LOADERS:
         truth.check_frozen(name)
         for tier in ("S", "M", "L"):
             truth.load(name, tier)

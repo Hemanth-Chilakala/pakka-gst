@@ -4,7 +4,7 @@
     python -m pakka.reader.batch jobs --backend cuda --model WEIGHTS       # answer the queue
     (repeat both until nothing is missing: the crop re-reads depend on the first answers)
 
-    python -m evals.collect --tier S --roles fit calibrate       # everything except the test set
+    python -m evals.collect --tier S --roles test        # only after the policy is frozen; never queued by default
     python -m evals.collect --check                      # recompute the released evidence and compare
 
 Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE (default ~/data/gst, bench/challenge).
@@ -173,6 +173,8 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
         for role in roles if name == "gst" else ():
             truth.check_final(name, role)
         pages = truth.load(name, tier, roles)
+        if not pages:                                # the challenge set has test pages only
+            continue
         if name == "cord":
             unpack_cord({p.doc_id for p in pages})
         with ProcessPoolExecutor(workers) as pool:
@@ -237,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tier", choices=["S", "M", "L"], default=config.DEFAULT_TIER)
     ap.add_argument("--only", nargs="+", choices=list(truth.LOADERS))
-    ap.add_argument("--roles", nargs="+", choices=config.ROLES, default=list(config.ROLES))
+    ap.add_argument("--roles", nargs="+", choices=config.ROLES, default=["fit", "calibrate"])
     ap.add_argument("--jobs", type=Path, default=Path("jobs"))
     ap.add_argument("--cache", type=Path, default=config.CACHE)
     ap.add_argument("--workers", type=int, default=3)
@@ -252,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     if any(w for _, w in state.values()):
         print(f"\nAnswer the queue, then run this again:\n  python -m pakka.reader.batch {a.jobs} --backend cpu --model WEIGHTS")
         return 3
-    if set(a.roles) == set(config.ROLES):
+    if "test" in a.roles:
         set_tier(a.tier, a.cache)
     return 0
 
