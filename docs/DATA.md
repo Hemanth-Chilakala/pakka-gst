@@ -78,7 +78,7 @@ family or identical page appears in two roles.
 | S    | challenge | 0 / 0 / 40                    | 240   | 0.5M         | 0.2M                | 57k           | ±6.4             | ±2.3                | 11.5%                   |
 | S    | dude      | 30 / 40 / 60 x 2 questions    | 705   | 1.8M         | 0.4M                | 14k           | ±7.9             | ±3.0                | 7.9%                    |
 | S    | cord      | 30 / 40 / 50                  | 530   | 0.8M         | 0.4M                | 69k           | ±6.8             | ±2.2                | 9.3%                    |
-| M    | gst       | 150 / 400 / 168               | 3,758 | 6.5M         | 4.0M                | 838k          | ±4.6             | ±1.5                | 8.4%                    |
+| M    | gst       | 150 / 400 / 252               | 4,262 | 7.4M         | 4.4M                | 957k          | ±3.6             | ±1.2                | 5.7%                    |
 | M    | challenge | 0 / 0 / 40                    | 240   | 0.5M         | 0.2M                | 57k           | ±6.4             | ±2.3                | 11.5%                   |
 | M    | dude      | 60 / 80 / 120 x 2 questions   | 1,408 | 3.7M         | 0.9M                | 27k           | ±6.3             | ±2.2                | 4.0%                    |
 | M    | cord      | 60 / 80 / 100                 | 1,060 | 1.5M         | 0.9M                | 138k          | ±4.5             | ±1.5                | 4.8%                    |
@@ -90,7 +90,8 @@ family or identical page appears in two roles.
 The last three columns are the half-width of the 95% interval for coverage, the same for the unsafe accept rate, and the one-sided 95% upper bound if no unsafe
 accept is seen. They are a forecast from simulated documents, not a result. They assume 60% coverage, 2% unsafe among accepted, a correlation of 0.1 between
 fields of one document and 25% of fields read again. "Page reuse" counts the image once per page, which the local engine does. GST test pages are three
-versions of one bill, so S, M and L hold 28, 56 and 84 independent bills.
+versions of one bill. Intervals resample bills, not pages: 28 bills in S, all 84 in M and L. If fields of one bill go wrong together more often than
+assumed (correlation 0.3), the half-widths for 84 bills grow from 3.6 to 5.9 points for coverage and from 1.2 to 1.8 points for the unsafe rate.
 
 **What the public sets cannot show.** Certifying a 2% limit with no unsafe accept at all takes 149 documents at 100% coverage and 247 at 60%. The S and M
 calibration parts of DUDE and CORD are smaller, so their thresholds will be labelled "not certified". Only the GST set has the 400 bills planned for this.

@@ -211,7 +211,7 @@ def test_public_test_sets_are_the_frozen_ones():
 def test_tiers_are_nested():
     for name in ("cord", "dude", "gst"):
         small, mid, large = ({(p.role, p.doc_id, f) for p in truth.load(name, t) for f in p.fields} for t in "SML")
-        assert small < mid < large
+        assert small < mid <= large and (mid < large or name == "gst")       # M already holds the whole GST set
 
 
 def test_gst_intervals_resample_bills_not_pages():
@@ -219,7 +219,7 @@ def test_gst_intervals_resample_bills_not_pages():
     from evals.frame import build
     from evals.summary import Scorer
 
-    for tier, bills in (("S", 28), ("M", 56), ("L", 84)):
+    for tier, bills in (("S", 28), ("M", 84), ("L", 84)):
         pages = truth.load("gst", tier, ("test",))
         s = Scorer(build("gst", 12, pages, {p.doc_id: {"rows": []} for p in pages}), 10)
         assert (len(pages), s.n, s.w.shape) == (3 * bills, bills, (10, bills)) and (s.w.sum(1) == bills).all()

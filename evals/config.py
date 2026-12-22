@@ -24,7 +24,7 @@ DEFAULT_TIER = "S"
 # Pages per role. GST pages are taken in the order given by the benchmark, so every prefix is balanced.
 TIERS = {
     "gst": {"S": {"fit": 60, "calibrate": 150, "test": 84},
-            "M": {"fit": 150, "calibrate": 400, "test": 168},
+            "M": {"fit": 150, "calibrate": 400, "test": 252},
             "L": {"fit": 150, "calibrate": 400, "test": 252}},
     "challenge": {t: {"test": 40} for t in "SML"},     # always whole; a policy is never fitted on it
     **PUBLIC_TIERS,
