@@ -1,0 +1,7 @@
+infra/ssh_config
+infra/known_hosts
+.env
+*.secret
+__pycache__/
+.venv/
+cache/tmp/
