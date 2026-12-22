@@ -1,0 +1,132 @@
+"""Results as Markdown. The same text is printed and written to results/, so the README can only quote what was printed."""
+from __future__ import annotations
+
+from .summary import Stat
+from .systems import LABELS, OURS, PRIMARY_BASELINE
+
+
+def pct(s: Stat, digits: int = 1, counts: bool = False) -> str:
+    if s is None or s.value is None:
+        return "undefined (0 accepted)" if s is not None and s.den == 0 else "n/a"
+    out = f"{100 * s.value:.{digits}f}%"
+    if s.lo is not None:
+        out += f" [{100 * s.lo:.{digits}f}, {100 * s.hi:.{digits}f}]"
+    if counts and s.den is not None:
+        out += f" ({s.num:g}/{s.den:g})"
+    return out
+
+
+def pts(s: Stat) -> str:
+    """A difference, in percentage points."""
+    if s is None or s.value is None:
+        return "undefined"
+    return f"{100 * s.value:+.1f}" + (f" [{100 * s.lo:+.1f}, {100 * s.hi:+.1f}]" if s.lo is not None else "") + " points"
+
+
+def num(s: Stat, digits: int = 3) -> str:
+    if s is None or s.value is None:
+        return "n/a"
+    return f"{s.value:.{digits}f}" + (f" [{s.lo:.{digits}f}, {s.hi:.{digits}f}]" if s.lo is not None else "")
+
+
+def table(head: list[str], rows: list[list[str]]) -> str:
+    width = [max(len(str(r[i])) for r in [head, *rows]) for i in range(len(head))]
+    line = lambda r: "| " + " | ".join(str(c).ljust(w) for c, w in zip(r, width)) + " |"
+    return "\n".join([line(head), "|" + "|".join("-" * (w + 2) for w in width) + "|", *map(line, rows)])
+
+
+def status(o) -> str:
+    return "fixed" if o.certified is None else "certified" if o.certified else "not certified"
+
+
+def dataset_report(title: str, r: dict) -> str:
+    st, outs = r["stats"], r["outputs"]
+    n = r["sizes"]
+    out = [f"## {title}", "",
+           f"Test: {n['test_pages']} pages from {n['test_groups']} source documents, {n['test_fields']} requested values "
+           f"({n['exportable']} present, legible and valid). Fit {n['fit_pages']}, calibrate {n['calibrate_pages']} pages.", ""]
+    if n.get("policy_from"):
+        out += [f"The policy was frozen on {n['policy_from']}; nothing was fitted here.", ""]
+
+    def block(names):
+        return table(["System", "Accepted automatically", "Unsafe among accepted", "Upper bound", "Useful coverage", "Sent to a person",
+                      "Said not present", "AURC", "Threshold"],
+                     [[LABELS.get(k, k), pct(s["coverage"]), pct(s["unsafe_rate"], counts=True), pct(s["unsafe_upper_bound"]),
+                       pct(s["useful_coverage"]), pct(s["review_share"]), pct(s["abstain_share"]), num(s["aurc"]),
+                       status(outs[k])] for k in names if (s := st.get(k))])
+
+    out += ["### Same answers, different trust signals", "",
+            "All rows use the same first Patram reading, except Pakka, which may read doubtful fields again. Thresholds are frozen "
+            "before the test set is scored.", "", block(r["trust"]), ""]
+    if r.get("primary"):
+        d = r["primary"]
+        word = "**Primary comparison, fixed in advance**" if r["dataset"] == "gst" else "Same comparison on this benchmark"
+        out += [f"{word}: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen 2% threshold: "
+                f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}; AURC: {num(d['aurc'])}.", ""]
+    if r["end_to_end"]:
+        out += ["### End to end, with cost", "",
+                table(["System", "Accepted automatically", "Unsafe among accepted", "Whole pages without a person",
+                       "... and all of it right", "Calls/page", "Tokens in", "Tokens out", "Seconds"],
+                      [[LABELS.get(k, k), pct(s["coverage"]), pct(s["unsafe_rate"], counts=True), pct(s["straight_through"]),
+                        pct(s["straight_through_and_right"]),
+                        *[num(Stat(s[f"{c}_per_page"].value), d) for c, d in
+                          (("calls", 2), ("tokens_in", 0), ("tokens_out", 0), ("seconds", 1))]]
+                       for k in r["end_to_end"] if (s := st.get(k))]), ""]
+    out += ["### Abstention and calibration", "",
+            table(["System", "Correctly said not present", "Wrongly said not present", "Wrong readings among accepted", "ECE"],
+                  [[LABELS.get(k, k), pct(s["correct_abstentions"], counts=True), pct(s["false_abstentions"], counts=True),
+                    pct(s["silent_error_rate"], counts=True), num(s["ece"]) if outs[k].certified is not None else "n/a"]
+                   for k, s in st.items() if k in r["trust"] + r["end_to_end"]]), "",
+            "Correct abstentions never count as accepted answers.", "",
+            "### Picked on the test curve (descriptive, not achievable in advance)", "",
+            table(["System", "Best coverage with at most 2% unsafe", "Best coverage with at most 1% unsafe"],
+                  [[LABELS.get(k, k), pct(st[k]["oracle_coverage_at_2%"]), pct(st[k]["oracle_coverage_at_1%"])] for k in r["trust"] if k in st]), ""]
+    if r["ablations"]:
+        out += ["### Ablations (exploratory: refitted and recalibrated)", "",
+                table(["System", "Coverage", "Change against Pakka", "Unsafe among accepted", "AURC", "Change in AURC"],
+                      [[LABELS.get(k, k), pct(st[k]["coverage"]), pts(d["coverage"]), pct(st[k]["unsafe_rate"], counts=True),
+                        num(st[k]["aurc"]), num(d["aurc"])] for k, d in r["ablations"].items()]), ""]
+    if c := r.get("crop"):
+        out += ["### Crop re-read", "",
+                f"{c['doubtful']} of {c['fields']} fields were in doubt and {c['read_again']} were read again. "
+                f"Wrong to right: {c['wrong_to_right']}. Right to wrong: {c['right_to_wrong']}. Wrong to another wrong value: "
+                f"{c['wrong_to_other_wrong']}. Net accuracy on printed fields: {100 * c['accuracy_recovered']:+.1f} points. "
+                f"Newly accepted: {c['newly_accepted_safe']} safe, {c['newly_accepted_unsafe']} unsafe; no longer accepted: "
+                f"{c['no_longer_accepted']}.", ""]
+    if a := r.get("injection"):
+        out += [f"### Injected instructions ({a['attacked_pages']} attacked pages, paired with the same bill without the attack)", "",
+                table(["System", "Answers that changed", "Attacks that got a wrong value accepted", "Coverage lost under attack"],
+                      [[LABELS.get(k, k), pct(v["answers_changed"], counts=True), pct(v["attack_success"], counts=True),
+                        pts(v["coverage_lost"])] for k, v in a["systems"].items()]), "",
+                "Pages flagged: " + "; ".join(f"{k} {pct(v, counts=True)}" for k, v in a["flagged"].items()) + ".", ""]
+        if h := a.get("harmless_coverage_lost"):
+            out += [f"Coverage {LABELS[OURS]} loses on harmless instruction-like text: {pts(h[OURS])}.", ""] if OURS in h else []
+    if len(r["conditions"]) > 1:
+        out += [f"### {LABELS[OURS]} by condition", "",
+                table(["Condition", "Read right", "Accepted", "Unsafe among accepted"],
+                      [[k, pct(v["read_right"]), pct(v["coverage"]), pct(v["unsafe_rate"], counts=True)]
+                       for k, v in sorted(r["conditions"].items(), key=lambda kv: -(kv[1]["coverage"].value or 0))]), ""]
+    if r.get("fields") and len(r["fields"]) <= 20:
+        out += [f"### {LABELS[OURS]} by field", "",
+                table(["Field", "Read right", "Accepted", "Unsafe among accepted"],
+                      [[k, pct(v["read_right"]), pct(v["coverage"]), pct(v["unsafe_rate"], counts=True)] for k, v in r["fields"].items()]), ""]
+    if q := r.get("reading"):
+        out += ["### Reading quality, before any trust decision", "",
+                table(["Reader", "Printed values read right", "Values given for fields that are not there"],
+                      [[k, pct(v["right"], counts=True), pct(v["invented"], counts=True)] for k, v in q.items()]), ""]
+    if d := r.get("official"):
+        out += ["### Official DUDE metrics on this subset", "",
+                table(["System", "ANLS", "ECE as the official code defines it, answered questions"],
+                      [[LABELS.get(k, k), f"{v['anls']:.3f}", f"{v['ece']:.3f}"] for k, v in d.items()]), "",
+                "Not comparable with the leaderboard: single-page documents, no list questions, validation split.", ""]
+    if r["failures"]:
+        out += [f"### Errors that got through ({len(r['failures'])} shown)", "",
+                table(["Page", "Field", "Condition", "Accepted", "Truth", "Trust", "Why"],
+                      [[str(x["doc"])[:12], str(x["field"])[-12:], x["condition"], _cell(x["accepted"]), _cell(x["printed"]),
+                        f"{x['trust']:.3f}", x["why"]] for x in r["failures"][:12]]), ""]
+    return "\n".join(out)
+
+
+def _cell(x) -> str:
+    s = "; ".join(map(str, x)) if isinstance(x, list) else str(x)
+    return (s[:37] + "..." if len(s) > 40 else s).replace("|", "/").replace("\n", " ")

@@ -1,0 +1,125 @@
+"""Recompute every reported number from the released cache, on a laptop, without the model.
+
+    python evaluate.py                    all benchmarks in the released cache, at the released tier
+    python evaluate.py --tier M           another tier (S, M and L are nested: a larger one reuses a smaller one)
+    python evaluate.py --only dude cord   some benchmarks
+    python evaluate.py --quick            smoke test of the whole code path on made-up data (under a minute, not a result)
+    python evaluate.py --live             run Patram for whatever is not cached yet, then evaluate (needs the images and a GPU,
+                                          or patience on a CPU); see `python -m evals.collect --help`
+    python evaluate.py --freeze gst       record the hash of a finished test set, once
+
+It stops with an error if a model call is missing from the cache, a cached call does not match its key, the test set
+changed since it was frozen, or anything is shared between fit, calibrate and test.
+"""
+from __future__ import annotations
+
+import os
+
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")   # one process per system is faster than many threads on these small problems
+
+import argparse
+import json
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+from evals import config, run, truth
+
+ORDER = ("gst", "challenge", "dude", "cord")
+
+
+def released_tier() -> str:
+    path = config.EVIDENCE / "tier.json"
+    return json.loads(path.read_text(encoding="utf-8"))["tier"] if path.exists() else config.DEFAULT_TIER
+
+
+def sizes(frames: dict, policy_from: str | None = None) -> dict:
+    out = {f"{r}_pages": len(frames[r].pages) if r in frames else 0 for r in ("fit", "calibrate")}
+    return out | ({"policy_from": policy_from} if policy_from else {})
+
+
+def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int) -> str:
+    from pakka.reader.cache import Cache
+
+    cache = Cache(config.CACHE)
+    loaded = {n: run.load(n, tier, cache) for n in names}
+    jobs, plan = {}, []
+    for n, frames in loaded.items():
+        if n == "challenge":
+            continue
+        plan.append((n, frames["test"], n, 0, sizes(frames)))
+        tests = [frames["test"]]
+        if n == "gst" and "challenge" in loaded:
+            tests.append(loaded["challenge"]["test"])
+            plan.append(("challenge", tests[1], "gst", 1, sizes({}, "the GST stress set")))
+        jobs[n] = run.submit(pool, frames, tests)
+    done = {k: {s: j.result() for s, j in v.items()} for k, v in jobs.items()}
+    later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples)
+             for _, f, src, i, z in plan]
+    return "\n".join(j.result() for j in later)
+
+
+def finish(f, outs, size, folder, tier, samples) -> str:
+    return run.save(run.score(f, outs, size, samples), f, folder, tier)
+
+
+def quick(folder: Path, pool) -> str:
+    from evals import synthetic
+    from evals.frame import build, split
+
+    f = build("synthetic", synthetic.K, *synthetic.make(docs=(60, 120, 120)))
+    frames = {r: split(f, r) for r in config.ROLES}
+    done = {s: j.result() for s, j in run.submit(pool, frames, [frames["test"]]).items()}
+    return finish(frames["test"], {s: o[0] for s, o in done.items() if o}, sizes(frames), folder, "quick", 200)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tier", choices=["S", "M", "L"])
+    ap.add_argument("--only", nargs="+", choices=ORDER)
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--live", action="store_true")
+    ap.add_argument("--freeze", metavar="SET", choices=ORDER)
+    ap.add_argument("--samples", type=int, default=config.SAMPLES, help="bootstrap samples")
+    ap.add_argument("--out", type=Path, default=config.RESULTS)
+    ap.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
+    a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    start = time.time()
+    try:
+        if a.freeze:
+            print(a.freeze, truth.freeze(a.freeze))
+            return 0
+        tier = a.tier or released_tier()
+        with ProcessPoolExecutor(a.workers) as pool:
+            if a.quick:
+                print("SYNTHETIC smoke test of the evaluation code. These numbers are not results.\n")
+                print(quick(a.out / "quick", pool))
+            else:
+                names = a.only or [n for n in ORDER if (config.EVIDENCE / f"{n}.jsonl.gz").exists()]
+                if a.live:
+                    from evals import collect
+
+                    names = a.only or [n for n in ORDER if truth.available(n)]
+                    collect.live(names, tier)
+                if not names:
+                    raise truth.IntegrityError(f"no evidence in {config.show(config.EVIDENCE)}/. Fetch the released cache first.")
+                if "challenge" in names and "gst" not in names:
+                    names = ["gst", *names]          # its policy is the one frozen on the GST set
+                head = (f"# Results\n\nTier {tier} (chosen before any test result was seen), target {config.TARGET:.0%} unsafe accepts, "
+                        f"{a.samples} bootstrap samples over source documents, 95% intervals. Benchmarks are never pooled.\n")
+                text = head + "\n" + evaluate([n for n in ORDER if n in names], tier, a.out, pool, a.samples)
+                (a.out / "results.md").write_text(text, encoding="utf-8", newline="\n")
+                print(text)
+    except truth.IntegrityError as e:
+        print(f"\nEVALUATION STOPPED\n{e}", file=sys.stderr)
+        return 1
+    print(f"\n{time.time() - start:.0f} s; written to {config.show((a.out / 'quick') if a.quick else a.out)}/", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

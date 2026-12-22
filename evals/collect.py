@@ -1,0 +1,247 @@
+"""Run the pipeline over the benchmarks and store what it saw (cache/evidence). Needs the page images.
+
+    python -m evals.collect --tier S                     # use cached answers, queue the missing ones in jobs/
+    python -m pakka.reader.batch jobs --backend cuda --model WEIGHTS       # answer the queue
+    (repeat both until nothing is missing: the crop re-reads depend on the first answers)
+
+    python -m evals.collect --tier S --roles fit calibrate       # everything except the test set
+    python -m evals.collect --check                      # recompute the released evidence and compare
+
+Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE (default ~/data/gst, ~/data/challenge).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from pathlib import Path
+
+from pakka.pipeline import Pipeline, ask_all
+from pakka.prompts import QA_TOKENS
+from pakka.qa import QA
+from pakka.reader import MissingGeneration, ReplayReader
+from pakka.reader.keys import image_sha
+from pakka.signals.beliefs import field_value, is_abstention, json_values
+from pakka.signals.witness import TesseractWitness
+
+from . import config, evidence, truth
+from .prompts import GST_NATIVE, GST_TOKENS, RECEIPT_NATIVE, RECEIPT_TOKENS, RECEIPT_WORDS, qa_native
+from .receipts import Receipts
+
+
+class Recorder:
+    """Passes calls through and notes which cached answers a page used."""
+
+    def __init__(self, reader, page_sha: str):
+        self.reader, self.sha, self.calls, self.stage = reader, page_sha, {}, None
+
+    def generate(self, images, prompt, **kw):
+        g = self.reader.generate(images, prompt, **kw)
+        stage = self.stage or ("page" if image_sha(images[0]) == self.sha else "crop")
+        self.calls.setdefault(g.cache_key, stage)
+        return g
+
+
+def _native(reader: Recorder, dataset: str, page, truth_page) -> dict:
+    """The native-abstention baseline: one more prompt, no other signal."""
+    reader.stage = "native"
+    if dataset == "dude":
+        gens = ask_all(reader, [([page], qa_native(q), QA_TOKENS) for q in truth_page.question.values()])
+        vals = {i: None if is_abstention(g.text) else g.text.strip() for i, g in zip(truth_page.question, gens)}
+        out = {"native": vals}
+    else:
+        prompt, n = (RECEIPT_NATIVE, RECEIPT_TOKENS) if dataset == "cord" else (GST_NATIVE, GST_TOKENS)
+        (g,) = ask_all(reader, [([page], prompt, n)])
+        found, broken = json_values(g.text)
+        got = {f: getattr(field_value(found, f), "value", None) for f in truth_page.fields}
+        out = {"native": {f: None if is_abstention(v) else v for f, v in got.items()}}
+        if g.truncated or broken:
+            out = {"native": {f: None for f in truth_page.fields}, "native_error": "truncated" if g.truncated else broken}
+    reader.stage = None
+    return out
+
+
+def one(dataset: str, page, truth_page, reader, witness) -> dict:
+    """Evidence for one page. Raises MissingGeneration when an answer is not cached yet (it is then queued)."""
+    page = page.convert("RGB")
+    sha = image_sha(page)
+    if truth_page.image_sha and sha != truth_page.image_sha:
+        raise truth.IntegrityError(f"{dataset}/{truth_page.doc_id}: this image has other pixels than the frozen one. "
+                                   "Check the pinned versions in docs/DATA.md.")
+    rec, missing, rows, flags, native = Recorder(reader, sha), None, [], [], {}
+    try:
+        if dataset == "dude":
+            qa = QA(rec, witness)
+            for item, question in truth_page.question.items():
+                try:
+                    got = qa.examine(page, question, truth_page.doc_id, truth_page.group)
+                    got.rows[0].name = item
+                    rows += got.rows
+                    flags += got.flags
+                except MissingGeneration as e:
+                    missing = missing or e
+        else:
+            pipe = Receipts(rec, witness) if dataset == "cord" else Pipeline(rec, witness)
+            got = pipe.examine(page, truth_page.doc_id, truth_page.group)
+            rows, flags = got.rows, got.flags
+    except MissingGeneration as e:
+        missing = e
+    if truth_page.role == "test":
+        try:
+            native = _native(rec, dataset, page, truth_page)
+        except MissingGeneration as e:
+            missing = missing or e
+    if missing:
+        raise missing
+    return {"doc_id": truth_page.doc_id, "images": [sha], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
+            "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **native}
+
+
+# ------------------------------------------------------------------------------------------------ images
+def image_of(dataset: str, p):
+    from PIL import Image
+
+    if dataset == "dude":
+        from bench.public import dude
+        return dude.render(dude.pdf_path(p.doc_id, "val" if p.role == "test" else "train"))
+    if dataset == "cord":
+        return Image.open(cord_png(p.doc_id))
+    root = Path(os.environ.get(f"PAKKA_{dataset.upper()}", f"~/data/{dataset}")).expanduser()
+    return Image.open(root / _gst_paths(dataset)[p.doc_id])
+
+
+def cord_png(doc_id: str) -> Path:
+    from bench.public.sources import ROOT
+
+    return ROOT / "cord" / "png" / f"{doc_id}.png"
+
+
+def unpack_cord(ids: set[str]) -> None:
+    """The receipts sit inside large tables; write the ones we need as files once."""
+    from bench.public import cord
+
+    todo = {i for i in ids if not cord_png(i).exists()}
+    for doc_id, (im,) in cord.images(todo) if todo else ():
+        cord_png(doc_id).parent.mkdir(parents=True, exist_ok=True)
+        im.save(cord_png(doc_id), compress_level=1)
+
+
+_PATHS: dict[str, dict[str, str]] = {}
+
+
+def _gst_paths(dataset: str) -> dict[str, str]:
+    if dataset not in _PATHS:
+        _PATHS[dataset] = {r["id"]: r["image"] for f in truth.gst_folder(dataset).glob("*.jsonl")
+                           for r in map(json.loads, f.read_text(encoding="utf-8").splitlines())}
+    return _PATHS[dataset]
+
+
+# ------------------------------------------------------------------------------------------------ all pages
+_READER = None
+
+
+def _work(dataset: str, cache: str, jobs: str | None, page) -> tuple[str, dict | str]:
+    global _READER
+    if _READER is None:
+        _READER = ReplayReader(cache, jobs=jobs)
+    try:
+        return "ok", one(dataset, image_of(dataset, page), page, _READER, TesseractWitness(Path(cache) / "witness"))
+    except MissingGeneration:
+        return "missing", page.doc_id
+
+
+def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs: Path | None = None, workers: int = 3) -> dict:
+    """One pass. Returns {set: (pages done, pages waiting for the model)}; writes evidence for sets that are complete."""
+    out = {}
+    for name in names:
+        pages = [p for p in truth.load(name, tier) if p.role in roles]
+        if name == "cord":
+            unpack_cord({p.doc_id for p in pages})
+        with ProcessPoolExecutor(workers) as pool:
+            res = list(pool.map(partial(_work, name, str(cache), str(jobs) if jobs else None), pages, chunksize=4))
+        done = [r for s, r in res if s == "ok"]
+        out[name] = (len(done), len(pages) - len(done))
+        if len(done) == len(pages):
+            path = cache / "evidence" / f"{name}.jsonl.gz"
+            old = evidence.read(path) if path.exists() else {}
+            evidence.write(path, list({**old, **{d["doc_id"]: d for d in done}}.values()))
+            if name == "cord":
+                _tesseract(cache, [d for d in pages])
+    return out
+
+
+def _tesseract(cache: Path, pages) -> None:
+    from .tesseract import receipt
+
+    witness = TesseractWitness(cache / "witness")
+    got = {p.doc_id: receipt(witness.words(image_of("cord", p).convert("RGB"))) for p in pages if p.role == "test"}
+    if got:
+        (cache / "evidence" / "cord_tesseract.json").write_text(json.dumps(got, indent=0, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+def set_tier(tier: str, cache: Path = config.CACHE) -> None:
+    (cache / "evidence").mkdir(parents=True, exist_ok=True)
+    (cache / "evidence" / "tier.json").write_text(json.dumps({"tier": tier}) + "\n", encoding="utf-8", newline="\n")
+
+
+def live(names: list[str], tier: str, backend: str | None = None, model: str | None = None) -> None:
+    """Collect, answer what is missing with the real model, and repeat until nothing is missing."""
+    from pakka.reader import batch
+
+    backend, model = backend or os.environ.get("PAKKA_BACKEND", "cuda"), model or os.environ.get("PAKKA_MODEL")
+    if not model:
+        raise truth.IntegrityError("--live needs the Patram 1.5 weights: set PAKKA_MODEL to their folder (and PAKKA_BACKEND=cpu without a GPU)")
+    jobs = config.ROOT / "jobs"
+    for turn in range(6):
+        state = collect(names, tier, config.ROLES, jobs=jobs)
+        print(f"pass {turn + 1}: " + ", ".join(f"{n} {d} done, {m} waiting" for n, (d, m) in state.items()), file=sys.stderr)
+        if not any(m for _, m in state.values()):
+            set_tier(tier)
+            return
+        batch.main([str(jobs), "--backend", backend, "--model", model, "--cache", str(config.CACHE)])
+    raise truth.IntegrityError("the model still leaves requests unanswered after 6 passes; see the output above")
+
+
+def check(names: list[str], tier: str) -> int:
+    """Recompute from images and cached answers, and compare with the released evidence."""
+    bad = Counter()
+    for name in names:
+        docs = evidence.read(config.EVIDENCE / f"{name}.jsonl.gz")
+        reader, witness = ReplayReader(config.CACHE), TesseractWitness(config.CACHE / "witness")
+        for p in truth.load(name, tier):
+            again = json.loads(json.dumps(one(name, image_of(name, p), p, reader, witness)))
+            bad[name] += json.dumps(again, sort_keys=True) != json.dumps(docs[p.doc_id], sort_keys=True)
+        print(name, f"{bad[name]} pages differ")
+    return int(any(bad.values()))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tier", choices=["S", "M", "L"], default=config.DEFAULT_TIER)
+    ap.add_argument("--only", nargs="+", choices=list(truth.LOADERS))
+    ap.add_argument("--roles", nargs="+", choices=config.ROLES, default=list(config.ROLES))
+    ap.add_argument("--jobs", type=Path, default=Path("jobs"))
+    ap.add_argument("--cache", type=Path, default=config.CACHE)
+    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args(argv)
+    names = a.only or [n for n in truth.LOADERS if truth.available(n)]
+    if a.check:
+        return check(names, a.tier)
+    state = collect(names, a.tier, a.roles, a.cache, a.jobs, a.workers)
+    for n, (done, waiting) in state.items():
+        print(f"{n}: {done} pages done, {waiting} waiting for the model")
+    if any(w for _, w in state.values()):
+        print(f"\nAnswer the queue, then run this again:\n  python -m pakka.reader.batch {a.jobs} --backend cpu --model WEIGHTS")
+        return 3
+    if set(a.roles) == set(config.ROLES):
+        set_tier(a.tier, a.cache)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

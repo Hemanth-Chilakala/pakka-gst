@@ -1,0 +1,106 @@
+"""The comparison itself: it must reward good systems, punish bad ones and never claim more than it saw."""
+import numpy as np
+import pytest
+
+from evals import metrics as M
+from evals import synthetic
+from evals.frame import Output, build, split
+from evals.summary import Scorer, difference
+from evals.systems import OURS, PRIMARY_BASELINE, TRUST, accept_everything, trust_systems
+from pakka.trust import log_evidence, upper_bound
+
+
+def frames(**kw):
+    f = build("synthetic", synthetic.K, *synthetic.make(**kw))
+    return {r: split(f, r) for r in ("fit", "calibrate", "test")}
+
+
+@pytest.fixture(scope="module")
+def run():
+    f = frames(docs=(150, 500, 300))
+    s = Scorer(f["test"], 400)
+    outs = trust_systems(f, ablations=False) | {"all": accept_everything(f["test"])}
+    return f, s, outs, {n: s.score(o) for n, o in outs.items()}
+
+
+def test_more_information_gives_more_coverage_at_the_same_risk(run):
+    _, _, outs, r = run
+    ours, base, everything = r[OURS][0], r[PRIMARY_BASELINE][0], r["all"][0]
+    assert ours["coverage"].value > base["coverage"].value + .05
+    assert ours["aurc"].value < base["aurc"].value
+    assert everything["unsafe_rate"].value > .1 and ours["unsafe_rate"].value < .04
+    d = difference(r[OURS], r[PRIMARY_BASELINE], "coverage")
+    assert 0 < d.lo < d.value < d.hi
+    assert set(outs) == {*TRUST, "all"}
+
+
+def test_bad_systems_score_badly(run):
+    f, s, outs, r = run
+    o, n = outs[OURS], len(f["test"])
+    reversed_ = Output("reversed", o.offered, o.accept, o.abstain, o.right, o.safe, 1 - o.p)
+    assert s.score(reversed_)[0]["aurc"].value > r[OURS][0]["aurc"].value * 1.5
+    assert s.score(reversed_)[0]["ece"].value > .3
+    never = np.zeros(n, bool)
+    silent = s.score(Output("nothing", never, never, ~never, never, never, np.full(n, np.nan)))[0]
+    assert silent["unsafe_rate"].value is None and silent["unsafe_upper_bound"].value is None  # undefined, not 0
+    assert silent["coverage"].value == 0 and silent["aurc"].value == 1
+    assert silent["correct_abstentions"].value == 1 and silent["false_abstentions"].value == 1
+
+
+def test_noise_signals_do_not_pass():
+    f = frames(seed=2, useful=0.0)
+    outs = trust_systems(f, names=(OURS,), ablations=False)
+    assert outs[OURS].certified is False and outs[OURS].accept.mean() < .15
+
+
+def test_abstaining_never_raises_coverage_or_lowers_aurc(run):
+    _, s, outs, r = run
+    o = outs["all"]
+    quit_ = o.offered & (np.arange(len(o.accept)) % 3 == 0)
+    more = Output("quits", o.offered & ~quit_, o.accept & ~quit_, o.abstain | quit_, o.right, o.safe, o.p)
+    a, b = s.score(more)[0], r["all"][0]
+    assert a["coverage"].value < b["coverage"].value and a["aurc"].value >= b["aurc"].value
+
+
+def test_shares_add_up_and_every_row_counts(run):
+    f, _, _, r = run
+    for name, (st, _) in r.items():
+        assert st["coverage"].value + st["review_share"].value + st["abstain_share"].value == pytest.approx(1), name
+        assert st["coverage"].den == len(f["test"]) == 300 * synthetic.K
+    assert any(x.error for x in f["test"].rows)  # broken outputs are still in the denominator
+
+
+def test_a_field_the_pipeline_forgot_goes_to_review():
+    pages, ev = synthetic.make(docs=(1, 1, 5))
+    ev["test-0"]["rows"].pop()
+    f = split(build("synthetic", synthetic.K, pages, ev), "test")
+    o = accept_everything(f)
+    assert len(f) == 40 and o.review[synthetic.K - 1] and f.rows[synthetic.K - 1].error == "missing_key"
+
+
+def test_no_errors_gives_an_upper_bound_not_zero():
+    pages, ev = synthetic.make(docs=(1, 1, 60))
+    for i, p in enumerate(pages):
+        p.group = p.doc_id
+    t = split(build("synthetic", synthetic.K, pages, ev), "test")
+    t.present[:] = t.legible[:] = t.valid[:] = True
+    yes = np.ones(len(t), bool)
+    st = Scorer(t, 200).score(Output("perfect", yes, yes, ~yes, yes, yes, np.full(len(t), .99)))[0]
+    assert st["unsafe_rate"].value == 0 and st["unsafe_rate"].lo == 0
+    assert st["unsafe_rate"].hi == pytest.approx(1 - .05 ** (1 / 60), abs=1e-6)  # about 4.9% after 60 clean documents
+
+
+def test_policy_does_not_depend_on_test(run):
+    f, _, outs, _ = run
+    other = frames(docs=(150, 500, 20))
+    again = trust_systems({**f, "test": other["test"]}, names=(OURS,), ablations=False)[OURS]
+    assert again.threshold == outs[OURS].threshold and again.policy.model.weights == outs[OURS].policy.model.weights
+
+
+def test_two_implementations_of_the_certificate_agree():
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        a = rng.integers(0, 13, 200)
+        w = rng.binomial(a, .01)
+        assert log_evidence(a.astype(float), w.astype(float), .02, 12) == pytest.approx(M.log_evidence(a, w, .02, 12))
+        assert upper_bound(a.astype(float), w.astype(float), 12) == pytest.approx(M.upper_bound(a, w, 12), abs=1e-6)
