@@ -84,8 +84,8 @@ def _row_text(segs: Sequence[Seg], seg: Seg) -> str:
 
 
 def _goods(segs: Sequence[Seg], seg: Seg) -> bool:
-    """A table row with a code, a quantity and a price as well as an amount."""
-    return seg.table is not None and sum(bool(re.fullmatch(r"[\d.,]+", c)) for c in _row_text(segs, seg).split(" | ")) >= 3
+    """A table row with a name, a code, a quantity and a price as well as an amount. A row of totals has figures only."""
+    return seg.table is not None and bool(re.search(r"[^\W\d_]{3,}", _row_text(segs, seg))) and sum(bool(re.fullmatch(r"[\d.,]+", c)) for c in _row_text(segs, seg).split(" | ")) >= 3
 
 
 def rule_context(segs: Sequence[Seg]) -> RuleContext:

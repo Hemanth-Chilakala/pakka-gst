@@ -153,11 +153,17 @@ def amount_label(segs, seg, a, box):
         if lk == "rate" or ak == "rate":
             return "rate", above or left, False
         return ak, above, False                       # an item line: the column names it, but it is one line only
-    if lk == "total" and total_rank(left[2]) == 1 and ak in ("taxable", "cgst", "sgst", "igst", "total_tax", "cess", "not_amount", "rate", "discount"):
+    if lk == "total" and total_rank(left[2]) == 1 and not _in_list(segs, seg, box, above) and ak in ("taxable", "cgst", "sgst", "igst", "total_tax", "cess", "not_amount", "rate", "discount"):
         return ak, above, True                        # the "Total" row of a table
     if lk in ("cgst", "sgst", "igst") and ak in ("taxable", "rate"):
         return ak, above, False
     return lk, left, True
+
+
+def _in_list(segs, seg, box, above) -> bool:
+    """Between this figure and the column header above it stand figures with labels of their own: a list of sums, not a column."""
+    column = [s for s in segs if s is not seg and same_column(s.box, box) and above and above[1][3] <= s.box[1] and s.box[3] <= box[1] + 0.3 * (box[3] - box[1]) and AMOUNT.search(s.text)]
+    return any((hit := left_label(segs, s, len(s.text) if classify(s.text, AMOUNT_KEYS) else 0, s.box, AMOUNT_KEYS)) and hit[0] in ("taxable", "subtotal", "cgst", "sgst", "igst") for s in column)
 
 
 def _own_line(segs, seg, box, label: Box) -> bool:
@@ -303,7 +309,7 @@ def _settle_parties(field: str, spots: list[Spot], segs: Sequence[Seg]) -> None:
     tops = [s.box[1] for s in spots if not s.label and _entity(s, spots) is not None]
     for s in spots:
         if s.label == "addressee":
-            above = tops and min(tops) < s.box[1]
+            above = tops and min(tops) < s.box[1] or any(t.label == "seller" and _entity(t, spots) != _entity(s, spots) for t in spots)
             s.label = "buyer" if not explicit and above else None
             if not above:
                 never_headed.add(id(s))
@@ -526,6 +532,8 @@ def _in_letterhead(segs: Sequence[Seg], box: Box) -> bool:
                        and (same_column(h.box, box) or same_column(h.box, g.value_box))]
             if not between:
                 return True
+        elif g.score == OWN and not any(h.role not in ("seller", "addressee") and h.box[1] < box[1] for s in segs for h in headings(s)):
+            return True                                # the GSTIN is printed above the firm's name, and no other party has begun
     return False
 
 

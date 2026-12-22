@@ -10,7 +10,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Sequence
 
+from ..rules.parse import STATES
 from .layout import Box, Seg, union
+
+_ABOUT = r"(\s*(details?|particulars|info(rmation)?)\b)?"            # "Supplier Details", "From Details"
+_STATE = "|".join(re.escape(n) for n, _ in STATES.values())
 
 # label key -> what may be printed. When two overlap, the longer text wins.
 _PATTERNS = {
@@ -40,19 +44,20 @@ _PATTERNS = {
                 r"|reference|ref|vehicle|truck|a/?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
                 r"|(delivery\s*)?challan|डिलीवरी\s*चालान|d\.?\s?c\.?\s*no\b\.?|order\s*ref\w*\.?|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
-    "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
+    "invoice_date": r"(tax\s*)?(invoice|inv|bill|document|doc|memo)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
     "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
-                  r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|(due|pay)\s*by"
+                  r"|valid\w*|expiry|exp|mfg|print\w*|lr|(transport|des?patch|dispatch|delivery|ship\w*|export|ref\w*)\w*\.?\s*doc\w*)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|(due|pay)\s*by"
                   r"|(आदेश|भुगतान|देय|डिलीवरी|चालान\s*डिलीवरी|आपूर्ति|नियत)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
-    "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|\bp\.?o\.?s\.?(?=\s*([:\-/|]|$))|आपूर्ति\s*(का\s*)?स्थान",
+    "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|supply\s*state|\bp\.?o\.?s\.?(?=\s*([:\-/|]|$)|\s+(\d\d?\s*[-–(]|" + _STATE + r"))|आपूर्ति\s*(का\s*)?स्थान",
     "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",
     "tax_words": r"tax\s*(amount)?\s*\(?\s*in\s*words\s*\)?",
     # parties
     "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(reg\w*\.?\s*)?(no|number)\b\.?|जीएसटीआईएन|जीएसटी\s*(नं|नंबर|संख्या)\.?",
-    "seller": r"seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:(?!.{0,60}\bto\s*:)|विक्रेता|आपूर्तिकर्ता",
-    "buyer": r"buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
-             r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|client(\s*(name|details))?|क्रेता|खरीदार|ग्राहक",
+    "seller": r"(seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:(?!.{0,60}\bto\s*:)|विक्रेता|आपूर्तिकर्ता)" + _ABOUT +
+              r"|^\W*from(\s*details)?(?=\W*$|\s+(?!(our|the|to|date|time|jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)\w*\b)(?-i:[A-Z]))(?!.{0,60}\bto\b)",
+    "buyer": r"(buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
+             r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|client(\s*(name|details))?|क्रेता|खरीदार|ग्राहक)" + _ABOUT,
     "consignee": r"consignee|ship(ped|ping|ment)?[\s\-]*(to|address|add\b\.?|details|location)(\s*party)?|des?patch(ed)?[\s\-]*to|dispatch(ed)?[\s\-]*to"
                  r"|deliver(ed|y)?[\s\-]*(to|at|address|add\b\.?|location|point)|drop\s*(point|location)|unloading\s*(at|point)|notify\s*party",
     "billing": r"billing\s*(address|details|name)",
@@ -62,7 +67,7 @@ _PATTERNS = {
                  r"|(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)('?s)?\s*'?\s*copy"
                  r"|copy\s*(for|to|of)\s*(the\s+)?(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)",
     "tagline": r"(थोक|फुटकर|खुदरा|रिटेल|होलसेल)[^|,:]{0,30}विक्रेता|(whole\s*sale|retail)\w*\W+((and|&)\s*)?((whole\s*sale|retail)\w*\s*)?(seller|supplier|vendor)s?",
-    "addressee": r"^\s*m/s\b\.?",
+    "addressee": r"^\s*m/s\b\.?" + _ABOUT,
     "third_party": r"transporter(\s*(name|details|id))?|transport\s*(details|name|gst\w*|id)|e[\s\-]*commerce(\s*operator)?|agent|broker|job\s*worker"
                    r"|(warehouse|carrier|courier|logistics|principal|branch|godown)\s*(details|address|name)|dispatch(ed)?\s*from",
 }
