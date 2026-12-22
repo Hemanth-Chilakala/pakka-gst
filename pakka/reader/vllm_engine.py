@@ -35,9 +35,12 @@ def install_patch(model_dir: str | Path) -> None:
 
 class VllmEngine:
     def __init__(self, model_dir: str | Path, dtype: str = "bf16", gpus: int = 1, context: int = 6400,
-                 images: int = 1, rows: int = 32, memory: float = 0.97):
+                 images: int = 1, rows: int = 32, memory: float = 0.90):
         install_patch(model_dir)
         from vllm import LLM
+        # The spare 10% is needed. vLLM measures its image encoder on one image of 25 tiles, but it limits a batch of
+        # images by tokens, and up to 30 tiles fit. With 0.97 a page and a crop encoded together (28 tiles) ran out of
+        # memory in the middle of a run. All tiles of a batch are held for every encoder layer, about 43 MiB a tile.
         self.llm = LLM(model=str(model_dir), dtype=NAMES[dtype], trust_remote_code=True,
                        # Never split by layers (pipeline_parallel_size). In vLLM 0.30 only the first GPU then knows which
                        # tokens are image tokens, and the other layers use causal attention for them without an error.
