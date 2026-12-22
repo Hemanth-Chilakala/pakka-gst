@@ -180,7 +180,7 @@ class QA:
         support, box = _support(value, label, segs) if segs is not None else (nan, None)
         agree = agreement(value, usable)
         signals = dict(belief=log_odds(tokens["lp_min"]), agree=agree, evidence=support, rivals=float(agree < UNLABELLED and usable is not None),
-                       rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, box), **tokens)
+                       rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, box), twins=0.0, **tokens)
         before = View(value, signals)
         if a.truncated:
             before.blocks["output"] = ["Patram's answer was cut off."]

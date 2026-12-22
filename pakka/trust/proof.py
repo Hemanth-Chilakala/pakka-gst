@@ -24,7 +24,7 @@ from ..signals.evidence import OTHER, OWN, UNLABELLED, Evidence
 from ..signals.normalise import FIELD_TYPE
 from ..types import RuleOutcome
 
-GATE_VERSION = 4            # raised whenever the gate asks for more. A policy fitted on rows of another version does not fit these rows.
+GATE_VERSION = 5            # raised whenever the gate asks for more. A policy fitted on rows of another version does not fit these rows.
 SUMS = ("parts_sum", "taxable_x_rate", "lines_sum")
 
 

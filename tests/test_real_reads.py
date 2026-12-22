@@ -4,11 +4,13 @@ from decimal import Decimal
 import pytest
 
 from pakka.rules import run_rules
+from pakka.signals.closed import without_time
 from pakka.signals.context import rule_context
 from pakka.signals.block import label_rest, no_figure, reconcile
 from pakka.signals.evidence import find_spots
 from pakka.signals.injection import instruction_like, touched
 from pakka.signals.layout import finished_part, segments_from_transcript
+from pakka.signals.normalise import look_alike
 from pakka.types import GST_FIELDS, RuleOutcome, Status
 
 from test_review_findings import B, S, look
@@ -155,6 +157,24 @@ def test_the_state_in_an_address_is_no_place_of_supply():
     a = dict(place_of_supply="Maharashtra (27)")
     assert look(a, head + "Place of Supply: Maharashtra (27)", head)["place_of_supply"].status is Status.REVIEW
     assert look(a, head + "Place of Supply: Maharashtra (27)")["place_of_supply"].status is Status.ACCEPT
+
+
+# ------------------------------------------------------------------------------------- dates and numbers
+@pytest.mark.parametrize("read, kept", [
+    ("05/04/2026 15:31", "05/04/2026"), ("05/04/2026, 03:31 PM", "05/04/2026"), ("5 Apr 2026 15:31:09 hrs", "5 Apr 2026"), ("05/04/2026", "05/04/2026"),
+    ("05/04/2026 due 15:31", "05/04/2026 due 15:31"), ("15:31", "15:31"), ("05.04.26", "05.04.26"), ("05/04/2026 25:61", "05/04/2026 25:61")])
+def test_a_date_goes_out_without_its_time(read, kept):
+    assert without_time(read) == kept
+    f = look(dict(invoice_date=read), f"Invoice No: A-17\nInvoice Date: {read}\nTotal 5.00")["invoice_date"]
+    assert f.value == kept and (f.status is Status.ACCEPT) == (kept in ("05/04/2026", "5 Apr 2026", "05.04.26"))
+
+
+@pytest.mark.parametrize("number, twin", [("S126060993", 1), ("SI26060993", 1), ("INV-00300", 0), ("A4567", 0), ("25-26/3558", 0), ("GST/26-27/6960", 0), ("KA0347", 1), ("7B41", 1), ("7C41", 0)])
+def test_letters_that_could_be_digits(number, twin):
+    """It lowers the trust in the number and vetoes nothing."""
+    assert look_alike("invoice_no", number) == twin
+    assert look_alike("supplier_name", number) == look_alike("invoice_no", None) == 0
+    assert look(dict(invoice_no=number), f"Invoice No: {number}\nTotal 5.00")["invoice_no"].status is Status.ACCEPT
 
 
 # ------------------------------------------------------------------------------------- the block of amounts

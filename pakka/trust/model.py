@@ -70,6 +70,7 @@ FEATURES = {
     "crop_diff": Feature("crop", 0.0, 1.0, -1),         # it gives another value, or none
     "crop_changed": Feature("crop", 0.0, 1.0, -1),      # the value was replaced after the crop re-read
     "clarity": Feature("quality", 0.0, 1.0, +1),        # sharp, dark strokes at the value
+    "twins": Feature("quality", 0.0, 1.0, -1),          # a number in which a letter could be a digit: S126 or SI26
 }
 BLOCK_GROUPS = ("output", "belief", "rules", "agreement", "evidence", "crop", "injection", "proof")       # "proof": see proof.py
 
@@ -511,7 +512,7 @@ def _reasons(r: FieldRow, view: View, status: Status, vetoed: list[str]) -> list
 def default_policy(system: System = SYSTEMS["ours"]) -> Policy:
     """Hand-set and strict, for use before any data exist. Not fitted, not certified, and it says so."""
     want = {"belief": 3.0, "agree": 3.0, "evidence": 3.0, "rivals": 1.0, "rule_pass": 0.5, "rule_fail": 2.0,
-            "crop_same": 0.5, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5}
+            "crop_same": 0.5, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5, "twins": 0.5}
     calm = sum(want[f] for f in system.features if FEATURES[f].sign < 0)          # "nothing bad seen" earns no trust by itself
     good = sum(want.get(f, 0) for f in ("belief", "agree", "evidence") if f in system.features)
     w = [want.get(f, 0.0) for f in system.features] + [0.0] * len(KINDS) + [3.5 - calm - good]

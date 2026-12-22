@@ -43,6 +43,7 @@ _PREFIX = re.compile(r"\W*(\(?\d{1,2}[.)])?\W*(our|tax|gst|no\.?)?\W*", re.I)
 _RATE = r"@?\s*\(?\s*\d{1,2}(\.\d{1,3})?\s*%\s*\)?"
 _END = r"[\s.,;:|)\]*]*"
 _TIME = r"([,\s]*(at\s*)?([01]?\d|2[0-3])[:.][0-5]\d([:.][0-5]\d)?\s*([ap]\.?\s?m\.?|hrs?\.?|ist)?)"
+_CLOCK = re.compile(_TIME + r"[\s.]*$", re.I)
 _TAIL = {
     "id": re.compile(_END), "gstin": re.compile(_END),
     "date": re.compile(_TIME + "?" + r"(\W*(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b)?" + _TIME + "?" + r"(\s*\(?\s*dd?\W?mm?\W?yy(yy)?\s*\)?)?" + _END, re.I),
@@ -74,6 +75,13 @@ REFERENCE = re.compile(r"\b(category|type|mode|status|grade|size|brand|make|colo
 
 
 # ------------------------------------------------------------------------------------- pieces
+def without_time(text: str) -> str:
+    """"16/09/2026 15:31" is the date 16/09/2026. Only a time of day goes, and only behind a whole date; any other rest stays and holds the field."""
+    m = _CLOCK.search(text)
+    head = text[:m.start()].rstrip(" ,") if m else ""
+    return head if head and parse_date(head) else text
+
+
 def sure_text(seg: Seg, a: int = 0, b: int | None = None) -> str:
     """Characters a..b. OCR words that the engine is not sure of are left out, and so are single marks without a letter or digit."""
     b = len(seg.text) if b is None else b

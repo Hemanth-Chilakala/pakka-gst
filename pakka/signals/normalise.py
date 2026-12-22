@@ -80,5 +80,19 @@ def _normalise(kind: str, text: str) -> str:
     return _plain_answer(text)
 
 
+_TWINS = "I1L|O0Q|S5|B8|Z2|G6"
+
+
+def look_alike(field: str, value: str | None) -> float:
+    """1.0 when a letter and a digit meet in this number and one of the two has a twin of the other kind: S126060993 may be SI26060993.
+
+    Every reader confuses such characters in the same way, so agreement says less here. A GSTIN has a check digit, other fields have no letters."""
+    if FIELD_TYPE.get(field) != "id" or not value:
+        return 0.0
+    text = value.upper()
+    twins = _TWINS.replace("|", "")
+    return float(any((a.isdigit() and b.isascii() and b.isalpha() or b.isdigit() and a.isascii() and a.isalpha()) and (a in twins or b in twins) for a, b in zip(text, text[1:])))
+
+
 def same(field: str, a: str | None, b: str | None) -> bool:
     return bool(normalise(field, a)) and normalise(field, a) == normalise(field, b)

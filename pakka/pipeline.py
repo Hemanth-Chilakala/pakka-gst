@@ -37,7 +37,7 @@ from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, 
 
 from .rules import blame, blocked, parse_amount, parse_amount_words, passes, run_rules, state_in
 from .rules.parse import ascii_digits
-from .signals.closed import SURE, around, page_says
+from .signals.closed import SURE, around, page_says, without_time
 from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.context import rule_context
@@ -47,7 +47,7 @@ from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, Spot, evidence, 
 from .signals.injection import instruction_like, locate, touched
 from .signals.layout import Page, Seg, finished_part, segments_from_transcript, segments_from_words
 from .signals.party import link, other_firm, seller_name
-from .signals.normalise import FIELD_TYPE, normalise, same
+from .signals.normalise import FIELD_TYPE, look_alike, normalise, same
 from .signals.quality import clarity
 from .signals.suggest import suggest
 from .signals.witness import Witness
@@ -192,6 +192,8 @@ class _Sheet:
         self.twice = {n for n, m in matches.items() if len(m) > 1}
         self.spans: dict[str, JsonValue | None] = {n: next(iter(m), None) for n, m in matches.items()}
         self.values = {n: v.value if v and not is_abstention(v.value) else None for n, v in self.spans.items()}
+        if self.values["invoice_date"]:
+            self.values["invoice_date"] = without_time(self.values["invoice_date"])
         self.touched = touched(self.injected, self.values) if self.injected else frozenset()       # fields that an instruction line could change
         self.rules = run_rules(self.values, self.context, self.cfg.today)
         self.first = dict(self.values)
@@ -345,7 +347,8 @@ class _Sheet:
             belief=log_odds(tokens["lp_min"]), agree=in_text.score if readable else 0.0,
             evidence=on_page.score if on_page else nan,
             rivals=float(rival), rule_pass=float(passes(rules, name)), rule_fail=blame(rules).get(name, 0.0),
-            crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(self.gray, where) if where else self.page_clarity, **tokens)
+            crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(self.gray, where) if where else self.page_clarity,
+            twins=look_alike(name, value), **tokens)
         view = View(value, signals, {}, {r.rule: r.outcome for r in rules if name in r.fields}, [])
         if value is None:
             return view, in_text, on_page
@@ -548,6 +551,8 @@ class _Sheet:
             if (g := replies.get(r.name)) is None:
                 continue
             r.read_crop = None if g.truncated else clean_reply(r.name, g.text)
+            if r.read_crop and FIELD_TYPE[r.name] == "date":
+                r.read_crop = without_time(r.read_crop)
             if r.read_crop and not same(r.name, r.read_crop, r.before.value) and self.may_adopt(r.name, r.read_crop):
                 final[r.name], at = r.read_crop, g.text.find(r.read_crop)
                 tokens[r.name] = belief(g, at, at + len(r.read_crop)) if at >= 0 else belief(g, 0, 0)
