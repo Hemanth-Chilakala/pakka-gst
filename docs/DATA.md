@@ -149,8 +149,8 @@ Four more checks run before anything is fitted, certified or scored:
 `python evaluate.py --other-engine DIR` is an optional extra: it applies the same frozen policy to a second set of answers for the same pages and counts the
 decisions that change. It writes its own files and does not touch the results.
 
-Three things may change after the freeze. The engines that run the model may, because every answer is stored under the hash of its request. The size planner and
-`evals/tune.py`, which shows the fit split, may, because they make no result. The code for tables and figures may, and the report names it. The file shows what the plan was made from. That no one looked at other pages earlier
+Three things may change after the freeze. The engines that run the model may, because every answer is stored under the hash of its request. The size planner,
+`evals/tune.py` and `evals/fit_errors.py`, which show the fit split, and `evals/odds.py`, which estimates from it how likely each planned threshold is to be certified, may, because they make no result. The code for tables and figures may, and the report names it. The file shows what the plan was made from. That no one looked at other pages earlier
 can only be shown by the commit history.
 
 ## Proof before trust on the public sets, and how its version is chosen
@@ -198,7 +198,7 @@ not chosen runs too, through the same recipe with its own thresholds and certifi
 2. The pooled scores give the loosest threshold with at most 2% wrong accepts (headline count, see below) among those accepted. Coverage is accepted values divided by all requested values, and
    0 if there is no such threshold.
 3. The looser version (LABEL, AGREE, SIGNAL or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise the stricter one (STRICT, GATE or KEEP) is taken.
-4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
+4. Every result and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
    The baselines have no proof gate. A test (`tests/test_eval_baseline.py`) holds the fit result of the main baseline, so that a change of shared code cannot weaken it unnoticed. For GST the plan also holds the pipeline setting that goes with the choice; the app and live runs read it from there.
 
 ## When is an answer right?
@@ -212,6 +212,9 @@ calibrate or test was opened, see `docs/notes/disclosures.md`, item 15)*:
   of its own with this count. It is reported as passed or failed and changes nothing. It passes only if the threshold in use passes, not a stricter one.
 
 This holds for every system, baselines included. *Useful coverage* uses the strict count: right accepts among the values that are present, legible and valid.
+The declared comparison is coverage at the threshold frozen for 2%, with a paired interval resampled over source documents. If that interval includes zero, the report says that the two
+systems are not clearly different. Coverage at 2%, 1% and 0.5% wrong with a threshold picked on the test curve is shown below it as a description, and decides nothing.
+
 Beside coverage stand the share of values sent to a person and the share that ends as "not present", with how many of these really are not on the page.
 
 *Tightened on 22 December 2026 after an independent review, before any answer to a fit, calibrate or test page had been scored. Fixed from then on: once fit answers

@@ -25,7 +25,7 @@ import numpy as np
 from pakka.trust import SYSTEMS, System
 from pakka.trust.model import _folds, answered, fit, out_of_fold, vetoes
 
-from . import collect, config, protocol, run, truth
+from . import collect, config, metrics as M, protocol, run, truth
 from .frame import Frame
 from .report import table
 from .systems import LABELS, OURS, PRIMARY_BASELINE, TRUST, as_chosen, choose_version, cross_validated, gated, has_signals, loosest, versions
@@ -80,6 +80,25 @@ def look(system: System, f: Frame, target: float = config.TARGET) -> dict | None
             "chosen": (int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())), "held_out": held_out(rows, score, free, wrong, strict, target)}
 
 
+def against_baseline(system: System, f: Frame, samples: int = config.SAMPLES) -> str:
+    """Pakka minus the baseline on fit, paired and resampled over documents. Scores are cross-validated; the weights are not fitted again per resample."""
+    n, (doc, docs) = len(f), M.groups(f.group)
+    w, one, got = M.doc_weights(docs, samples)[:, doc], np.ones((1, n)), []
+    for s in (system, SYSTEMS[PRIMARY_BASELINE]):
+        at = np.array([i for i, r in enumerate(f.rows) if answered(r, s)])
+        _, score, free, wrong, _ = cross_validated(s, f)
+        rank, bad, use, t = np.zeros(n), np.ones(n, bool), np.zeros(n, bool), loosest(score, free, wrong, config.TARGET)
+        rank[at], bad[at], use[at] = score, wrong, free
+        got.append((lambda w, on=use & (rank >= t) if t is not None else use & False: w @ on.astype(float) / w.sum(1),
+                    *(lambda w, share=share, rank=rank, bad=bad, use=use: M.coverage_at_risk(rank, bad, use, share, w) for share in config.SHARES)))
+    out = []
+    for how, ours, base in zip([f"at most {config.TARGET:.0%}, threshold kept in every resample", *(f"at most {100 * t:g}%, threshold picked again in every resample" for t in config.SHARES)], *got):
+        lo, hi = M.interval(ours(w) - base(w))
+        a, b = ours(one)[0], base(one)[0]
+        out.append([how, f"{a:.1%}", f"{b:.1%}", f"{100 * (a - b):+.1f} [{100 * lo:+.1f}, {100 * hi:+.1f}] points"])
+    return table(["Wrong among accepted", LABELS[OURS], LABELS[PRIMARY_BASELINE], "Difference, 95% interval over documents"], out)
+
+
 def crops(f: Frame) -> str:
     """What the closer look did, before any decision."""
     asked = [i for i, r in enumerate(f.rows) if r.read_crop is not None or "crop_diff" in r.after.signals and r.after.signals["crop_diff"]]
@@ -106,6 +125,9 @@ def dataset(pool, f: Frame) -> str:
             f"Version: **{pick['chosen']}**. " + " ".join(f"{s['strict']} against {s['loose']}: {pick['versions'][s['strict']]['coverage']:.1%} against "
                                                           f"{pick['versions'][s['loose']]['coverage']:.1%}, so {s['chosen']}." for s in pick["steps"])
             + f" The looser one needs {100 * config.VERSION_MARGIN:g} points more.", ""]
+    if all(has_signals(s, g) for s in (gated(SYSTEMS[OURS], run.gate_of(pick)), SYSTEMS[PRIMARY_BASELINE])):
+        out += [f"The chosen version against the baseline. The gate was made on these pages, so the interval is too kind to {LABELS[OURS]}.", "",
+                against_baseline(gated(SYSTEMS[OURS], run.gate_of(pick)), g), ""]
     got = {k: j.result() for k, j in apart.items()}
     if any(got.values()):
         out += ["Each template with weights and threshold from the other templates: accepted (wrong / strict).", "", template_table(got), ""]

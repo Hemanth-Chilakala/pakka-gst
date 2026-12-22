@@ -21,7 +21,7 @@ FROZEN = ROOT / "evals" / "frozen.json"             # hashes of the test sets
 PLAN = ROOT / "evals" / "frozen_plan.json"          # what was fixed on the fit split, see protocol.py
 
 TARGET = 0.02
-DESCRIPTIVE = 0.01
+SHARES = (TARGET, 0.01, 0.005)           # coverage is also shown at these shares of wrong values, with the threshold picked afterwards: descriptive only
 ERRORS = {"wrong": "accepted and not as printed, or nothing is printed there, or the page contradicts itself at that value",       # the headline: weights, thresholds, first certificate
           "strict": "the same, or the field is labelled not legible, even when the value is right"}                              # tested and shown beside it, every time
 SAMPLES = 2000

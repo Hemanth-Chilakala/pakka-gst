@@ -144,7 +144,7 @@ def result(d: Stat, who: str = LABELS[OURS]) -> str:
         return f"{who} accepts more than {base}"
     if d.hi < 0:
         return f"{who} accepts LESS than {base}, so {who} loses this comparison"
-    return f"no clear difference between {who} and {base}; the 95% interval includes zero"
+    return f"{who} and {base} are not clearly different; the 95% interval includes zero"
 
 
 def both_gates(r: dict) -> list[str]:
@@ -171,8 +171,18 @@ def headline(r: dict) -> list[str]:
     a, b = (r["stats"][k] for k in (OURS, PRIMARY_BASELINE))
     say = lambda k, s: f"{LABELS[k]} accepted {pct(s['coverage'])} of the requested values; {spoken(s)}. {person(s)[0].upper() + person(s)[1:]}"
     return [f"**Headline, fixed in advance: coverage at the threshold frozen for the {config.TARGET:.0%} target, against {LABELS[PRIMARY_BASELINE]}, on unseen templates "
-            f"({r['sizes']['test_groups']} bills). Result: {result(r['primary']['coverage'])}.** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", "",
-            *same_answers(r)]
+            f"({r['sizes']['test_groups']} bills). Result: {result(r['primary']['coverage'])}.** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}, "
+            "with a paired 95% interval, resampled over bills.", "", *same_answers(r), *at_shares(r)]
+
+
+def at_shares(r: dict) -> list[str]:
+    """The declared comparison, and below it coverage at lower shares of wrong values, which looks at the test answers."""
+    st, base = r["stats"], PRIMARY_BASELINE
+    line = lambda share, how, key, d: [share, how, pct(st[OURS][key]), pct(st[base][key]), pts(d)]
+    return [table(["Wrong among accepted", "Threshold", LABELS[OURS], LABELS[base], "Difference in coverage"],
+                  [line(f"{config.TARGET:.0%} target", "**frozen before the test: the declared comparison**", "coverage", r["primary"]["coverage"])]
+                  + [line(f"{100 * t:g}% wrong", "picked on the test curve: descriptive", f"oracle_coverage_at_{100 * t:g}%", d) for t, d in r["at_shares"].items()]), "",
+            "The descriptive rows show how the systems rank their values. No one can set such a threshold in advance, and they decide nothing.", ""]
 
 
 def same_answers(r: dict) -> list[str]:
@@ -222,7 +232,7 @@ def dataset_report(title: str, r: dict) -> str:
     if r.get("primary") and r["dataset"] != "gst":
         d = r["primary"]
         out += [f"The headline comparison on this benchmark: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target). **Result: {result(d['coverage'])}.** "
-                f"Coverage {pts(d['coverage'])}; wrong among accepted: {pts(d['wrong_rate'])}; by the strict count: {pts(d['strict_rate'])}.", "", *same_answers(r)]
+                f"Coverage {pts(d['coverage'])}; wrong among accepted: {pts(d['wrong_rate'])}; by the strict count: {pts(d['strict_rate'])}.", "", *same_answers(r), *at_shares(r)]
     if not n.get("policy_from"):
         out += certification(r, r["trust"])
     else:
@@ -251,8 +261,8 @@ def dataset_report(title: str, r: dict) -> str:
                    for k, s in st.items() if k in r["trust"] + r["end_to_end"]]), "",
             "Correct abstentions never count as accepted answers. \"[too few]\" means too few documents for an interval.", "",
             "### Picked on the test curve (descriptive, not achievable in advance)", "",
-            table(["System", "Best coverage while 2% or less of the accepted is wrong", "... for the strict count", "The same for 1%", "... for the strict count"],
-                  [[LABELS.get(k, k), *[pct(st[k][f"{d}_coverage_at_{t}%"]) for t in (2, 1) for d in ("oracle", "strict_oracle")]] for k in r["trust"] if k in st]), ""]
+            table(["System", *[x for t in config.SHARES for x in (f"Best coverage while {100 * t:g}% or less of the accepted is wrong", "... for the strict count")]],
+                  [[LABELS.get(k, k), *[pct(st[k][f"{d}_coverage_at_{100 * t:g}%"]) for t in config.SHARES for d in ("oracle", "strict_oracle")]] for k in r["trust"] if k in st]), ""]
     if r["ablations"]:
         out += ["### Ablations (exploratory: refitted and recalibrated)", "",
                 table(["System", "Coverage", "Change against Pakka", *ERR, "AURC", "Change in AURC"],

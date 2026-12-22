@@ -366,7 +366,7 @@ def test_the_headline_has_the_same_answers_and_the_cost_beside_it(run):
         r = scoring.score(test, keep, {"fit_pages": 1, "calibrate_pages": 1}, 50)
     finally:
         test.dataset, test.cost = old, {}
-    first, _, beside, _ = report.headline(r)
+    first, _, beside, *_ = report.headline(r)
     assert first.startswith("**Headline") and beside.startswith("**Same answers, no closer look.**")
     assert "two-read baseline" in beside and "2.00 for the baseline, 2.00 without and 5.00 with" in beside
     d = r["stats"]["ours_no_crop"]["coverage"].value - r["stats"][PRIMARY_BASELINE]["coverage"].value
@@ -623,6 +623,11 @@ def test_both_gates_and_a_lost_comparison_are_always_in_the_report(gate, other):
     r["dataset"] = "gst"
     bold = report.headline(r)[0].split("**")[1]                # in the same sentence, bold as a win would be
     assert "Result: Pakka accepts LESS than Token probability + rules, so Pakka loses this comparison." in bold
+    rows = [x.split("|") for x in report.at_shares(r)[0].splitlines()[2:]]
+    assert [x[1].strip() for x in rows] == ["2% target", "2% wrong", "1% wrong", "0.5% wrong"]
+    assert "the declared comparison" in rows[0][2] and all("descriptive" in x[2] for x in rows[1:])
+    r["primary"]["coverage"] = replace(r["primary"]["coverage"], value=.03, lo=-.01, hi=.07)                  # ahead, but the interval holds zero
+    assert "Result: Pakka and Token probability + rules are not clearly different; the 95% interval includes zero." in report.headline(r)[0].split("**")[1]
 
 
 def test_the_result_is_said_for_every_outcome():
@@ -631,7 +636,7 @@ def test_the_result_is_said_for_every_outcome():
 
     say = lambda *x: report.result(Stat(*x))
     assert say(.1, .05, .15) == "Pakka accepts more than Token probability + rules" and "accepts LESS" in say(-.1, -.15, -.05)
-    assert "no clear difference" in say(-.1, -.25, .05) and "no clear difference" in say(.1, 0.0, .2) and "too few" in say(.1) and "no comparison" in say(None)
+    assert "are not clearly different" in say(-.1, -.25, .05) and "are not clearly different" in say(.1, 0.0, .2) and "too few" in say(.1) and "no comparison" in say(None)
 
 
 def test_a_template_is_judged_by_the_other_templates_only():
@@ -671,3 +676,52 @@ def test_a_value_that_another_reading_filled_in_is_an_answer():
     assert everything.abstain[i] and not everything.accept[i]                    # a system that uses only the first read still has nothing there
     got = crop_changes(f, again)
     assert got["value_changed"] == changed + 1 and got["wrong_to_right"] >= 1
+
+
+def test_the_interval_on_fit_is_paired_and_zero_for_the_same_system():
+    from evals.tune import against_baseline
+
+    f = frames(docs=(60, 2, 2))["fit"]
+    same = [x.split("|")[4].strip() for x in against_baseline(SYSTEMS[PRIMARY_BASELINE], f, 200).splitlines()[2:]]
+    assert same == ["+0.0 [+0.0, +0.0] points"] * 4
+    ours = against_baseline(SYSTEMS[OURS], f, 200).splitlines()[2:]
+    assert ["0.5%" in x for x in ours] == [False, False, False, True] and "+0.0 [+0.0, +0.0]" not in ours[0]
+
+
+def test_the_odds_use_the_same_steps_as_certify_and_freeze():
+    """With every bill drawn once, the estimate has to give exactly the certificate and the threshold of the real code."""
+    from evals import odds
+    from pakka.trust import Plan, TrustModel, certify, freeze
+    from pakka.trust.model import cluster_of, vetoes
+
+    seen = set()
+    for seed, error, docs in ((0, .15, 160), (1, .02, 600), (2, .3, 160), (3, .05, 600)):
+        f = frames(seed=seed, docs=(80, docs, 2), error=error)
+        for name in (OURS, PRIMARY_BASELINE):
+            system, rows = SYSTEMS[name], f["calibrate"].rows
+            entry = propose(system, f["fit"])
+            model = TrustModel(system, entry["weights"], entry["ridge"])
+            plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in entry.items() if k in Plan.__dataclass_fields__})
+            cert = certify(model, plan, rows)
+            policy = freeze(model, plan, cert, rows)
+            names = {c: i for i, c in enumerate(dict.fromkeys(map(cluster_of, rows)))}
+            safe = "safe" if system.stage == "after" else "safe_before"
+            b = odds.per_bill(entry, model.score(rows), np.array([not vetoes(r, system) for r in rows]), np.array([not getattr(r, safe) for r in rows]),
+                              np.array([names[cluster_of(r)] for r in rows]), len(names))
+            passed, use = odds.outcome(b, np.ones((1, len(names))), entry["target"], entry["alpha"])
+            assert passed.sum() == sum(t.passed for t in cert.trials)
+            assert (None if use[0] < 0 else b.thresholds[use[0]]) == policy.threshold
+            seen.add(policy.note)
+    assert len(seen) >= 2                                      # certified and not certified both came up
+
+
+def test_the_odds_weight_the_conditions_as_in_the_calibrate_split():
+    from evals import odds
+
+    assert sum(odds.MIX.values()) == pytest.approx(1)
+    condition = np.array(list(odds.MIX) * 3 + ["blur"] * 10)
+    p = odds.populations(condition, odds.MIX, 50, np.random.default_rng(0))
+    assert all(np.allclose(p[:, condition == c].sum(1), x) for c, x in odds.MIX.items())
+    assert np.allclose(odds.populations(condition, None, 50, np.random.default_rng(0))[:, condition == "blur"].sum(1), 13 / len(condition))
+    worse = odds.populations(condition, odds.MIX, 4000, np.random.default_rng(0), np.where(condition == "blur", 2.0, 1.0))
+    assert worse[:, condition == "blur"].sum(1) == pytest.approx(2 * .08 / 1.08)

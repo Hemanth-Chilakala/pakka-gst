@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from . import metrics as M
+from . import config, metrics as M
 from .frame import Frame, Output
 
 
@@ -113,9 +113,9 @@ class Scorer:
         put("aurc", self._curve(lambda w: M.aurc(rank, loss, w), w))
         ok = o.offered & np.isfinite(o.p)
         put("ece", self._curve(lambda w: M.ece(o.p[ok], o.safe[ok], w[..., ok]), w))
-        for t in (0.02, 0.01):
+        for t in config.SHARES:
             for name, bad in (("oracle", wrong), ("strict_oracle", strict)):
-                put(f"{name}_coverage_at_{t:.0%}", self._curve(lambda w, t=t, bad=bad: M.coverage_at_risk(rank, bad, o.offered, t, w), w))
+                put(f"{name}_coverage_at_{100 * t:g}%", self._curve(lambda w, t=t, bad=bad: M.coverage_at_risk(rank, bad, o.offered, t, w), w))
         for name, bad in (("wrong_upper_bound", wrong), ("strict_upper_bound", strict)):
             out[name] = Stat(self.bound(bad, o.accept) if o.accept.any() else None, num=float((o.accept & bad).sum()), den=float(o.accept.sum()),
                              how="one-sided 95%, any dependence inside a document")
