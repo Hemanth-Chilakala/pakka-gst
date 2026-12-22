@@ -1552,7 +1552,7 @@ def build_all_specs(seed: int = DEFAULT_SEED) -> list[BillSpec]:
         ],
     ))
 
-    # CH-31: Bilingual Cloth Merchant — Crumpled + Shadow + Tilt + Blue Pen Tick Marks (Still readable)
+    # CH-31: Bilingual Cloth Merchant — Crumpled + Shadow + Tilt + Blue Pen Tick Marks (fold cuts the buyer GSTIN)
     bills.append(BillSpec(
         doc_id="CH-31",
         style="bilingual_cloth",
@@ -1580,6 +1580,7 @@ def build_all_specs(seed: int = DEFAULT_SEED) -> list[BillSpec]:
             LineItem("एम्ब्रॉयडरी ड्रेस मटेरियल / Embroidered Dress Material", "5407", Decimal("40"), "Set", Decimal("580.00"), Decimal("5")),
         ],
         style_meta={"pen_ticks": True},
+        unreadable_fields={"buyer_gstin"},  # the fold removes the lower part of the characters
         capture_effects=[
             {"type": "fold_creases", "horiz": [0.48], "vert": [], "panel_shade": 0.04, "mild_bend": 0.55},
             {"type": "phone_shadow", "kind": "window_edge_top_left", "darkness": 0.24},
