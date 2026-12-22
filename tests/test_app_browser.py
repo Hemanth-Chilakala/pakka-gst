@@ -306,3 +306,170 @@ def test_browser_static_export_site_works_standalone(tmp_path: Path):
             assert errors == [], f"Static export errors: {errors}"
         finally:
             browser.close()
+
+
+def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Path):
+    """Verify not_a_purchase_bill & several_documents notices (no suggestion, manual confirm works),
+    page_turned notice, one-line status & provenance, policy strip, 'not calibrated', OCR warning, and proven switch."""
+    from pakka.types import RuleOutcome
+
+    res_dir = tmp_path / "results"
+    img_dir = tmp_path / "images"
+    demo_dir = tmp_path / "demo"
+    res_dir.mkdir()
+    img_dir.mkdir()
+
+    def _mk_bill(doc_id: str, flags: list[str], *, with_adopted: bool = False, reason_prefix: str = ""):
+        fields = []
+        for name in GST_FIELDS:
+            if name == "total":
+                fields.append(
+                    FieldResult(
+                        name=name,
+                        value="1,000.00",
+                        status=Status.REVIEW,
+                        trust=0.2,
+                        reasons=[reason_prefix or "Held for your check."],
+                        suggestion="1,180.00",
+                        box=(40, 120, 220, 160),
+                    )
+                )
+            elif name == "supplier_gstin" and with_adopted:
+                fields.append(
+                    FieldResult(
+                        name=name,
+                        value="27MRKXJ1282W1Z2",
+                        status=Status.ACCEPT,
+                        trust=0.98,
+                        reasons=["The value is printed next to the right label.", "It fits the GST checks."],
+                        signals={"agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "crop_changed": 1.0},
+                        read_a="27MRKXJ1282W1Z3",
+                        read_b="27MRKXJ1282W1Z2",
+                        read_crop="27MRKXJ1282W1Z2",
+                        status_before_crop=Status.REVIEW,
+                        rules={"supplier_gstin:checksum": RuleOutcome.PASS},
+                        box=(40, 40, 240, 80),
+                    )
+                )
+            else:
+                fields.append(
+                    FieldResult(
+                        name=name,
+                        value="val_" + name,
+                        status=Status.REVIEW if flags and flags[0] in ("not_a_purchase_bill", "several_documents") else Status.ACCEPT,
+                        trust=0.3 if flags else 0.99,
+                        reasons=[reason_prefix] if reason_prefix else ["Two different readings agree."],
+                        box=(40, 80, 220, 110),
+                    )
+                )
+        doc = DocResult(doc_id=doc_id, fields=fields, flags=flags, calls=2, tokens=500, seconds=1.0)
+        payload = doc_result_to_dict(doc, simulated=False, meta={"display_name": doc_id})
+        (res_dir / f"{doc_id}.json").write_text(json.dumps(payload), encoding="utf-8")
+        Image.new("RGB", (400, 500), (255, 255, 255)).save(img_dir / f"{doc_id}.jpg", format="JPEG")
+
+    _mk_bill(
+        "credit_note_1",
+        ["not_a_purchase_bill"],
+        reason_prefix="The page says that it is a credit note. Only purchase bills are exported.",
+    )
+    _mk_bill("two_bills_1", ["several_documents"])
+    _mk_bill("turned_bill_1", ["page_turned_90"], with_adopted=True)
+    rebuild_demo(res_dir, img_dir, demo_dir, simulated=False)
+
+    class _OneEngineRunner:
+        policy_note = "hand-set weights, not fitted or certified"
+        calibrated = False
+        calibration_note = "not calibrated"
+        ocr_engines = ["Tesseract"]
+        ocr_warning = "Running with one OCR engine (Tesseract only): RapidOCR models were not found."
+        only_proven = True
+        only_proven_connected = False
+        only_proven_note = "Accepting proven values only (proof gate active)."
+
+        def set_only_proven(self, only_proven: bool):
+            from app.policy_adapter import select_policy_for_mode
+
+            sel = select_policy_for_mode(None, only_proven=only_proven)
+            self.only_proven = sel.only_proven
+            self.only_proven_connected = sel.connected
+            self.only_proven_note = sel.note
+            return sel
+
+        def run_bill(self, image, doc_id, on_progress=None):
+            raise AssertionError("not called")
+
+    app = create_app(mode="model", demo_dir=demo_dir, load_demo=True, runner=_OneEngineRunner())
+    with _LiveServer(app) as base_url, sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            errors = []
+            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+
+            page.goto(base_url, wait_until="networkidle")
+
+            # Policy strip shows Not calibrated, single-engine OCR warning, and Only accept proven values switch
+            assert page.locator("#not-calibrated-pill").is_visible()
+            assert "Not calibrated" in page.locator("#not-calibrated-pill").inner_text()
+            assert page.locator("#ocr-warning-banner").is_visible()
+            assert "Tesseract only" in page.locator("#ocr-warning-banner").inner_text()
+            assert page.locator("#toggle-only-proven").is_checked()
+
+            # Toggle switch off -> honest pending note appears
+            page.locator("label.proven-switch").click()
+            page.wait_for_selector("#only-proven-note:not([hidden])")
+            assert not page.locator("#toggle-only-proven").is_checked()
+            assert "pakka/trust/model.py" in page.locator("#only-proven-note").inner_text()
+
+            # 1. Open credit_note_1 -> plain-language notice, NO suggestion box, S does nothing, manual Confirm works
+            page.locator("#bill-list-body tr", has_text="credit_note_1").click()
+            page.wait_for_selector("#page-flags-banner")
+            banner_text = page.locator("#page-flags-banner").inner_text()
+            assert "credit note" in banner_text.lower()
+            assert "nothing on this page is accepted automatically" in banner_text.lower()
+            assert "what you can do" in banner_text.lower()
+            assert page.locator('[data-suggestion-box="total"]').count() == 0
+
+            # Pressing S on held page does NOT apply the suggestion
+            page.locator('[data-field-card="total"]').click()
+            page.keyboard.press("s")
+            page.wait_for_timeout(120)
+            assert page.locator('#list-review [data-field-card="total"]').count() == 1
+
+            # Manual confirm STILL works by hand
+            page.locator('[data-field-card="total"] button[data-action="confirm"]').click()
+            page.wait_for_selector('#group-resolved [data-field-card="total"]')
+
+            # 2. Open two_bills_1 -> several_documents notice & no suggestion box
+            page.locator("#nav-inbox").click()
+            page.locator("#bill-list-body tr", has_text="two_bills_1").click()
+            page.wait_for_selector('[data-page-flag="several_documents"]')
+            sev_text = page.locator("#page-flags-banner").inner_text()
+            assert "more than one" in sev_text.lower()
+            assert "nothing on this page is accepted automatically" in sev_text.lower()
+            assert page.locator('[data-suggestion-box="total"]').count() == 0
+
+            # 3. Open turned_bill_1 -> page_turned notice + adopted provenance line + compact one-line status
+            page.locator("#nav-inbox").click()
+            page.locator("#bill-list-body tr", has_text="turned_bill_1").click()
+            page.wait_for_selector('[data-page-flag="page_turned_90"]')
+            assert "on its side" in page.locator("#page-flags-banner").inner_text().lower()
+
+            # Expand Accepted group to inspect adopted supplier_gstin provenance & one-line status
+            page.locator("#toggle-accept").click()
+            page.wait_for_selector('[data-provenance-line="supplier_gstin"]')
+            prov_text = page.locator('[data-provenance-line="supplier_gstin"]').inner_text()
+            assert "closer look" in prov_text.lower()
+            assert "27MRKXJ1282W1Z3" in prov_text
+            assert "ocr at this label" in prov_text.lower()
+            assert page.locator('[data-status-line="supplier_gstin"]').is_visible()
+
+            # Phone viewport (390px) has zero horizontal overflow
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(150)
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+
+            assert errors == [], f"Console errors: {errors}"
+        finally:
+            browser.close()

@@ -373,3 +373,271 @@ def test_rebuild_demo_removes_simulated_flag_and_export_static_works(tmp_path: P
     html = (static_out / "index.html").read_text(encoding="utf-8")
     assert "/static/" not in html
     assert "demo-data.js" in html
+
+
+def _make_exif_jpeg(orientation: int) -> bytes:
+    """Create a JPEG that represents an upright 200x400 portrait bill with RED top-left and BLUE bottom-right,
+    stored rotated on disk with the given EXIF Orientation tag (3=180, 6=90CW, 8=270CW)."""
+    upright = Image.new("RGB", (200, 400), (255, 255, 255))
+    # Paint clear asymmetric corner markers (40x40 blocks survive JPEG compression cleanly)
+    for x in range(40):
+        for y in range(40):
+            upright.putpixel((x, y), (220, 20, 20))            # top-left = RED
+            upright.putpixel((199 - x, 399 - y), (20, 40, 220))  # bottom-right = BLUE
+
+    # Invert the EXIF transform to obtain the raw stored orientation on a phone camera sensor
+    if orientation == 3:
+        stored = upright.transpose(Image.Transpose.ROTATE_180)
+    elif orientation == 6:
+        stored = upright.transpose(Image.Transpose.ROTATE_90)
+    elif orientation == 8:
+        stored = upright.transpose(Image.Transpose.ROTATE_270)
+    else:
+        stored = upright
+
+    exif = stored.getexif()
+    exif[0x0112] = orientation
+    buf = io.BytesIO()
+    stored.save(buf, format="JPEG", quality=98, exif=exif)
+    return buf.getvalue()
+
+
+def test_exif_rotated_phone_photos_come_out_upright():
+    from app.validation import validate_upload
+
+    for orient in (3, 6, 8):
+        raw = _make_exif_jpeg(orient)
+        pages = validate_upload(raw, filename=f"phone_{orient}.jpg")
+        assert len(pages) == 1
+        page = pages[0]
+        assert (page.width, page.height) == (200, 400), f"Orientation {orient} did not transpose to portrait"
+        tl = page.image.getpixel((15, 15))
+        br = page.image.getpixel((185, 385))
+        assert tl[0] > 180 and tl[2] < 60, f"Orientation {orient}: top-left not RED ({tl})"
+        assert br[2] > 180 and br[0] < 60, f"Orientation {orient}: bottom-right not BLUE ({br})"
+
+
+def test_huge_pixel_photo_and_errors_give_clear_messages_without_traceback(tmp_path: Path):
+    from app.__main__ import main as app_main
+    from app.validation import UploadValidationError, validate_upload
+    from pakka.types import MissingGeneration
+
+    # 1. Huge pixel dimensions (> max_pixels) -> clear message, no stack trace
+    img_bytes = _make_png_bytes(width=400, height=400)
+    with pytest.raises(UploadValidationError) as exc_info:
+        validate_upload(img_bytes, filename="huge.png", max_pixels=100_000)
+    assert "too large" in exc_info.value.message.lower()
+    assert "400x400" in exc_info.value.message
+    bomb_bytes = _make_png_bytes(width=600, height=600)
+    with pytest.raises(UploadValidationError) as bomb_exc:
+        validate_upload(bomb_bytes, filename="bomb.png", max_pixels=100_000)
+    assert "too large" in bomb_exc.value.message.lower()
+    assert "100,000" in bomb_exc.value.message
+
+    # 2. No GPU and no cached answer during live processing -> clean error message in bill state
+    class _MissingCacheRunner:
+        policy_note = "cache only"
+        calibrated = False
+        calibration_note = "not calibrated"
+        ocr_engines = ["Tesseract"]
+        ocr_warning = "Running with one OCR engine (Tesseract only)."
+        only_proven = True
+        only_proven_connected = False
+        only_proven_note = "Accepting proven values only."
+
+        def run_bill(self, image, doc_id, on_progress=None):
+            raise MissingGeneration("deadbeef12345678")
+
+    app = create_app(mode="cache", runner=_MissingCacheRunner(), upload_dir=tmp_path / "uploads")
+    with TestClient(app) as client:
+        r = client.post("/api/bills/upload", files=[("files", ("new.png", _make_png_bytes(), "image/png"))])
+        assert r.status_code == 202
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            st = client.get("/api/state").json()
+            if not st["queue_active"]:
+                break
+            time.sleep(0.05)
+        bill = client.get("/api/state").json()["bills"][0]
+        assert bill["processing_state"] == "error"
+        assert "no cached model answer" in bill["error_message"].lower()
+        assert "deadbeef" not in bill["error_message"]
+        assert "Traceback" not in bill["error_message"]
+
+    # 3. CLI with nonexistent model folder -> exit code 2, clear message, no traceback
+    import contextlib
+
+    err_buf = io.StringIO()
+    with contextlib.redirect_stderr(err_buf):
+        rc = app_main(["--model", str(tmp_path / "missing_weights")])
+    assert rc == 2
+    err_text = err_buf.getvalue()
+    assert "not found" in err_text.lower()
+    assert "Traceback" not in err_text
+
+
+def test_dual_ocr_wiring_and_missing_rapid_notice(tmp_path: Path, monkeypatch):
+    import sys
+    import types
+
+    from app.runner import build_witnesses
+    from pakka.signals.download_rapid_models import MODELS
+    from pakka.signals.witness import TesseractWitness
+    from pakka.signals.witness_rapid import RapidWitness
+
+    # Ensure rapidocr/onnxruntime look importable for this unit test
+    monkeypatch.setitem(sys.modules, "rapidocr", types.ModuleType("rapidocr"))
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.ModuleType("onnxruntime"))
+
+    # 1. Missing Rapid models -> Tesseract only + explicit warning
+    empty_models = tmp_path / "no_models"
+    empty_models.mkdir()
+    w1, eng1, warn1 = build_witnesses(tmp_path / "cache1", rapid_model_dir=empty_models)
+    assert len(w1) == 1
+    assert isinstance(w1[0], TesseractWitness)
+    assert eng1 == ["Tesseract"]
+    assert "Tesseract only" in warn1
+    assert "download_rapid_models" in warn1
+
+    # 2. Rapid models present -> [TesseractWitness, RapidWitness] with Tesseract first
+    full_models = tmp_path / "models"
+    full_models.mkdir()
+    for spec in MODELS.values():
+        (full_models / spec.filename).write_bytes(b"stub")
+    w2, eng2, warn2 = build_witnesses(tmp_path / "cache2", rapid_model_dir=full_models)
+    assert len(w2) == 2
+    assert isinstance(w2[0], TesseractWitness)
+    assert isinstance(w2[1], RapidWitness)
+    assert eng2 == ["Tesseract", "RapidOCR"]
+    assert warn2 == ""
+
+
+def test_frozen_plan_config_load_and_uncalibrated_fallback(tmp_path: Path):
+    from datetime import date
+
+    from app.runner import load_pipeline_config
+    from pakka.pipeline import Config
+
+    # 1. Missing plan -> Config.live() + "not calibrated"
+    cfg_miss, cal_miss, note_miss = load_pipeline_config(tmp_path / "missing_plan.json")
+    assert isinstance(cfg_miss, Config)
+    assert cfg_miss.today == date.today()
+    assert cal_miss is False
+    assert note_miss == "not calibrated"
+
+    # 2. Unreadable/corrupt plan -> Config.live() + "not calibrated"
+    bad_plan = tmp_path / "bad_plan.json"
+    bad_plan.write_text("{not valid json", encoding="utf-8")
+    cfg_bad, cal_bad, note_bad = load_pipeline_config(bad_plan)
+    assert cal_bad is False
+    assert note_bad == "not calibrated"
+
+    # 3. Valid frozen plan -> uses frozen config values + today
+    good_plan = tmp_path / "good_plan.json"
+    good_plan.write_text(
+        json.dumps({"sets": {"gst": {"version": {"config": {"crop": False, "doubt_belief": 0.91}}}}}),
+        encoding="utf-8",
+    )
+    cfg_ok, cal_ok, note_ok = load_pipeline_config(good_plan)
+    assert cfg_ok.crop is False
+    assert cfg_ok.doubt_belief == 0.91
+    assert cfg_ok.today == date.today()
+    assert cal_ok is True
+    assert "frozen plan" in note_ok
+
+
+def test_only_proven_policy_switch_adapter_and_endpoint():
+    from app.policy_adapter import select_policy_for_mode
+
+    # Explicit dual policies connect directly
+    sel_gate = select_policy_for_mode(None, only_proven=True, gate_policy="G", signal_policy="S")
+    assert sel_gate.connected is True and sel_gate.policy == "G"
+    sel_sig = select_policy_for_mode(None, only_proven=False, gate_policy="G", signal_policy="S")
+    assert sel_sig.connected is True and sel_sig.policy == "S"
+
+    # Endpoint toggles cleanly in app
+    app = create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)
+    with TestClient(app) as client:
+        st0 = client.get("/api/state").json()
+        assert st0["only_proven"] is True
+        assert st0["calibration_note"] == "not calibrated"
+
+        r_off = client.post("/api/settings/policy", json={"only_proven": False})
+        assert r_off.status_code == 200
+        assert r_off.json()["only_proven"] is False
+        assert client.get("/api/state").json()["only_proven"] is False
+
+        r_on = client.post("/api/settings/policy", json={"only_proven": True})
+        assert r_on.status_code == 200
+        assert r_on.json()["only_proven"] is True
+
+
+def test_one_line_status_and_provenance_for_adopted_and_reviewed_fields():
+    from app.models import doc_result_to_dict, normalize_doc_dict, summarize_bill
+    from pakka.types import RuleOutcome
+
+    fields = []
+    for name in GST_FIELDS:
+        if name == "supplier_gstin":
+            fields.append(
+                FieldResult(
+                    name=name,
+                    value="27MRKXJ1282W1Z2",
+                    status=Status.ACCEPT,
+                    trust=0.97,
+                    reasons=["The value is printed next to the right label.", "It fits the GST checks."],
+                    signals={"agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "crop_changed": 1.0},
+                    read_a="27MRKXJ1282W1Z3",
+                    read_b="27MRKXJ1282W1Z2",
+                    read_crop="27MRKXJ1282W1Z2",
+                    status_before_crop=Status.REVIEW,
+                    rules={"supplier_gstin:checksum": RuleOutcome.PASS},
+                )
+            )
+        elif name == "invoice_no":
+            fields.append(
+                FieldResult(
+                    name=name,
+                    value="INV-99",
+                    status=Status.REVIEW,
+                    trust=0.5,
+                    reasons=["Two readings disagree."],
+                    signals={"agree": 1.0, "evidence": 1.0},
+                    read_a="INV-98",
+                    read_b="INV-99",
+                )
+            )
+        else:
+            fields.append(
+                FieldResult(
+                    name=name,
+                    value="ok",
+                    status=Status.ACCEPT,
+                    trust=0.99,
+                    reasons=["Two different readings agree."],
+                    read_a="ok",
+                    read_b="ok",
+                )
+            )
+
+    doc = normalize_doc_dict(doc_result_to_dict(DocResult("prov_1", fields, flags=["not_a_purchase_bill"])))
+    view = summarize_bill("prov_1", doc, {}, display_name="Credit Note")
+    assert view["page_hold"] is True
+
+    by_name = {f["name"]: f for f in view["fields"]}
+    for f in view["fields"]:
+        assert f["status_line"] and "\n" not in f["status_line"]
+
+    gstin = by_name["supplier_gstin"]
+    assert gstin["is_adopted"] is True
+    assert gstin["reading_source"] == "closer_look"
+    assert "closer look" in gstin["provenance_line"].lower()
+    assert "27MRKXJ1282W1Z3" in gstin["provenance_line"]
+    assert "ocr at this label" in gstin["provenance_line"].lower()
+    assert "gst checks" in gstin["provenance_line"].lower()
+
+    inv = by_name["invoice_no"]
+    assert inv["is_adopted"] is True
+    assert inv["reading_source"] == "page_text"
+    assert "page text" in inv["provenance_line"].lower()
+    assert "ocr at this label" in inv["provenance_line"].lower()
