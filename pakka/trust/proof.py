@@ -1,8 +1,8 @@
 """Proof before trust (SPEC section 3, step 8).
 
 The vetoes ask "does something look wrong?". This gate asks the opposite: "what shows that this value is right?" A layout
-that nobody thought of raises no veto, but it gives no proof either, so it goes to a person. The trust score then only ranks
-fields that have proof; it cannot replace it.
+that nobody thought of raises no veto, but it gives no proof either. In the GATE version such a value always goes to a person.
+In the SIGNAL version it gets a lower score, see `pakka/trust/model.py`.
 
     any field        the second reading is complete and shows the same value, and
     amounts          the second reading shows it at its own label, a sum with the printed parts or rates gives this value (for the total: or the amount in words does),

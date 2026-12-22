@@ -46,6 +46,7 @@ from .proof import GATE_VERSION
 from .rows import FieldRow, View
 
 GATE, SIGNAL = "GATE", "SIGNAL"          # what a missing proof does on a bill: a veto, or a lower score
+FAINT = 0.25                             # clarity below this: a person has trouble reading the print, see signals/quality.py
 KINDS = ("gstin", "amount", "date", "name", "id", "state", "words", "text")
 
 
@@ -56,6 +57,7 @@ class Feature:
     high: float
     sign: int                       # +1: more is better, -1: more is worse
     log_odds: bool = False          # stored as a log-probability, used as log-odds
+    least: float = 0.0              # the smallest weight it may get, on the 0..1 scale
 
 
 FEATURES = {
@@ -74,7 +76,9 @@ FEATURES = {
     "crop_same": Feature("crop", 0.0, 1.0, +1),         # the crop re-read gives the same value
     "crop_diff": Feature("crop", 0.0, 1.0, -1),         # it gives another value, or none
     "crop_changed": Feature("crop", 0.0, 1.0, -1),      # the value was replaced after the crop re-read
-    "clarity": Feature("quality", 0.0, 1.0, +1),        # sharp, dark strokes at the value
+    # Sharp, dark strokes at the value; above FAINT more sharpness says nothing. A value nobody can read on the page may still be right, so
+    # right and wrong alone give this signal almost no weight. But then a person cannot check it, so it has to rank below the legible ones.
+    "clarity": Feature("quality", 0.0, FAINT, +1, least=2.0),
     "twins": Feature("quality", 0.0, 1.0, -1),          # a number in which a letter could be a digit: S126 or SI26
     "proven": Feature("proof", 0.0, 1.0, +1),           # there is positive proof, see proof.py
 }
@@ -229,7 +233,7 @@ def _train(system: System, rows: Sequence[FieldRow], ridge: float) -> TrustModel
     X, y = _matrix(system, rows), np.array([_safe(r, system) for r in rows], float)
     n = len(system.features)
     penalty = np.r_[np.full(n, ridge), np.full(len(KINDS), max(1.0, ridge)), 1e-3]
-    lower = np.r_[np.zeros(n), np.full(len(KINDS) + 1, -np.inf)]
+    lower = np.r_[[FEATURES[f].least for f in system.features], np.full(len(KINDS) + 1, -np.inf)]
     return TrustModel(system, _logistic(X, y, penalty, lower).tolist(), ridge, frozenset(map(cluster_of, rows)), task_of(rows))
 
 

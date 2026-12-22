@@ -337,3 +337,14 @@ def test_the_task_comes_from_the_rows():
     assert task_of([one_row({}), one_row({}, "subtotal")]) == "receipts" and task_of([]) is None
     with pytest.raises(ValueError):
         task_of([one_row({}), one_row({}, "answer")])
+
+
+def test_a_faint_value_ranks_below_a_legible_one_whatever_the_fit(trained):
+    """Clarity has no say in `safe` here, so the fit alone would ignore it. A person cannot check a faint value, so it ranks lower all the same."""
+    data, model, _ = trained
+    assert dict(zip(model.system.features, model.weights))["clarity"] >= FEATURES["clarity"].least > 0
+    legible = data[0]
+    def seen(c): return replace(legible, after=replace(legible.after, signals={**legible.after.signals, "clarity": c}))
+    faint, just, sharp, unknown = model.score([seen(.05), seen(.25), seen(.9), seen(nan)])
+    assert unknown <= faint < just == pytest.approx(sharp)
+    assert not any(FEATURES[f].least for f in SYSTEMS["token_rules"].features)
