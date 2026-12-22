@@ -5,11 +5,10 @@ import pytest
 from PIL import Image, ImageDraw
 
 from pakka.pipeline import Pipeline, clean_reply
-from pakka.prompts import FIELD_WORDS, READ_A, READ_B, crop_question, qa_direct, qa_grounded
+from pakka.prompts import READ_A, READ_B, crop_question, qa_direct, qa_grounded
 from pakka.qa import QA, agreement
-from pakka.rules import check_digit, checksum_ok
+from pakka.rules import checksum_ok
 from pakka.signals.layout import Word
-from pakka.trust import default_policy
 from pakka.types import GST_FIELDS, Generation, MissingGeneration, RuleOutcome, Status, Token
 from tests.test_evidence import B, S
 

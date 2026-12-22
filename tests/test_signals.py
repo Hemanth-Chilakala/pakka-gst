@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFilter
 
-from pakka.rules import check_digit, gstin_ok
+from pakka.rules import gstin_ok
 from pakka.signals.beliefs import belief, field_value, is_abstention, json_values
 from pakka.signals.context import rule_context
 from pakka.signals.crop import crop_box, cut

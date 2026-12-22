@@ -194,3 +194,16 @@ def test_ablations_and_round_trips(trained, tmp_path):
     data[0].after.rules = {"r": RuleOutcome.PASS}
     back = FieldRow.from_json(json.loads(json.dumps(data[0].to_json())))
     assert back == data[0] and to_table([back])[0]["s_agree"] == data[0].after.signals["agree"]
+
+
+def test_default_policy_needs_all_three_main_signals():
+    policy, row = default_policy(), make(1, 1)[0]
+    best = dict(belief=9.0, agree=1.0, evidence=1.0, rivals=0.0, rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=.8)
+    def status(**change):
+        row.after = row.before = View("x", best | change, {})
+        return policy.status(row)
+    assert status() is Status.ACCEPT
+    helped = dict(rule_pass=2.0, crop_same=1.0)
+    for worse in (dict(belief=0.0), dict(agree=0.3), dict(evidence=0.3), dict(agree=0.0), dict(evidence=nan), dict(rivals=1.0, evidence=.6)):
+        assert status(**worse) is Status.REVIEW, worse
+        assert status(**(helped | worse)) is Status.REVIEW or min(worse.get("agree", 1), worse.get("evidence", 1)) >= .6, worse

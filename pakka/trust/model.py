@@ -444,7 +444,11 @@ def _reasons(r: FieldRow, view: View, status: Status, vetoed: list[str]) -> list
 
 def default_policy(system: System = SYSTEMS["ours"]) -> Policy:
     """Hand-set and strict, for use before any data exist. Not fitted, not certified, and it says so."""
-    want = {"belief": 3.0, "agree": 3.0, "evidence": 3.0, "rivals": 1.0, "rule_pass": 1.0, "rule_fail": 2.0,
-            "crop_same": 1.0, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5}
-    w = [want[f] for f in system.features] + [0.0] * len(KINDS) + [-9.5]
-    return Policy(TrustModel(system, w, 1.0), 2.0, False, 0.02, note="hand-set weights, not fitted or certified")
+    want = {"belief": 3.0, "agree": 3.0, "evidence": 3.0, "rivals": 1.0, "rule_pass": 0.5, "rule_fail": 2.0,
+            "crop_same": 0.5, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5}
+    calm = sum(want[f] for f in system.features if FEATURES[f].sign < 0)          # "nothing bad seen" earns no trust by itself
+    good = sum(want.get(f, 0) for f in ("belief", "agree", "evidence") if f in system.features)
+    w = [want[f] for f in system.features] + [0.0] * len(KINDS) + [3.5 - calm - good]
+    # Accept only when belief, second read and label evidence are all close to their best, or a little less with a
+    # passed rule or a confirming crop.
+    return Policy(TrustModel(system, w, 1.0), 2.7, False, 0.02, note="hand-set weights, not fitted or certified")
