@@ -88,6 +88,9 @@ P
 ```
 - Speed on RunPod is unknown. The only GPU figure is the portable runner on two T4s: about 25 tokens/s with 2 rows.
 
+- `infra/runpod/` (API client and budget guard, no runner) is WIP: never run, never tested, no Pod started. Stopped on 22 December because Kaggle
+  is the main engine.
+
 ## Prompt probe (six rendered bills, CPU bf16)
 - The three JSON prompts tried: valid JSON with the right keys every time; 54 to 56 of 57 printed values right.
 - All three misread one total the same way (28,699.86 as 28,069.86), so agreement between similar prompts is weak evidence.
