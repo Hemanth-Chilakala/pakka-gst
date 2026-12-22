@@ -4,7 +4,8 @@ A record carries the whole request, so its key can be recomputed and checked:
 
     k   cache key          im  image hashes       p   prompt         n / tk  max_new_tokens / topk
     rev model revision     pt  prompt tokens      s   seconds        be / dt backend and number type that produced it
-    t   token texts        l   token log-probs    a   per token, [text, log-prob, text, log-prob, ...] best first
+    t   token texts        i   token ids          l   token log-probs
+    a   per token, [text, log-prob, text, log-prob, ...] best first
 
 Log-probs are integers in units of 1e-4 nats. `"".join(t)` is the generated text. When the best alternative is the
 token itself (always, for greedy decoding) it is left out of `a` and put back on reading.
@@ -44,19 +45,20 @@ def encode(req: Request, tokens: list[Token], prompt_tokens: int, seconds: float
         alts.append(flat)
     return {"k": req.key, "rev": req.revision, "im": req.image_shas, "p": req.prompt, "n": req.max_new_tokens,
             "tk": req.topk, "pt": prompt_tokens, "s": round(seconds, 3), "be": backend, "dt": dtype,
-            "t": [t.text for t in tokens], "l": [_q(t.logprob) for t in tokens], "a": alts}
+            "t": [t.text for t in tokens], "i": [t.id for t in tokens], "l": [_q(t.logprob) for t in tokens], "a": alts}
 
 
 def decode(rec: dict) -> Generation:
     tokens = []
-    for text, lp, flat in zip(rec["t"], rec["l"], rec["a"], strict=True):
+    for text, i, lp, flat in zip(rec["t"], rec["i"], rec["l"], rec["a"], strict=True):
         full = bool(flat) and flat[0] is None
         pairs = flat[1:] if full else flat
         top = [(pairs[i], pairs[i + 1] / SCALE) for i in range(0, len(pairs), 2)]
         if not full:
             top.insert(0, (text, lp / SCALE))
-        tokens.append(Token(text, lp / SCALE, top))
-    return Generation("".join(rec["t"]), tokens, rec["pt"], rec["s"], rec["k"])
+        tokens.append(Token(text, lp / SCALE, top, i))
+    return Generation("".join(rec["t"]), tokens, rec["pt"], rec["s"], rec["k"],
+                      truncated=len(tokens) >= rec["n"], backend=rec["be"], dtype=rec["dt"])
 
 
 def source(rec: dict) -> str:

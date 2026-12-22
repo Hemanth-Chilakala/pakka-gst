@@ -16,10 +16,10 @@ def page(color=(250, 250, 250), size=(40, 30)):
 
 
 def tokens(*texts):
-    return [Token(t, -0.1 * i, [(t, -0.1 * i), ("x", -3.0), ("<|im_end|>", -4.5)]) for i, t in enumerate(texts)]
+    return [Token(t, -0.1 * i, [(t, -0.1 * i), ("x", -3.0), ("<|im_end|>", -4.5)], 7 + i) for i, t in enumerate(texts)]
 
 
-def record(req, *texts, backend="local-cpu", dtype="bf16"):
+def record(req, *texts, backend="transformers-cpu", dtype="bf16"):
     return encode(req, tokens(*texts), 100, 1.5, backend, dtype)
 
 
@@ -55,6 +55,11 @@ def test_record_round_trip():
     got = decode(json.loads(dumps(record(req, "₹", " 1,", "00"))))
     assert (got.text, got.prompt_tokens, got.cache_key) == ("₹ 1,00", 100, req.key)
     assert got.tokens == tokens("₹", " 1,", "00")
+    assert (got.truncated, got.backend, got.dtype) == (False, "transformers-cpu", "bf16")
+
+
+def test_truncated_when_the_token_limit_was_reached():
+    assert decode(record(Request.of([], "p", max_new_tokens=2), "a", "b")).truncated
 
 
 def test_record_keeps_a_choice_that_is_not_the_best_alternative():
@@ -144,7 +149,7 @@ def test_merge_does_not_mix_backends_silently(tmp_path):
     with pytest.raises(ValueError, match="different backends"):
         merge(tmp_path / "all.jsonl.gz", inputs)
     merge(tmp_path / "all.jsonl.gz", inputs, mixed=True)
-    assert Cache(tmp_path / "all.jsonl.gz").sources() == {"local-cpu/bf16": 1, "vllm/fp16": 1}
+    assert Cache(tmp_path / "all.jsonl.gz").sources() == {"transformers-cpu/bf16": 1, "vllm/fp16": 1}
 
 
 def test_check_finds_a_record_that_does_not_match_its_key(tmp_path):

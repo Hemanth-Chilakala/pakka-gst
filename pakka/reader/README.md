@@ -22,7 +22,8 @@ What to know when you use it:
 
 - `"".join(t.text for t in g.tokens) == g.text`, so character positions in a value map to tokens. A character that
   spans several tokens (₹, Devanagari) sits in the last of them; the others are `""`.
-- The end-of-answer token is not in `tokens`. `len(g.tokens) == max_new_tokens` means the answer was cut off.
+- The end-of-answer token is not in `tokens`. `g.truncated` means `max_new_tokens` cut the answer off.
+- `g.text` is exactly what the model wrote, also when it is broken JSON.
 - `topk` is best first and includes the chosen token. `<|im_end|>` as an alternative means "stop here".
 - `max_new_tokens` and `topk` are part of the key: keep them the same between runs.
 - Images are compared by pixels. Rendering or resizing must be deterministic, or every run misses.
