@@ -202,16 +202,27 @@ def test_collect_refuses_other_pixels(released):
 
 
 def test_public_test_sets_are_the_frozen_ones():
-    for name in ("cord", "dude"):
+    for name in ("cord", "dude", "gst"):
         truth.check_frozen(name)
         for tier in ("S", "M", "L"):
             truth.load(name, tier)
 
 
 def test_tiers_are_nested():
-    for name in ("cord", "dude"):
+    for name in ("cord", "dude", "gst"):
         small, mid, large = ({(p.role, p.doc_id, f) for p in truth.load(name, t) for f in p.fields} for t in "SML")
         assert small < mid < large
+
+
+def test_gst_intervals_resample_bills_not_pages():
+    """Three pages of one bill are not three independent observations."""
+    from evals.frame import build
+    from evals.summary import Scorer
+
+    for tier, bills in (("S", 28), ("M", 56), ("L", 84)):
+        pages = truth.load("gst", tier, ("test",))
+        s = Scorer(build("gst", 12, pages, {p.doc_id: {"rows": []} for p in pages}), 10)
+        assert (len(pages), s.n, s.w.shape) == (3 * bills, bills, (10, bills)) and (s.w.sum(1) == bills).all()
 
 
 # ---------------------------------------------------------------------------------------------- receipt adapter
