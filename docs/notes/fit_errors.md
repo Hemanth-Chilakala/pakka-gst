@@ -24,7 +24,7 @@ First reads of the released engine (transformers-cuda, fp16), no crop re-read ye
 **What Patram itself gets wrong.** GSTINs: 83 of 270 wrong. They are misread characters or lengths, never the other party's number, and the check digit exposes 82 of the 83. In three first reads Patram
 gives `27AAACG1234F1Z5` for both parties, a number that is in no label of these pages and in no prompt. For the place of supply it often gives the buyer's town.
 
-**CORD.** The transcript never ends on 11 of 60 receipts. On 10 of them it is `[unclear]` over and over from the first words, a mark that our prompt for Read B asks for. Costs 42 right values.
+**CORD.** The transcript never ends on 11 of 60 receipts. On all of them it is `[unclear]` over and over, from the first words or nearly so. That is a mark that our prompt for Read B asks for. Costs 42 right values.
 
 **DUDE.** 8 wrong under "open". Most are a matter of form or of the label: `46.3 million` for `46.3 1,000,000`, `05/16/12` for `2012-05-16`, `9-1-1` for `9-1-2001`. The judge is frozen and was not changed.
 
