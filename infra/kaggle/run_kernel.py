@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 START = time.time()
@@ -33,7 +34,7 @@ print("PAKKA_GPU", gpus, sys.version.split()[0], flush=True)
 
 WORK.mkdir(parents=True, exist_ok=True)
 for archive in INPUT.rglob("*.zip"):
-    if archive.stem in ("code", "jobs", "hf"):
+    if archive.stem in ("code", "jobs", "vllm"):
         with zipfile.ZipFile(archive) as z:
             z.extractall(WORK / archive.stem)
 
@@ -43,28 +44,99 @@ def find(pattern: str) -> Path:
     return hits[0] if hits else fail(f"{pattern} is not in the attached datasets")
 
 
+def fetch(source: Path, target: Path, chunk: int = 32 << 20) -> Path:
+    """Copy a folder with many parallel reads. A dataset disk gives one reader only about 10-20 MB/s at first use."""
+    began, parts = time.time(), []
+    for f in (p for p in source.rglob("*") if p.is_file()):
+        out = target / f.relative_to(source)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        size = f.stat().st_size
+        with open(out, "wb") as h:
+            h.truncate(size)
+        parts += [(f, out, at) for at in range(0, size, chunk)]
+
+    def copy(part) -> int:
+        f, out, at = part
+        with open(f, "rb", buffering=0) as src, open(out, "r+b", buffering=0) as dst:
+            src.seek(at)
+            dst.seek(at)
+            left = chunk
+            while left and (data := src.read(min(left, 4 << 20))):
+                dst.write(data)
+                left -= len(data)
+        return chunk - left
+
+    with ThreadPoolExecutor(48) as pool:
+        total = sum(pool.map(copy, parts))
+    print(f"PAKKA_COPY {target.name}: {total / 1e9:.1f} GB in {time.time() - began:.0f} s", flush=True)
+    return target
+
+
 weights = find("model.safetensors.index.json").parent
 code = find("pakka/reader/run.py").parents[2]
-jobs = find("requests").resolve()
-jobs = jobs.parent
-wheels = [str(p) for p in find("transformers-4.57.6*.whl").parent.glob("*.whl")]
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-index", "--no-deps", "--target", "/tmp/site",
-                *wheels], check=True)
+jobs = find("requests").resolve().parent
+LOGS = Path("/kaggle/working/logs")
+LOGS.mkdir(parents=True, exist_ok=True)
+env = {**os.environ, "HF_HUB_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false", "HF_MODULES_CACHE": "/tmp/hf_modules",
+       "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "VLLM_WORKER_MULTIPROC_METHOD": "spawn",
+       "VLLM_NO_USAGE_STATS": "1"}
+steps, vllm_setup = SETTINGS["steps"], None
+if any(s["engine"] == "vllm" for s in steps):  # its own environment, built while an earlier step may already run
+    wheels = fetch(find("vllm-0.30.0*.whl").parent, Path("/tmp/wheels"))
+    pip = f"{sys.executable} -m pip --python /tmp/vllm/bin/python install -q --no-index --find-links '{wheels}'"
+    vllm_setup = subprocess.Popen(f"{sys.executable} -m venv --without-pip /tmp/vllm && {pip} vllm==0.30.0", shell=True,
+                                  stdout=open(LOGS / "vllm-setup.log", "w"), stderr=subprocess.STDOUT)
+if any(s["engine"] == "local" for s in steps):
+    wheels = [str(p) for p in find("transformers-4.57.6*.whl").parent.glob("*.whl")]
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-index", "--no-deps", "--target", "/tmp/site",
+                    *wheels], check=True)
+weights = fetch(weights, Path("/tmp/weights"))
 
-env = {**os.environ, "PYTHONPATH": f"{code}:/tmp/site", "HF_HUB_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false",
-       "HF_MODULES_CACHE": "/tmp/hf_modules", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
-hours = SETTINGS["hours"]
-cmd = [sys.executable, "-u", "-m", "pakka.reader.run", "--jobs", str(jobs), "--model", str(weights), "--out", str(OUT),
-       "--device", "cuda", "--dtype", SETTINGS["dtype"], "--batch", str(SETTINGS["batch"]), "--hours", str(hours)]
-child = subprocess.Popen(cmd, env=env, cwd=WORK)
-try:  # the runner stops by itself; this is the net under it
-    code = child.wait(timeout=hours * 3600 + 900)
-except subprocess.TimeoutExpired:
-    child.terminate()
-    try:
-        code = child.wait(timeout=300)
-    except subprocess.TimeoutExpired:
-        child.kill()
-        code = -9
-print("PAKKA_DONE", json.dumps({"exit": code, "session_hours": round((time.time() - START) / 3600, 3)}), flush=True)
+
+def hours_used() -> float:
+    return (time.time() - START) / 3600
+
+
+def run_step(step: dict) -> dict:
+    name = f"{step['engine']}-{step['dtype']}"
+    python, path = sys.executable, f"{code}:/tmp/site"
+    if step["engine"] == "vllm":
+        if vllm_setup.wait() != 0:
+            return {"step": name, "exit": "setup failed, see logs/vllm-setup.log"}
+        python, path = "/tmp/vllm/bin/python", str(code)
+    left = min(step.get("hours", 99), SETTINGS["hours"] - hours_used())
+    if left <= 0:
+        return {"step": name, "exit": "no time left"}
+    cmd = [python, "-u", "-m", "pakka.reader.run", "--jobs", str(jobs), "--model", str(weights), "--out",
+           str(OUT / name), "--engine", step["engine"], "--device", "cuda", "--dtype", step["dtype"], "--batch",
+           str(step.get("batch", 16)), "--hours", str(left)]
+    if step.get("limit"):
+        cmd += ["--limit", str(step["limit"])]
+    began = time.time()
+    print("PAKKA_STEP", name, f"starts at {hours_used() * 60:.1f} min", flush=True)
+    with open(LOGS / f"{name}.log", "w") as log:
+        child = subprocess.Popen(cmd, env={**env, "PYTHONPATH": path}, cwd=WORK, stdout=log, stderr=subprocess.STDOUT)
+        try:  # the runner stops by itself; this is the net under it
+            exit_code = child.wait(timeout=left * 3600 + step.get("grace", 900))
+        except subprocess.TimeoutExpired:
+            child.terminate()
+            try:
+                exit_code = child.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                exit_code = "killed"
+    subprocess.run("nvidia-smi --query-gpu=memory.used --format=csv,noheader; pkill -9 -f pakka.reader.run; "
+                   "pkill -9 -f VLLM; sleep 3", shell=True)
+    tail = (LOGS / f"{name}.log").read_text(errors="replace").strip().splitlines()[-25:]
+    print("\n".join(tail), flush=True)
+    return {"step": name, "exit": exit_code, "minutes": round((time.time() - began) / 60, 1)}
+
+
+results = []
+for step in steps:
+    results.append(run_step(step))
+    print("PAKKA_STEP", json.dumps(results[-1]), flush=True)
+    if SETTINGS.get("first_success") and results[-1]["exit"] == 0:
+        break
+print("PAKKA_DONE", json.dumps({"steps": results, "session_hours": round(hours_used(), 3)}), flush=True)
 # Always end cleanly, so that Kaggle keeps the answers written so far.

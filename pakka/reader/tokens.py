@@ -4,7 +4,9 @@ from __future__ import annotations
 import codecs
 import json
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Sequence
+
+from pakka.types import Token
 
 EOS_IDS = frozenset({100257, 100265})  # generation_config.json: <|endoftext|>, <|im_end|>
 
@@ -43,3 +45,14 @@ class TokenDecoder:
     def single(self, i: int) -> str:
         """Text of an alternative. Special tokens keep their name, so "stop here" is visible as <|im_end|>."""
         return self.special.get(i) or self.bytes.get(i, b"").decode("utf-8", "replace")
+
+    def tokens(self, ids: list[int], steps: Sequence[tuple[float, Sequence[int], Sequence[float]]]) -> list[Token]:
+        """`steps` has (log-prob of the chosen token, ids of the best tokens, their log-probs) for every id.
+        A final end token is dropped."""
+        if ids and ids[-1] in EOS_IDS:
+            ids = ids[:-1]
+        out = []
+        for i, text, (lp, best, lps) in zip(ids, self.pieces(ids), steps):
+            top = [(text if j == i else self.single(j), p) for j, p in zip(best, lps)]
+            out.append(Token(text, lp, top, i))
+        return out

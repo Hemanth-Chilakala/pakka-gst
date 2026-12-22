@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--device", default="auto", help="cpu, cuda (splits over GPUs if needed), cuda:0, ... or auto")
+    ap.add_argument("--engine", default="local", choices=["local", "vllm"], help="vllm needs vLLM 0.30.0 and a GPU")
     ap.add_argument("--dtype", default="bf16", choices=["bf16", "fp16", "fp32"])
     ap.add_argument("--batch", type=int, default=16, help="rows decoded together")
     ap.add_argument("--kv-gb", type=float, help="memory for key/values (default: from free memory)")
@@ -79,6 +80,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     import torch
 
+    if a.engine == "vllm":
+        from .vllm_engine import VllmEngine
+        # vLLM forks or spawns its own processes, so CUDA is only counted here, not started
+        engine = VllmEngine(a.model, a.dtype, torch.cuda.device_count() if a.device in ("auto", "cuda") else 1,
+                            context=max(2850 * len(r.image_shas) + 700 + r.max_new_tokens for r in requests),
+                            images=max(1, max(len(r.image_shas) for r in requests)), rows=a.batch)
+        stats = drive(engine, jobs, requests, a.out / f"worker{index}of{count}.jsonl", a.hours)
+        print(json.dumps(stats), flush=True)
+        return 0
     from .local import LocalEngine
     device = a.device if a.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu")
     engine = LocalEngine(a.model, device, a.dtype, a.batch, a.kv_gb, a.threads)

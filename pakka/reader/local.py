@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, Sequence
 
 import torch
 from PIL.Image import Image
 
-from pakka.types import Generation, Token
+from pakka.types import Generation
 
 from .cache import decode, encode
 from .keys import Request
@@ -98,7 +99,7 @@ class LocalEngine:
     """`run(requests)` yields one cache record per request, in the order they finish."""
 
     def __init__(self, model_dir: str | Path, device: str = "cpu", dtype: str = "bf16", batch: int = 16,
-                 kv_gb: float | None = None, threads: int | None = None, log: Callable[[str], None] = print):
+                 kv_gb: float | None = None, threads: int | None = None, log: Callable[[str], None] = partial(print, flush=True)):
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
         if threads:
@@ -116,7 +117,7 @@ class LocalEngine:
         self.first = self.lm.embed_tokens.weight.device
         self.visual = torch.tensor(self.processor.visual_token_ids)
         self.column_bytes = 2 * self.n_layers * self.heads * self.dim * self.dtype.itemsize
-        self.kv_bytes = (kv_gb if kv_gb is not None else _free_gb(device) * 0.5) * 1e9
+        self.kv_bytes = (kv_gb if kv_gb is not None else _free_gb(device)) * 1e9
         self.name = f"transformers-{device.split(':')[0]}"
         self.dtype_name = dtype
         self.stats = {"prefill_tokens": 0, "prefill_seconds": 0.0, "vision_seconds": 0.0, "decode_tokens": 0,
@@ -191,16 +192,10 @@ class LocalEngine:
         return row.ids[-1] in EOS_IDS or len(row.ids) >= row.req.max_new_tokens
 
     def _record(self, row: _Row) -> dict:
-        ids, steps = row.ids, row.steps
-        if ids[-1] in EOS_IDS:
-            ids, steps = ids[:-1], steps[:-1]
-        tokens = []
-        for i, text, (lp, alt_ids, alt_lps) in zip(ids, self.decoder.pieces(ids), steps):
-            top = [(self.decoder.single(j), p) for j, p in zip(alt_ids, alt_lps)][: row.req.topk]
-            tokens.append(Token(text, lp, [(text, lp), *top[1:]], i))
         self.stats["requests"] += 1
-        return encode(row.req, tokens, row.prompt_tokens, row.prefill_seconds + row.decode_seconds,
-                      self.name, self.dtype_name)
+        steps = [(lp, i[:row.req.topk], p[:row.req.topk]) for lp, i, p in row.steps]
+        return encode(row.req, self.decoder.tokens(row.ids, steps), row.prompt_tokens,
+                      row.prefill_seconds + row.decode_seconds, self.name, self.dtype_name)
 
     def _sync(self) -> None:
         if self.first.type == "cuda":
@@ -309,10 +304,14 @@ def _device_map(device: str):
 
 
 def _free_gb(device: str) -> float:
+    """Memory left for key/values once the model is loaded."""
     if device.startswith("cuda"):
-        return sum(torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())) / 1e9 - 17
-    import os
-    return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1e9 - 17 if hasattr(os, "sysconf") else 8
+        return sum(torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())) / 1e9 * 0.7
+    try:  # the weights are mapped from disk, so the system still counts them as available
+        fields = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())
+        return max(2.0, (int(fields["MemAvailable"].split()[0]) / 1e6 - 17) * 0.5)
+    except (OSError, KeyError):
+        return 8.0
 
 
 class LocalReader:
