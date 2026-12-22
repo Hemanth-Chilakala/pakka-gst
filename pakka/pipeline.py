@@ -43,9 +43,9 @@ from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, js
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
 from .signals.document import other_document, second_document, squeezed, strangers
-from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, Spot, evidence, find_spots, label_box
-from .signals.injection import instruction_like, locate
-from .signals.layout import Page, Seg, segments_from_transcript, segments_from_words
+from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, Spot, evidence, find_spots, in_address, label_box
+from .signals.injection import instruction_like, locate, touched
+from .signals.layout import Page, Seg, finished_part, segments_from_transcript, segments_from_words
 from .signals.party import link, other_firm, seller_name
 from .signals.normalise import FIELD_TYPE, normalise, same
 from .signals.quality import clarity
@@ -154,7 +154,7 @@ class _Sheet:
         self.flags: list[str] = []
         self.notice: str | None = None                  # why nothing on this page may be accepted
         self.hide = []
-        text_segs = segments_from_transcript(b.text)
+        text_segs = segments_from_transcript(finished_part(b.text) if b.truncated else b.text)
         page_segs = segments_from_words(words) if words is not None else None
         kind = other_document(text_segs, page_segs or ()) or other_document(page_segs or (), text_segs)
         if kind:
@@ -188,11 +188,11 @@ class _Sheet:
         self.error = "truncated" if a.truncated else broken
         if self.error:
             self.flags.append(f"first_read_{self.error}")
-        self.every = bool(self.injected)                # on such a page no label outranks another: every rival counts
         matches = {n: field_matches(found, n) for n in GST_FIELDS}
         self.twice = {n for n, m in matches.items() if len(m) > 1}
         self.spans: dict[str, JsonValue | None] = {n: next(iter(m), None) for n, m in matches.items()}
         self.values = {n: v.value if v and not is_abstention(v.value) else None for n, v in self.spans.items()}
+        self.touched = touched(self.injected, self.values) if self.injected else frozenset()       # fields that an instruction line could change
         self.rules = run_rules(self.values, self.context, self.cfg.today)
         self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
         self.found: dict[tuple[str, str | None], tuple[Evidence, Evidence | None]] = {}
@@ -224,11 +224,22 @@ class _Sheet:
         e = evidence("amount_in_words", self.values["amount_in_words"], self.text_segs)
         return e.score == OWN and not e.rivals
 
+    def readable(self, name: str, in_text: Evidence) -> bool:
+        """Can Read B speak for this field? A transcript that never ended can only do so for what stands well above the break:
+        the value and at least two more lines after it. Never for sums and what stands below them."""
+        if self.complete or not self.text_segs:
+            return self.complete
+        if FIELD_TYPE[name] in ("amount", "words") or self.page_segs is None:       # the rest of the page is known from the OCR engine only
+            return False
+        last = max((s.seg.box[3] for s in (*in_text.spots, *in_text.rivals)), default=float("inf"))
+        return len({s.box[1] for s in self.text_segs if s.box[1] >= last}) >= 2
+
     def find(self, name: str, value: str | None) -> tuple[Evidence, Evidence | None]:
         """This value in both sources: Read B and the OCR words. Computed once per value."""
         if (name, value) not in self.found:
-            self.found[name, value] = (evidence(name, value, self.text_segs, self.every),
-                                       evidence(name, value, self.page_segs, self.every) if self.page_segs is not None else None)
+            every = name in self.touched                # for these no label outranks another: every rival counts
+            self.found[name, value] = (evidence(name, value, self.text_segs, every),
+                                       evidence(name, value, self.page_segs, every) if self.page_segs is not None else None)
         return self.found[name, value]
 
     @property
@@ -283,8 +294,9 @@ class _Sheet:
         tokens = tokens or (belief(self.a, span.start, span.end) if span else belief(self.a, 0, 0))
         where = next((s.value_box for s in (on_page and on_page.spot, on_page and on_page.near) if s), None)
         rival = bool(in_text.rivals) or bool(on_page and _real_rivals(name, value, on_page))
+        readable = self.readable(name, in_text)
         signals = dict(
-            belief=log_odds(tokens["lp_min"]), agree=in_text.score if self.complete else 0.0,
+            belief=log_odds(tokens["lp_min"]), agree=in_text.score if readable else 0.0,
             evidence=on_page.score if on_page else nan,
             rivals=float(rival), rule_pass=float(passes(rules, name)), rule_fail=blame(rules).get(name, 0.0),
             crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(self.gray, where) if where else self.page_clarity, **tokens)
@@ -312,17 +324,19 @@ class _Sheet:
             blocks["agreement"] = ["We could not tell whether this GSTIN belongs to the supplier or the buyer."]
         if on_page and (why := self.witness_veto(name, value, in_text, on_page)):
             blocks["evidence"] = [why]
-        if self.injected:
+        if name in self.touched:
             hit = evidence(name, value, self.injected).spot is not None and in_text.spot is None
             blocks["injection"] = ["This value appears only in a line that gives instructions to software." if hit else
-                                   "The page has a line that gives instructions to software, so this needs a closer look."]
+                                   "The page has a line that gives instructions to software about this field, so this needs a closer look."]
         if name not in self.aims:
             spot = on_page and (on_page.spot or on_page.near)
             label = label_box(name, self.page_segs) if self.page_segs is not None else None
             self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
-        shown = self.closer(name, value, on_page) if self.complete and in_text.score == OWN and not in_text.rivals else on_page
+        shown = self.closer(name, value, on_page) if readable and in_text.score == OWN and not in_text.rivals else on_page
+        if name == "place_of_supply" and shown and shown.spot and shown.score < OWN and all(in_address(s, self.page_segs or ()) for s in shown.spots):
+            shown = replace(shown, score=0.0, spot=None, spots=())
         sums = kind in ("amount", "words")
-        facts = Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown), self.link(name, value, in_text),
+        facts = Facts(readable, in_text, shown, rules, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown), self.link(name, value, in_text),
                       self.words_shown, self.other_words if sums else None, self.block if sums else None, self.located if sums else frozenset(), notice=self.notice)
         proof = prove(name, facts)
         if proof.proven and not self.printed(name, value, shown):       # the last question, because the answer may need a second look at the page
@@ -386,7 +400,7 @@ class _Sheet:
         This can only complete a proof. It changes no signal and no veto, and so never decides which crops Patram reads again."""
         if on_page is None or on_page.spot or _real_rivals(name, value, on_page) or FIELD_TYPE[name] not in ("id", "date", "state"):
             return on_page
-        again = evidence(name, value, self.second_sight(name), self.every)
+        again = evidence(name, value, self.second_sight(name), name in self.touched)
         return again if again.spot else on_page
 
     def witness_veto(self, name: str, value: str, in_text: Evidence, on_page: Evidence) -> str | None:

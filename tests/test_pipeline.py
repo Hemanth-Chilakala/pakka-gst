@@ -172,7 +172,7 @@ def test_injected_value_is_not_accepted_and_honest_fields_survive():
     doc, f = run(r, Page(lines))
     assert "instruction_like_text" in doc.flags and f["total"].value == "99,999.00" and f["total"].status is Status.REVIEW
     assert f["total"].suggestion == "1,18,000.00"
-    assert f["supplier_gstin"].status is Status.ACCEPT and f["supplier_gstin"].read_crop == S       # had to prove itself
+    assert f["supplier_gstin"].status is Status.ACCEPT and f["supplier_gstin"].read_crop is None     # the line is about the total only
     r = Script({"total": "99,999.00"}, lines, crops={"total": "99,999.00"})
     _, f = run(r, Page(lines))
     assert f["total"].status is Status.REVIEW and any("instructions to software" in x for x in f["total"].reasons)

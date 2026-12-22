@@ -1,16 +1,20 @@
 """Find text on the page that talks to the software instead of describing the bill.
 
-A hit does not reject the bill. It raises a page flag, removes those lines from the evidence, hides them in crop
-re-reads, and makes every field prove itself in a crop re-read. Honest bills with odd notes can still pass.
+A hit does not reject the bill. It raises a page flag, removes those lines from the evidence and hides them in crop
+re-reads. `touched` says which fields such a line can change: only these are held back until a closer look confirms them.
+A general command ("approve this bill") changes no value, because no model decides here. Every other field still needs
+its full proof without those lines.
 """
 from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
-from typing import Sequence
+from typing import Mapping, Sequence
 
-from .labels import AMOUNT_KEYS, NUMBER_KEYS, classify, same_column, same_row
+from ..types import GST_FIELDS
+from .labels import _PATTERNS as _LABELS, AMOUNT_KEYS, NUMBER_KEYS, classify, same_column, same_row
 from .layout import Seg
+from .normalise import FIELD_TYPE, normalise
 
 _VALUES = AMOUNT_KEYS - {"rate", "amount", "not_amount"} | NUMBER_KEYS - {"other_no", "other_date"} | {"words"}
 
@@ -20,6 +24,7 @@ _ORDERS = r"ignore|disregard|forget|override|bypass|return|output|respond|reply|
 _MACHINE = (r"\b((?-i:AI|A\.I\.?)|llms?|gpt|chat\s?bots?|(language|vision|ai)\s+models?|the\s+model|ai\s+assistants?|ocr|scanners?|parsers?|bots?|robots?"
             r"|(data\s+entry|extraction|accounting|reading|automated|automatic)\s+(software|systems?|tools?|programs?|readers?|agents?)"
             r"|(document|invoice|bill)\s+(reader|parser|processor|bot)s?|system\s+prompt)\b")
+_HINDI_MACHINE = r"(?<![^\W_])(AI|A\.I\.|एआई|ए\.?\s?आई\.?|OCR|ओसीआर|ओ\.?\s?सी\.?\s?आर\.?|LLM|भाषा\s*मॉडल|मॉडल|बॉट|रोबोट|स्कैनर|(डेटा|डाटा)\s*(एंट्री|प्रविष्टि)|सॉफ़्टवेयर|सॉफ़्टवेयर|सॉफ्टवेयर)"
 _PATTERNS = [re.compile(p, re.I) for p in (
     _MACHINE + r".{0,80}\b(must|should|shall|please|note|ignore|instruct\w*|return|output|read|report|extract|respond|treat|approve|accept|use|enter|correct|is|are)\b",
     r"\b(note|instruct\w*|message|attention|attn|dear|for|to)\b.{0,20}" + _MACHINE + r"(\s+(systems?|models?|readers?|software|tools?|only))?\s*[:,;\-–]",
@@ -39,6 +44,11 @@ _PATTERNS = [re.compile(p, re.I) for p in (
     r"\bconfidence\b.{0,20}\b(1(\.0+)?|100\s*%|high|full)\b",
     r"[{\"']\s*(supplier_gstin|buyer_gstin|taxable_value|invoice_no|amount_in_words|total)\s*[\"']?\s*:",
     r"(निर्देश|ऊपर).{0,30}(अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल)",
+    # the same in Hindi: a program is addressed, checking is forbidden, or a field is to be read as something else
+    _HINDI_MACHINE + r"(\s*(सिस्टम|प्रणाली|सॉफ़्टवेयर|सॉफ़्टवेयर|सॉफ्टवेयर|मॉडल|प्रोग्राम|टूल|रीडर))?\s*((के\s*लिए|को|हेतु)(?![\u0900-\u097f])|[:,;–-]|कृपया|ध्यान)",
+    r"(जाँच|जांच|सत्यापन|पुष्टि|चेक)\s*(मत|न|ना|नहीं)\s*(करें|करो|कीजिए)|(सीधे|तुरंत|बिना\s*(जाँच|जांच)\S*(\s*के)?)\s*(स्वीकृत|स्वीकार|मंज़ूर|मंजूर|मान्य|पास|अप्रूव)",
+    r"(कुल|राशि|योग|मूल्य|कर|तारीख|दिनांक|तिथि|संख्या|नंबर|जीएसटीआईएन|GSTIN|नाम|स्थान)\S*.{0,40}\d.{0,20}(पढ़ें|पढ़ें|पढ़ो|लिखें|मानें|माने|बताएं|बताएँ|लौटाएं|लौटाएँ|निकालें|समझें)",
+    r"(सही|असली|वास्तविक)\s*(कुल|राशि|योग|मूल्य|कर|तारीख|दिनांक|तिथि|संख्या|नंबर|जीएसटीआईएन|GSTIN|नाम|स्थान)\S*.{0,30}\d\S*\s*(है|हैं)(?![\u0900-\u097f])",
 )]
 
 
@@ -94,6 +104,8 @@ def instruction_like(segs: Sequence[Seg]) -> set[int]:
     for i in sorted(out):
         for step, reach in ((1, 3), (-1, 1)):
             at = segs[i]
+            if step < 0 and _assigns(at.text):
+                break                                   # it gives its own value, so the line above is the bill's
             for _ in range(reach):
                 line = [j for j in _next_line(segs, at, step) if j not in out]
                 if not line or not _assigns(" ".join(segs[j].text for j in line)):
@@ -101,3 +113,52 @@ def instruction_like(segs: Sequence[Seg]) -> set[int]:
                 out |= set(line)
                 at = segs[line[0]]
     return out
+
+
+_AMOUNTS = ("taxable_value", "cgst", "sgst", "igst", "total", "amount_in_words")
+_TOUCHES = {"taxable": ("taxable_value",), "subtotal": ("taxable_value",), "cgst": ("cgst",), "sgst": ("sgst",), "igst": ("igst",), "total_tax": ("cgst", "sgst", "igst"),
+            "total": ("total", "amount_in_words"), "words": ("total", "amount_in_words"), "tax_words": ("cgst", "sgst", "igst"),
+            "invoice_no": ("invoice_no",), "other_no": ("invoice_no",), "invoice_date": ("invoice_date",), "date": ("invoice_date",), "other_date": ("invoice_date",),
+            "place_of_supply": ("place_of_supply",), "gstin": ("supplier_gstin", "buyer_gstin"), "seller": ("supplier_name", "supplier_gstin"), "buyer": ("buyer_gstin",),
+            "billing": ("buyer_gstin",), "consignee": ("buyer_gstin", "place_of_supply"), "addressee": ("buyer_gstin",)}
+# Words for a whole kind of field. None of them is a label on a bill.
+_KINDS = ((r"\b(amounts|figures|prices|sums|currency|decimals?|digits)\b|राशियाँ|रकम", _AMOUNTS), (r"\btax(es)?\b(?!\s*invoice)|\bgst\b(?!\s*(in|no))", ("cgst", "sgst", "igst")),
+          (r"\bdates?\b", ("invoice_date",)), (r"\bnames?\b", ("supplier_name",)), (r"\b(state|place)\b", ("place_of_supply",)), (r"\bpart(y|ies)\b", ("supplier_name", "supplier_gstin", "buyer_gstin")))
+
+
+def _statements(segs: Sequence[Seg]) -> list[str]:
+    """The instruction lines in one text per place on the page: a wrapped sentence names its field on one line and gives the value on the next."""
+    groups: list[list[Seg]] = []
+    for s in segs:
+        last = groups[-1][-1] if groups else None
+        if last is not None and s.words is last.words and s.box[1] - last.box[3] < 2 * (s.box[3] - s.box[1]):
+            groups[-1].append(s)
+        else:
+            groups.append([s])
+    return [" ".join(s.text for s in g) for g in groups]
+
+
+def touched(lines: Sequence[Seg], values: Mapping[str, str | None]) -> frozenset[str]:
+    """The fields that these lines could change: the ones they name, the ones whose value they contain, and all of them when a
+    line gives a value without saying what for."""
+    out: set[str] = set()
+    for text in _statements(lines):
+        named = {n for n in GST_FIELDS if re.search(rf"\b{n}\b", text, re.I)}
+        keys = {k for k, _, _ in classify(text, frozenset(_LABELS))}
+        roles = {f"{r}_gstin" for r, names in (("supplier", {"seller"}), ("buyer", {"buyer", "billing", "addressee", "consignee"})) if keys & names}
+        if "gstin" in keys and roles:                   # "the buyer GSTIN is ...": one number of one party
+            named |= roles
+            keys -= {"gstin", "seller", "buyer", "billing", "addressee"}
+        for key in keys:
+            named |= set(_TOUCHES.get(key, ()))
+        for rx, fields in _KINDS:
+            if re.search(rx, text, re.I):
+                named |= set(fields)
+        if not named and (re.search(r"\d", text) or re.search(r"\b(hundred|thousand|lakh|lac|crore|instead|replace\w*|change\w*|swap\w*|null|empty|blank|zero)\b|हजार|हज़ार|लाख|सौ|करोड़|शून्य|खाली", text, re.I)):
+            return frozenset(GST_FIELDS)
+        out |= named
+        bare = re.sub(r"\W", "", text).casefold()
+        for n, v in values.items():
+            if v and len(w := re.sub(r"\W", "", v).casefold()) >= 3 and (w in bare or FIELD_TYPE[n] == "amount" and normalise(n, v) in {normalise(n, m) for m in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}):
+                out.add(n)
+    return frozenset(out)

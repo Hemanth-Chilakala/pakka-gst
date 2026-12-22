@@ -746,6 +746,15 @@ def _plausible(kind: str, s: Spot) -> bool:
     return True
 
 
+_STATE_LABEL = re.compile(r"^\W*(state|राज्य)\b(?!\s*of\s*supply)", re.I)
+
+
+def in_address(spot: Spot, segs: Sequence[Seg]) -> bool:
+    """"State : Kerala, Code : 32" belongs to an address. It says where a party is, not where the supply takes place."""
+    left = [s for s in segs if s is not spot.seg and s.box[2] <= spot.seg.box[0] + 1 and same_row(s.box, spot.seg.box)]
+    return spot.label is None and bool(_STATE_LABEL.search(spot.seg.text) or left and _STATE_LABEL.search(max(left, key=lambda s: s.box[2]).text))
+
+
 def label_box(field: str, segs: Sequence[Seg]) -> Box | None:
     """The field's own label, used to aim a crop when the value itself was not found."""
     keys = {"supplier_gstin": ("gstin", "seller"), "buyer_gstin": ("buyer",), "supplier_name": ("seller",),

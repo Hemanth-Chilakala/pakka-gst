@@ -144,7 +144,8 @@ def test_the_second_read_must_be_complete():
     text = f"{NAMES}{TAX}Grand Total 1180\nInvoice No: A-17"
     a = SUM | dict(supplier_gstin=S, invoice_no="A-17")
     for n in a:
-        assert "missing or was cut off" in missing(n, a, text, cut=("b",)), n
+        if n != "supplier_gstin":                       # it stands well above the break, see test_real_reads.py
+            assert "missing or was cut off" in missing(n, a, text, cut=("b",)), n
         assert "missing or was cut off" in missing(n, a, "", text), n
 
 

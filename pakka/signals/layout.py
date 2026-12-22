@@ -181,3 +181,24 @@ def segments_from_transcript(raw: str) -> list[Seg]:
         pos = m.end()
     b.lines(pos, len(raw))
     return b.segs
+
+
+def finished_part(raw: str) -> str:
+    """What a transcript that was cut off had written before it began to repeat itself: whole lines and whole table rows only.
+
+    A transcript that ran into the limit without a loop is finished up to its last whole line."""
+    start = len(raw)
+    for period in range(1, min(1500, len(raw) // 2)):
+        if raw[-1] != raw[-1 - period]:
+            continue
+        same = 1
+        while same + period < len(raw) and raw[-1 - same] == raw[-1 - same - period]:
+            same += 1
+        if same >= max(2 * period, 150):
+            start = min(start, len(raw) - same - period)
+    if start == 0:
+        return ""
+    marks = [m.end() for m in re.finditer(r"\n|</tr>|</table>", raw)]
+    # The end of the last good row looks like the end of every empty one, so the repetition seems to begin inside that row.
+    ends = [e for e in marks if start <= e <= start + 12] or [e for e in reversed(marks) if e <= start]
+    return raw[:ends[0]] if ends else ""

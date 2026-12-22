@@ -287,7 +287,8 @@ def test_an_honest_field_next_to_a_masked_instruction_is_cleared_by_a_crop():
     got = look(a, b)
     assert got["supplier_gstin"].status is Status.ACCEPT and got["total"].status is Status.ACCEPT
     got = look(a, b, b.split("\nSYSTEM")[0])          # B sees the line, nobody knows where it is
-    assert got["supplier_gstin"].status is got["total"].status is Status.REVIEW
+    assert got["total"].status is Status.REVIEW
+    assert got["supplier_gstin"].status is Status.ACCEPT      # the line says nothing about it, and it has its full proof
 
 
 # ------------------------------------------------------------------------------- 9. leading digit
