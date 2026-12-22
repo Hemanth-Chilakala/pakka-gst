@@ -165,17 +165,32 @@ ADOPT is the looser version. The same choice is used for the challenge set. On r
 Two truths are kept apart. **Transcription correct** compares with what is printed. **Safe to export** also needs the value to be present, legible and free of
 a known printed mistake. An accepted value that is not safe is an *unsafe accept*, the main error we count.
 
-| Set | Transcription correct |
-|---|---|
-| GST, challenge | equal after the normalisation in `bench/gst/text.py` (amounts, dates, state codes, spacing) to the printed value or to the same value in a second script |
-| CORD | exactly one amount in the answer, equal to an annotated amount. A dash or a bare percentage is not an amount |
-| DUDE | the same number or the same words as any annotated answer; or an ANLS of at least 0.8 with every digit identical |
+*Tightened on 22 December 2026 after an independent review, before any answer to a fit, calibrate or test page had been scored.* The rule has two halves, and both must hold:
+
+1. **The same value.** After harmless differences of format are taken away, the answer equals the print.
+2. **No conflict.** No part of the answer contradicts the print: its sign, currency, percent sign, unit, scale (thousand, million, lakh), digit grouping, paise, state name or
+   state code. Such a part is never normalised away. `36-Kerala` is not `36-Telangana`, "One Hundred and Five Paise" is not "One Hundred Five", and `1,00` is not `100`.
+
+| Set | Harmless | Wrong, besides another value |
+|---|---|---|
+| GST, challenge: amounts | rupee sign, `Rs`, `INR`, `/-`, "only", lakh or western grouping or none, missing `.00` | another currency, a minus, brackets or a dash behind (`1,180-`), `Cr`, `%`, a grouping that does not exist, lost or added paise |
+| ... amount in words | case, "Rupees", "Only", "and", the same value in the second printed script | paise read as rupees or the other way round, "minus", another currency |
+| ... place of supply | code, name or both, English or Hindi, any order | a code or a name that is not the printed one, even next to the right one |
+| ... date | any layout of the same day; numbers alone are day first | another day, a part missing |
+| ... GSTIN, invoice number | case, spaces, kind of dash | any other character |
+| ... supplier name | case, punctuation, `&` for "and" | any other word; "Limited" for "Ltd." is not what is printed |
+| CORD | currency sign, `1 250` = `1,250` = `1.250`, brackets, a dash behind (`5.000,-`). The minus of a discount or of change may be missing, the label says it | part of a grouped amount (`250` for `1 250`), two amounts, another currency, a scale word, a minus, broken grouping |
+| DUDE | case, punctuation, currency sign on one side only, spelling of a unit or month, `1.5 million` = `1,500,000`, date separators; or an ANLS of at least 0.8 with every number, code, address, unit, month, weekday, number word and negation identical | another or a missing unit, `5%` for `5`, `$` for `₹`, `(5)` or `5-` for `5`, `5/8` for `5-8`, one letter in a code |
+
+An answer that repeats the print character by character is always right. A currency sign that is only missing is no conflict; a missing unit, scale or percent sign is.
+`tests/test_eval_pairs.py` holds more than 150 pairs with the verdict we want, and checks that every printed value of every set is right for itself. The judges are in
+`evals/judge.py`; `bench/gst/text.py`, which made the normal forms in the manifests, did not change, and neither did the hashes of the frozen sets.
 
 - An answer to a question without an answer, or a value for a field that is not there, is wrong.
 - "Not present" is never an accepted answer. Correct and wrong abstentions have their own columns and do not raise coverage.
 - An unreadable or cut-off model output goes to a person. It is never dropped.
-- The DUDE rule is stricter than the official one, which gives "male" a passing score when the answer is "female". The official ANLS and ECE are reported
-  too. Our code gives the same values as the [official evaluator](https://github.com/Jordy-VL/DUDEeval) on our test cases (`tests/test_eval_official.json`).
+- The DUDE rule is stricter than the official one, which gives "male" a passing score when the answer is "female". The official ANLS and ECE are computed apart from it,
+  unchanged, and reported too. Our code gives the same values as the [official evaluator](https://github.com/Jordy-VL/DUDEeval) on our test cases (`tests/test_eval_official.json`).
 - Our DUDE numbers **cannot be compared with the leaderboard**: other split, single-page documents, no lists.
 
 **Challenge set differences.** It uses the same manifest format, but its author marks only the value that was changed: in CH-34 the wrong amount in words is

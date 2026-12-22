@@ -37,7 +37,7 @@ def right(dataset: str, name: str, truth: dict, value: str | None) -> bool:
     if dataset == "dude":
         return judge.dude_right(truth["gold"] + truth["variants"], value)
     if dataset == "cord":
-        return judge.cord_right(truth["gold"], value)
+        return judge.cord_right(truth["gold"], value, name)
     if dataset == "synthetic":
         return value == truth["gold"]
     return judge.gst_right(name, truth, value)
