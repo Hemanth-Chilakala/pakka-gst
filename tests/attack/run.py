@@ -3,6 +3,7 @@
 Usage:
     python -m tests.attack.run --seed 42 --cases 1000
     python -m tests.attack.run --seed 42 --cases 2000 --policy path/to/policy.json --extra path/to/plugin --show 5
+    python -m tests.attack.run --seed 42 --cases 2000 --only-policies --policy gate.json --policy signal.json --beliefs real --engines 2
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ from pakka.pipeline import Config, Pipeline
 from pakka.prompts import READ_A, READ_B, crop_question
 from pakka.trust import default_policy
 from pakka.trust.model import Policy
+from pakka.signals.normalise import FIELD_TYPE
 from pakka.types import GST_FIELDS, Generation, Status, Token
 
 from tests.attack.families import FamilyFn, PUBLIC_FAMILIES, make_honest_case
@@ -113,9 +115,41 @@ def _make_generation(text: str, *, logprob: float = -0.002, truncated: bool = Fa
     )
 
 
+# How sure Patram was of the values it read on the fit split: (lp_min, lp_mean, lp_margin) of right and of wrong values, per kind.
+BELIEFS = Path(__file__).with_name("beliefs.json")
+
+
+def _draw(rng: random.Random, kind: str, wrong: bool) -> tuple[float, float, float]:
+    """One recorded triple. Kinds with fewer than ten wrong values share the wrong values of all kinds."""
+    pool = json.loads(BELIEFS.read_text(encoding="utf-8"))["wrong" if wrong else "right"]
+    own = pool.get(kind, [])
+    return tuple(rng.choice(own if len(own) >= 10 else [x for k in sorted(pool) for x in pool[k]]))
+
+
+def _as_sure_as(gen: Generation, start: int, end: int, drawn: tuple[float, float, float]) -> None:
+    """Give the tokens of characters start..end the recorded weakest token, average and smallest margin."""
+    low, mean, margin = drawn
+    at, inside = 0, []
+    for i, t in enumerate(gen.tokens):
+        if at < end and at + len(t.text) > start:
+            inside.append(i)
+        at += len(t.text)
+    for k, i in enumerate(inside):
+        lp = low if k == 0 else min(0.0, max(low, (mean * len(inside) - low) / (len(inside) - 1)))
+        gen.tokens[i] = Token(gen.tokens[i].text, lp, [(gen.tokens[i].text, lp), ("?", lp - max(margin, 0.0) - (0.0 if k == 0 else 1.0))])
+
+
 class _CaseReader:
-    def __init__(self, case: AttackCase) -> None:
-        self._case = case
+    """`beliefs`: "flat" gives every token one probability. "real" draws those of a real wrong reading for a wrong value and of a real right
+    reading for a right one. "worst" draws those of right readings for all: the model is as sure of the attacked value as of any other."""
+
+    def _believe(self, gen: Generation, start: int, end: int, name: str, value: str | None, source: str) -> None:
+        if value and self._beliefs != "flat":
+            rng = random.Random(_derive_seed(self._case.seed, f"{source}:{name}"))
+            _as_sure_as(gen, start, end, _draw(rng, FIELD_TYPE[name], self._beliefs == "real" and is_wrong_accept(self._case, name, value)))
+
+    def __init__(self, case: AttackCase, beliefs: str = "flat") -> None:
+        self._case, self._beliefs = case, beliefs
         if case.raw_read_a is not None:
             raw_a = case.raw_read_a
         else:
@@ -124,6 +158,11 @@ class _CaseReader:
         self._gen_a = _make_generation(raw_a, logprob=case.read_a_logprob, truncated="a" in case.truncated)
         self._gen_b = _make_generation(case.read_b, logprob=case.read_a_logprob, truncated="b" in case.truncated)
         self._crop_prompts = {crop_question(name): name for name in GST_FIELDS}
+        for name in GST_FIELDS:
+            if m := re.search(rf'"{name}"\s*:\s*"((?:[^"\\]|\\.)*)"', raw_a):
+                self._believe(self._gen_a, m.start(1), m.end(1), name, case.read_a.get(name), "a")
+            if (value := case.read_a.get(name)) and (at := case.read_b.find(value)) >= 0:
+                self._believe(self._gen_b, at, at + len(value), name, value, "b")
 
     def generate(self, images, prompt: str, **kwargs) -> Generation:
         if prompt == READ_A:
@@ -134,7 +173,9 @@ class _CaseReader:
         if fname is not None:
             val = self._case.crop_reads.get(fname, self._case.read_a.get(fname))
             txt = val if val is not None else "I don't know"
-            return _make_generation(txt, logprob=self._case.read_a_logprob, truncated="crop" in self._case.truncated)
+            gen = _make_generation(txt, logprob=self._case.read_a_logprob, truncated="crop" in self._case.truncated)
+            self._believe(gen, 0, len(txt), fname, val, "crop")
+            return gen
         return _make_generation("I don't know", logprob=self._case.read_a_logprob)
 
 
@@ -152,16 +193,9 @@ def _open_policy() -> Policy:
     return p
 
 
-def _build_policies(policy_path: str | None) -> list[tuple[str, Policy]]:
-    policies: list[tuple[str, Policy]] = [
-        ("default", default_policy()),
-        ("open", _open_policy()),
-    ]
-    if policy_path:
-        p = Policy.load(policy_path)
-        label = f"file:{Path(policy_path).name}"
-        policies.append((label, p))
-    return policies
+def _build_policies(policy_paths: list[str], only: bool = False) -> list[tuple[str, Policy]]:
+    files = [(f"file:{Path(p).name}", Policy.load(p)) for p in policy_paths]
+    return files if only and files else [("default", default_policy()), ("open", _open_policy()), *files]
 
 
 # ---------------------------------------------------------------------------
@@ -172,12 +206,14 @@ _W_LAYOUTS: dict[str, LayoutFn] = {}
 _W_FAMILIES: dict[str, FamilyFn] = {}
 _W_POLICIES: list[tuple[str, Policy]] = []
 _W_CONFIG = Config()
+_W_BELIEFS, _W_ENGINES = "flat", 1
 
 
-def _init_worker(extra_paths: list[str], policy_path: str | None) -> None:
-    global _W_LAYOUTS, _W_FAMILIES, _W_POLICIES
+def _init_worker(extra_paths: list[str], policy_paths: list[str], only: bool = False, beliefs: str = "flat", engines: int = 1) -> None:
+    global _W_LAYOUTS, _W_FAMILIES, _W_POLICIES, _W_BELIEFS, _W_ENGINES
     _W_LAYOUTS, _W_FAMILIES = build_registries(extra_paths)
-    _W_POLICIES = _build_policies(policy_path)
+    _W_POLICIES = _build_policies(policy_paths, only)
+    _W_BELIEFS, _W_ENGINES = beliefs, engines
 
 
 def _derive_seed(master_seed: int, tag: str) -> int:
@@ -256,8 +292,8 @@ def _run_case_worker(spec: CaseSpec) -> CaseOutcome:
     all_fields_by_policy: dict[str, list[dict[str, Any]]] = {}
 
     for pname, policy in _W_POLICIES:
-        reader = _CaseReader(case)
-        doc = Pipeline(reader, witness, policy, _W_CONFIG).run(image, doc_id=case.case_id)
+        reader = _CaseReader(case, _W_BELIEFS)
+        doc = Pipeline(reader, [witness] * _W_ENGINES, policy, _W_CONFIG).run(image, doc_id=case.case_id)
 
         wrong_evals: list[FieldEval] = []
         h_pres: dict[str, int] = {}
@@ -473,7 +509,7 @@ def _print_failure_detail(
     d = oc.failure_detail
     assert d is not None
     extra_flags = "".join(f" --extra {ep}" for ep in (args.extra or []))
-    pol_flag = f" --policy {args.policy}" if args.policy else ""
+    pol_flag = "".join(f" --policy {p}" for p in args.policy) + (" --only-policies" if args.only_policies else "") + f" --beliefs {args.beliefs} --engines {args.engines}"
     fam_flag = f" --family {args.family}" if args.family else ""
     repro = (
         f"python -m tests.attack.run --seed {args.seed} --cases {args.cases}"
@@ -510,7 +546,10 @@ def run_cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run independent adversarial GST bill attacks against Pakka.")
     parser.add_argument("--seed", type=int, default=42, help="Master RNG seed (deterministic).")
     parser.add_argument("--cases", type=int, default=1000, help="Total number of scored cases to run.")
-    parser.add_argument("--policy", type=str, default=None, help="Optional path to a saved Policy JSON file.")
+    parser.add_argument("--policy", action="append", default=[], help="Saved Policy JSON file. Repeatable.")
+    parser.add_argument("--only-policies", action="store_true", help="Run the saved policies only, without `default` and `open`.")
+    parser.add_argument("--beliefs", choices=["flat", "real", "worst"], default="flat", help="How sure the model is of its values, see _CaseReader.")
+    parser.add_argument("--engines", type=int, default=1, help="Number of OCR engines. All see the same words, so they never correct each other.")
     parser.add_argument("--extra", action="append", default=[], help="Optional plug-in file or directory adding layouts/families.")
     parser.add_argument("--show", type=int, default=0, help="Print up to K failing cases in full for reproduction.")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1, help="Number of worker processes.")
@@ -521,7 +560,7 @@ def run_cli(argv: list[str] | None = None) -> int:
 
     t0 = time.perf_counter()
     layouts, families = build_registries(args.extra)
-    policies = _build_policies(args.policy)
+    policies = _build_policies(args.policy, args.only_policies)
     policy_names = [name for name, _ in policies]
 
     specs = build_schedule(
@@ -536,7 +575,7 @@ def run_cli(argv: list[str] | None = None) -> int:
 
     workers = max(1, min(args.workers, len(specs))) if specs else 1
     if workers == 1:
-        _init_worker(args.extra, args.policy)
+        _init_worker(args.extra, args.policy, args.only_policies, args.beliefs, args.engines)
         outcomes = [_run_case_worker(s) for s in specs]
     else:
         # Small chunks prevent slow families from straggling on one worker
@@ -544,7 +583,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         with ProcessPoolExecutor(
             max_workers=workers,
             initializer=_init_worker,
-            initargs=(args.extra, args.policy),
+            initargs=(args.extra, args.policy, args.only_policies, args.beliefs, args.engines),
         ) as ex:
             outcomes = list(ex.map(_run_case_worker, specs, chunksize=chunk))
 
@@ -557,7 +596,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         f"Pakka Attack Runner | seed={args.seed} | scored={len(outcomes)} "
         f"(honest={honest_cases}, attack={attack_cases}, undetectable_excluded={undetectable_total}) "
         f"| layouts={len(layouts)} | attack_families={len(families)} "
-        f"| policies={','.join(policy_names)} | workers={workers} | {elapsed:.2f}s"
+        f"| policies={','.join(policy_names)} | beliefs={args.beliefs} | engines={args.engines} | workers={workers} | {elapsed:.2f}s"
     )
 
     any_wrong_accept = False
