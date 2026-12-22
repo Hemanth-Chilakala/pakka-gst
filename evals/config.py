@@ -15,8 +15,8 @@ RESULTS = ROOT / "results"
 CHALLENGE = ROOT / "bench" / "challenge"
 PHOTO = ROOT / "bench" / "photo"
 BORROWED = ("challenge", "photo")      # test pages only; they are judged by the policy frozen on the GST set
-# The OCR engines of each set, see ocr.py. The first one places the crops. A set gets the second one once its adapter takes a list of engines.
-OCR = {"gst": ("tesseract", "rapid"), "challenge": ("tesseract", "rapid"), "photo": ("tesseract", "rapid"), "cord": ("tesseract",), "dude": ("tesseract",)}
+# The OCR engines of each set, see ocr.py. The first one places the crops.
+OCR = {"gst": ("tesseract", "rapid"), "challenge": ("tesseract", "rapid"), "photo": ("tesseract", "rapid"), "cord": ("tesseract", "rapid"), "dude": ("tesseract",)}
 FROZEN = ROOT / "evals" / "frozen.json"             # hashes of the test sets
 PLAN = ROOT / "evals" / "frozen_plan.json"          # what was fixed on the fit split, see protocol.py
 

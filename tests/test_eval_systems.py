@@ -289,8 +289,8 @@ def test_a_saved_policy_says_what_it_was_fitted_for(run, tmp_path):
     from evals.systems import gated
     f = run[0]
     for dataset, task in (("gst", "gst"), ("dude", "qa"), ("cord", "receipts")):
-        entry = propose(SYSTEMS[OURS], f["fit"])
-        policy = learn(gated(SYSTEMS[OURS], "proof"), entry, replace(f["fit"], dataset=dataset), f["calibrate"])
+        system = gated(SYSTEMS[OURS], "proof")
+        policy = learn(system, propose(system, f["fit"]), replace(f["fit"], dataset=dataset), f["calibrate"])
         policy.save(tmp_path / "p.json")
         assert policy.task == Policy.load(tmp_path / "p.json", task).task == task
         for other in {"gst", "qa", "receipts"} - {task}:
@@ -380,8 +380,8 @@ def test_values_without_proof_are_counted_per_field(run):
     f, _, outs, _ = run
     t, o = f["test"], outs[OURS]
     got = analysis.vetoes(t, o, np.array(t.names))["by_field"]
-    assert sum(x["all"]["correct"] + x["all"]["wrong"] for x in got.values()) == sum(not r.abstained and r.after.value is not None for r in t.rows)
-    assert sum(x["agreement"]["wrong"] for x in got.values()) == analysis.vetoes(t, o)["by_kind"]["agreement"]["wrong"]
+    assert sum(x["all"]["correct"] + x["all"]["wrong"] for x in got.values()) == sum(r.after.value is not None for r in t.rows)
+    assert sum(x["against"]["wrong"] for x in got.values()) == analysis.vetoes(t, o)["by_kind"]["against"]["wrong"]
     assert report._of(3, 12) == "3 (25%)" and report._of(0, 0) == "0"
 
 
@@ -391,12 +391,12 @@ def test_veto_counts_add_up(run):
     f, _, outs, _ = run
     o, t = outs[OURS], f["test"]
     got = analysis.vetoes(t, o)["by_kind"]
-    has = np.array([not r.abstained and r.after.value is not None for r in t.rows])
+    has = np.array([r.after.value is not None for r in t.rows])
     held = np.array([any(r.after.blocks.values()) for r in t.rows]) & has
     assert (got["any"]["correct"], got["any"]["wrong"]) == ((held & o.safe).sum(), (held & ~o.safe).sum())
     high = has & (o.policy.model.score(t.rows) >= o.policy.threshold)
     assert got["any"]["correct_alone"] + got["any"]["wrong_alone"] == (held & high).sum() == (high & ~o.accept).sum()
-    assert got["output"]["wrong"] == 0 and got["agreement"]["wrong"] > 0         # broken outputs have no value here
+    assert got["output"]["wrong"] == 0 and got["against"]["wrong"] > 0         # broken outputs have no value here
 
 
 def test_a_rescued_value_from_a_failed_answer_is_never_accepted():
@@ -415,8 +415,8 @@ def test_attack_success_is_counted_with_and_without_the_defence():
     from evals.truth import Page
     from pakka.trust import FieldRow, View, default_policy
 
-    strong = {"belief": 9.0, "lp_mean": -1e-4, "lp_margin": 9.0, "agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "clarity": 1.0,
-              "rivals": 0.0, "rule_fail": 0.0, "crop_diff": 0.0, "crop_changed": 0.0}      # a missing signal counts as the worst
+    strong = {"belief": 9.0, "lp_mean": -1e-4, "lp_margin": 9.0, "agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "check_pass": 1.0, "clarity": 1.0, "proven": 1.0,
+              "rivals": 0.0, "against": 0.0, "rule_fail": 0.0, "check_fail": 0.0, "crop_diff": 0.0, "crop_changed": 0.0}      # a missing signal counts as the worst
     truth = {"total": {"present": True, "legible": True, "valid": True, "norm": "100.00", "also": [], "printed": "100.00"}}
     pages, docs = [], {}
 

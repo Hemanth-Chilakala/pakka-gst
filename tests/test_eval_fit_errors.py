@@ -23,15 +23,15 @@ def test_every_held_back_value_is_counted_once_and_quotes_are_dropped():
     safe = [r for r in f.rows if r.safe and answered(r, SYSTEMS[OURS])]
     free = [r for r in safe if not vetoes(r, SYSTEMS[OURS])]
     one, two = free[:2]
-    one.after.blocks["evidence"] = ["The page seems to show '12' at this label."]
-    two.after.blocks |= {"evidence": ["The page seems to show '7' at this label."], "agreement": ["Two readings disagree: 'a' and 'b'."]}
+    one.after.blocks["document"] = ["The page seems to show '12' at this label."]
+    two.after.blocks |= {"document": ["The page seems to show '7' at this label."], "against": ["Two readings disagree: 'a' and 'b'."]}
     n, held, by, alone = E.reasons(f)
-    key = "evidence: The page seems to show '...' at this label."
+    key = "document: The page seems to show '...' at this label."
     assert (n, held) == (len(safe), len(safe) - len(free) + 2)
     assert sum(by[key].values()) >= 2 and by[key][one.name] >= 1
-    assert by["agreement: Two readings disagree: '...'."][two.name] >= 1
+    assert by["against: Two readings disagree: '...'."][two.name] >= 1
     before = Counter(alone)
-    two.after.blocks.pop("agreement")
+    two.after.blocks.pop("against")
     assert E.reasons(f)[3][key] == before[key] + 1
 
 
@@ -69,7 +69,7 @@ def test_a_value_whose_closer_look_is_not_answered_is_held():
 def test_the_policy_table_has_both_counts_and_shares_that_add_up():
     f = frames(docs=(60, 2, 2))["fit"]
     f.dataset = "cord"
-    gone = sum(r.abstained for r in f.rows)
+    gone = sum(r.abstained and r.after.value is None for r in f.rows)
     count = lambda cell: int(cell.split("(")[1].split("/")[0])
     rows = E.policies(f)
     assert len(rows) == 14

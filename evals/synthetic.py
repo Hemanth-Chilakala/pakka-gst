@@ -34,11 +34,12 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
                 doubt = value is not None and agree == 0
                 sig = {"belief": useful * (5 * good) + rng.normal(1, 2), "agree": agree,
                        "evidence": float(rng.random() < (.5 + .45 * useful if good else .5 - .35 * useful)),
-                       "rule_pass": float(rng.random() < (.5 + .3 * useful if good else .5)), "rule_fail": 0.0,
+                       "rule_pass": float(rng.random() < (.5 + .3 * useful if good else .5)), "rule_fail": 0.0, "check_fail": 0.0, "against": 0.0,
                        "rivals": 0.0, "crop_same": 0.0, "crop_diff": 0.0, "crop_changed": 0.0, "clarity": float(np.clip(.6 - .2 * hard + rng.normal(0, .1), 0, 1)),
                        "twins": float(zlib.crc32(f"{doc}/{name}/twins".encode()) % (30 if good else 6) == 0)}
                 sig["lp_mean"], sig["lp_margin"] = -float(np.log1p(np.exp(-sig["belief"] - 1))), max(0.0, sig["belief"] + rng.normal(0, 1))
-                blocks = {"output": ["broken"]} if broken else {} if agree else {"agreement": ["reads differ"]}
+                sig["check_pass"], sig["both"] = sig["rule_pass"], sig["evidence"]
+                blocks = {"output": ["broken"]} if broken else {} if agree else {"agreement": ["reads differ"], "against": ["reads differ"]}
                 lack = zlib.crc32(f"{doc}/{name}".encode()) % 20              # both versions of the proof gate; no random draw, so all else stays the same
                 blocks |= {k: ["nothing confirms it"] for k, n in (("proof", 2 if good else 12), ("proof_loose", 0 if good else 8)) if proof and lack < n}
                 sig["proven"] = float("proof" not in blocks)

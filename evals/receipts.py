@@ -189,7 +189,19 @@ def proofs(v: dict[str, Decimal | None], shown: set[str], items: Decimal | None,
             proven |= used
     if items is not None and items == v["subtotal"]:
         proven.add("subtotal")
+    if paid := paid_exactly(v, shown):
+        proven |= paid
+        checkable |= paid
     return proven, checkable
+
+
+def paid_exactly(v: dict[str, Decimal | None], shown: set[str]) -> set[str]:
+    """The total and the one payment line that says the same amount, when no money came back. Two lines printed for different reasons then agree."""
+    paid = [k for k in ("cash_paid", "card_paid") if v[k] is not None]
+    if len(paid) != 1 or v["total"] is None or v[paid[0]] != v["total"] or v["change"] or v["change"] is None and "change" in shown \
+            or {"cash_paid", "card_paid"} & shown - set(paid):
+        return set()
+    return {"total", paid[0]}
 
 
 def _one(text: str | None) -> Decimal | None:
@@ -199,14 +211,16 @@ def _one(text: str | None) -> Decimal | None:
 
 class Receipts:
     def __init__(self, reader, witness=None, config: Config = Config()):
-        self.reader, self.witness, self.config = reader, witness, config
+        """`witness`: one OCR engine or several. The first one decides where to look again; the others only add evidence."""
+        self.reader, self.config = reader, config
+        self.engines = [w for w in (witness if isinstance(witness, (list, tuple)) else [witness]) if w is not None]
 
     def examine(self, image: Image, doc_id: str, cluster: str | None = None) -> DocRows:
         page, flags = image.convert("RGB"), []
         a, b = ask_all(self.reader, [([page], RECEIPT_A, RECEIPT_TOKENS), ([page], READ_B, RECEIPT_B_TOKENS)])
         text_segs = segments_from_transcript(b.text)
-        words = self.witness.words(page) if self.witness else None
-        page_segs = segments_from_words(words) if words is not None else None
+        pages = [segments_from_words(w) for w in (e.words(page) for e in self.engines) if w is not None]
+        page_segs = pages[0] if pages else None
         hide = []
         if self.config.defend:
             bad_text, bad = instruction_like(text_segs), instruction_like(page_segs or [])
@@ -214,6 +228,13 @@ class Receipts:
                 bad |= locate(text_segs[i].text, page_segs or [])
             hide = [page_segs[i].box for i in bad]
             page_segs = [s for i, s in enumerate(page_segs) if i not in bad] if page_segs is not None else None
+            for k, segs in enumerate(pages[1:], 1):
+                odd = instruction_like(segs)
+                for i in bad_text:
+                    odd |= locate(text_segs[i].text, segs)
+                pages[k] = [s for i, s in enumerate(segs) if i not in odd]
+                bad |= odd
+            pages[:1] = [page_segs] if pages else []
             text_segs = [s for i, s in enumerate(text_segs) if i not in bad_text]
             if bad or bad_text:
                 flags.append("instruction_like_text")
@@ -226,17 +247,30 @@ class Receipts:
         amounts = {k: _one(x) for k, x in values.items()}
         between = _between(text_segs)
         checks = rules(amounts, *between)
-        proven, checkable = proofs(amounts, _shown(text_segs) | _shown(page_segs or [], self.config.witness_sure), _items(text_segs), *between)
+        # What is printed: what Read B shows, and what every engine shows
+        shown = _shown(text_segs) | (set.intersection(*(_shown(p, self.config.witness_sure) for p in pages)) if pages else set())
+        proven, checkable = proofs(amounts, shown, _items(text_segs), *between)
+        paid = paid_exactly(amounts, shown)
 
-        def view(n: str, value: str) -> tuple[View, Seg | None, str | None]:
+        def view(n: str, value: str, crop: Decimal | None = None) -> tuple[View, Seg | None, str | None]:
             amount = _one(value)
             seen, rivals, _ = look(n, amount, text_segs) if amount is not None else (0.0, [], None)
-            print_, other, spot = look(n, amount, page_segs, self.config.witness_sure) if amount is not None and page_segs is not None else (nan, [], None)
+            looks = [look(n, amount, p, self.config.witness_sure) for p in pages] if amount is not None else []
+            spot = looks[0][2] if looks else None
+            said: dict[Decimal, set] = {}               # another amount at this label -> who shows it
+            for who, found in (("b", rivals), ("crop", [crop] if crop is not None and crop != amount else []), *((i, x[1]) for i, x in enumerate(looks))):
+                for x in found:
+                    said.setdefault(x, set()).add(who)
+            # as on bills: an engine and a second source show it, or no engine shows ours. With fewer than two engines one word is enough
+            here = any(x[0] >= UNLABELLED for x in looks)
+            other = [x for x, who in said.items() if any(isinstance(w, int) for w in who) and (len(who) > 1 or not here) or len(looks) < 2 and who]
             mine = [ok for fields, ok in checks if n in fields]
             t = belief(a, spans[n].start, spans[n].end)
-            v = View(value, dict(belief=log_odds(t["lp_min"]), agree=0.0 if b.truncated else seen, evidence=print_, rivals=float(bool(rivals or other)),
+            v = View(value, dict(belief=log_odds(t["lp_min"]), agree=0.0 if b.truncated else seen, evidence=max((x[0] for x in looks), default=nan), both=min(x[0] for x in looks) if len(looks) > 1 else nan,
+                                 rivals=float(bool(rivals or any(x[1] for x in looks))),
                                  rule_pass=float(sum(mine)), rule_fail=max((1 / len(f) for f, ok in checks if n in f and not ok), default=0.0),
                                  crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, spot.box if spot else None), twins=0.0, **t))
+            v.signals |= dict(against=float(len(set().union(*said.values()))) if said else 0.0, check_pass=v.signals["rule_pass"] + float(n in paid), check_fail=v.signals["rule_fail"])
             if error:
                 v.blocks["output"] = ["Patram's answer was cut off." if error == "truncated" else "Patram's answer was not well formed."]
             elif amount is None:
@@ -246,7 +280,7 @@ class Receipts:
             if isnan(t["lp_min"]):
                 v.blocks["belief"] = ["Patram's confidence in this value is not known."]
             if any(not ok for ok in mine):
-                v.blocks["rules"] = ["The printed amounts do not add up."]
+                v.blocks["rules"] = v.blocks["checks"] = ["The printed amounts do not add up."]
             if b.truncated or not b.text.strip():
                 v.blocks["proof"] = ["The second reading of the page is missing or was cut off, so nothing confirms this value."]
             elif seen < OWN or rivals:
@@ -259,8 +293,8 @@ class Receipts:
             if rivals:
                 v.blocks["agreement"] = [f"Two values stand at this label: '{value}' and '{rivals[0]:f}'." if seen == OWN else
                                          f"Two readings disagree: '{value}' and '{rivals[0]:f}'."]
-            if other:
-                v.blocks["evidence"] = [f"The page seems to show '{other[0]:f}' at this label."]
+            if other:                                   # "agreement" is what the baseline goes by; Pakka has this one for all sources
+                v.blocks["against"] = [f"Two values stand at this label: '{value}' and '{other[0]:f}'." if here else f"The page seems to show '{other[0]:f}' at this label."]
             if "instruction_like_text" in flags:
                 v.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
             return v, spot, next((f"{x:f}" for x in rivals), value if seen == OWN else None)
@@ -275,8 +309,9 @@ class Receipts:
                 r.before, spot, r.read_b = view(n, value)
                 r.after = r.before
                 s = r.before.signals
-                r.doubtful = not error and (bool(r.before.blocks.keys() - {"proof", "proof_loose"}) or s["agree"] < OWN or s["rule_fail"] > 0
-                                            or not s["evidence"] >= self.config.doubt_evidence
+                first = look(n, _one(value), page_segs, self.config.witness_sure) if _one(value) is not None and page_segs is not None else (nan, [], None)
+                r.doubtful = not error and (bool(r.before.blocks.keys() - {"proof", "proof_loose"}) or bool(first[1]) or s["agree"] < OWN or s["rule_fail"] > 0
+                                            or not first[0] >= self.config.doubt_evidence       # a second engine changes no request
                                             or not s["belief"] >= log_odds(log(self.config.doubt_belief)))
                 aim = spot or next((row[-1] for name, row in _rows(page_segs or []) if name == n), None)     # else the amount at its label
                 aims[n] = crop_box(page.size, "total", aim.box if aim else None, None)
@@ -286,17 +321,17 @@ class Receipts:
         replies = ask_all(self.reader, [([cut(page, aims[r.name], hide)], receipt_crop(r.name), CROP_TOKENS) for r in todo])
         for r, g in zip(todo, replies):
             r.read_crop = None if g.truncated or is_abstention(g.text) else g.text.strip()
-            r.after, *_ = view(r.name, r.before.value)
             again, (x0, y0, x1, y1) = _one(r.read_crop), aims[r.name]
             spot = look(r.name, again, page_segs)[2] if again is not None and page_segs is not None else None
             seen = spot is not None and x0 <= (spot.box[0] + spot.box[2]) / 2 <= x1 and y0 <= (spot.box[1] + spot.box[3]) / 2 <= y1
             same = again is not None and again == _one(r.before.value)
+            r.after, *_ = view(r.name, r.before.value, again)
             s = r.after.signals
             s["crop_same"], s["crop_diff"] = float(same and seen), float(not same)       # on an empty crop Patram may invent a value
             if g.truncated:
                 r.after.blocks["crop"] = ["The answer from a closer look was cut off."]
             elif r.read_crop is not None and not same:
-                r.after.blocks["crop"] = [f"A closer look gave '{r.read_crop}' instead of '{r.after.value}'."]
+                r.after.notes.insert(0, f"A closer look gave '{r.read_crop}' instead of '{r.after.value}'.")
                 r.suggestion = r.read_crop if seen else None
         used = [a, b, *replies]
         return DocRows(doc_id, rows, flags, len(used), sum(g.prompt_tokens + len(g.tokens) for g in used), sum(g.seconds for g in used))

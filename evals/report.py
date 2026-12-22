@@ -71,7 +71,8 @@ def status(o) -> str:
 
 
 VETOES = {"output": "broken or repeated output", "belief": "confidence unknown", "rules": "a rule fails", "agreement": "the two reads disagree",
-          "evidence": "the page shows another value", "crop": "the closer look disagrees", "proof": "no positive proof", "proof_loose": "no positive proof", "injection": "instructions on the page", "any": "any veto"}
+          "checks": "a rule fails", "against": "another value is shown at the label", "document": "no purchase bill, or several",
+          "evidence": "the page shows another value", "crop": "the closer look is missing or disagrees", "proof": "no positive proof", "proof_loose": "no positive proof", "injection": "instructions on the page", "any": "any veto"}
 
 
 def certification(r: dict, names: list[str]) -> list[str]:

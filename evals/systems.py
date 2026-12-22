@@ -39,7 +39,7 @@ def reads(system: System, dataset: str) -> tuple[str, ...]:
     """The model calls behind a system's decision. On bills the rules take the tax rates and the other amounts of the page from the second
     read, so `rules` and `token_rules` are two-read systems there. On receipts and questions they use the first answer only."""
     used = {FEATURES[f].group for f in system.features} | set(system.blocks)
-    second = used & {"agreement", "evidence", "injection", "proof", "proof_loose"} or "rules" in used and dataset not in ("cord", "dude")
+    second = used & {"agreement", "against", "evidence", "injection", "proof", "proof_loose"} or "rules" in used and dataset not in ("cord", "dude")
     return ("page", *["second"] * bool(second), *["crop"] * (system.stage == "after"))
 
 
@@ -178,11 +178,11 @@ def _frozen(system: System, frozen: dict, f_fit: Frame) -> tuple[TrustModel, Pla
 
 def apply(policy: Policy, f: Frame, strict: Certificate | None = None) -> Output:
     system, reading = policy.model.system, policy.model.system.stage
-    has = f.has[reading] & ~np.array([r.abstained for r in f.rows], bool)
+    has = f.has[reading]                              # another reading may have filled in what the first one left out
     free = np.array([not vetoes(r, system) for r in f.rows], bool)
     score = policy.model.score(f.rows)
     accept = has & free & (score >= policy.threshold) if policy.threshold is not None else np.zeros(len(f), bool)
-    abstain = np.array([r.abstained for r in f.rows], bool)
+    abstain = np.array([r.abstained for r in f.rows], bool) & ~has
     right = f.right[reading] & has
     p = np.where(has, policy.trust(f.rows), np.nan)
     return Output(system.name, has & free, accept, abstain, right, right & f.present & f.valid, p, policy.threshold,
@@ -215,8 +215,6 @@ def trust_systems(frames: dict[str, Frame], names=TRUST, ablations: bool = True)
 def accept_everything(f: Frame, reading: str = "before", name: str = "accept_all", p: np.ndarray | None = None) -> Output:
     """Every value is used as it is. A failed output goes to a person here too: it is a failure, not a value."""
     failed, has = f.failed[reading], f.has[reading]
-    if reading != "native":
-        has = has & ~np.array([r.abstained for r in f.rows], bool)
     right = f.right[reading] & has
     return Output(name, has, has, ~has & ~failed, right, right & f.present & f.valid, np.where(has, 1.0 if p is None else p, np.nan),
                   None, None, "no threshold", ("native",) if reading == "native" else ("page",), strict=right & f.exportable)

@@ -143,7 +143,7 @@ def policies(f: Frame) -> list[list]:
 
     base_on = within(base_score, base_free, base_wrong)
 
-    gone = sum(r.abstained for r in f.rows)
+    gone = sum(r.abstained and r.after.value is None for r in f.rows)
 
     def add(name: str, accepted: int, wrong: int, strict: int) -> None:
         of = lambda x: f"{x} ({x / accepted:.2%})" if accepted else "-"
@@ -172,7 +172,7 @@ def policies(f: Frame) -> list[list]:
 
 def said_absent(f: Frame) -> str:
     """The abstentions. They are the same under every policy: a missing value is Patram's answer, not a decision of the policy."""
-    gone = np.array([r.abstained for r in f.rows], bool)
+    gone = np.array([r.abstained and r.after.value is None for r in f.rows], bool)
     return (f"Said not present, under every policy: {share(int(gone.sum()), len(f))}, rightly in {int((gone & ~f.present).sum())} cases; "
             f"{int((~f.present).sum())} of the requested values are not on the page.")
 

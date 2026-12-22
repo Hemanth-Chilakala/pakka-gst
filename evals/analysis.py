@@ -55,7 +55,7 @@ def vetoes(f: Frame, o: Output, field: np.ndarray | None = None) -> dict:
     fields: dict[str, dict[str, Counter]] = {}
     for i, r in enumerate(f.rows):
         view = getattr(r, system.stage)
-        if r.abstained or view.value is None:
+        if view.value is None:
             continue
         hit = [k for k in system.blocks if view.blocks.get(k)]
         good, faint = "correct" if o.safe[i] else "wrong", bool(o.safe[i] and not o.strict[i])
