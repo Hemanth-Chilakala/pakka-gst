@@ -27,9 +27,10 @@ class Witness:
 
     def words(self, image):
         self.dir.mkdir(exist_ok=True)
-        (self.dir / f"{collect.image_sha(image)}.{self.settings}.json").write_text("[]")
-        return [Word(w, (10 + 150 * j, 10 + 30 * i, 100 + 150 * j, 30 + 30 * i), 95.0, 10 * i + j)
-                for i, row in enumerate(LINES) for j, w in enumerate(row)]
+        found = [Word(w, (10 + 150 * j, 10 + 30 * i, 100 + 150 * j, 30 + 30 * i), 95.0, 10 * i + j)
+                 for i, row in enumerate(LINES) for j, w in enumerate(row)]
+        (self.dir / f"{collect.image_sha(image)}.{self.settings}.json").write_text(json.dumps([[w.text, *w.box, w.conf, w.line] for w in found]))
+        return found
 
 
 def receipt(n):
@@ -82,8 +83,12 @@ def released(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:                # step 1 sees the fit split only
         setup(mp, root, pages)
         mp.setattr(protocol, "commit", lambda: "c0ffee" * 7)
+        assert evaluate.main(FREEZE) == 1 and not config.PLAN.exists()          # nothing shows yet that the rows follow from the answers
+        assert collect.check(["cord"], "S", ("fit",), workers=2) == 0
         assert evaluate.main(FREEZE) == 0
-    evidence.write(path, docs)
+        evidence.write(path, docs)
+        collect._tesseract(cache, pages)
+        assert collect.check(["cord"], "S", workers=2) == 0
     return root, pages
 
 
@@ -95,7 +100,9 @@ def setup(monkeypatch, root, pages):
     monkeypatch.setattr(config, "EVIDENCE", root / "cache" / "evidence")
     monkeypatch.setattr(config, "FROZEN", root / "frozen.json")
     monkeypatch.setattr(config, "PLAN", root / "plan.json")
-    monkeypatch.setitem(truth.LOADERS, "cord", lambda tier: pages)
+    monkeypatch.setitem(truth.LOADERS, "cord", lambda tier, roles: pages)
+    monkeypatch.setattr(collect, "image_of", lambda dataset, p: receipt(p.doc_id))
+    monkeypatch.setattr(collect, "unpack_cord", lambda ids: None)
 
 
 @pytest.fixture
@@ -113,11 +120,138 @@ def run(site):
     return evaluate.main(["--only", "cord", "--tier", "S", "--out", str(site[0] / "out"), "--samples", "100", "--workers", "2"])
 
 
-def edit_evidence(site, change):
+def edit_evidence(site, change, noted=True):
+    """`noted`: the note of the replay is rewritten to match, so that a test sees the check that comes after it."""
     path = config.EVIDENCE / "cord.jsonl.gz"
     docs = evidence.read(path)
     change(docs)
     evidence.write(path, list(docs.values()))
+    if noted:
+        ids = {r: [i for i in docs if i.startswith(r)] for r in config.ROLES}
+        (config.EVIDENCE / "replay.json").write_text(json.dumps({"cord": {r: evidence.noted("cord", r, docs, i, config.EVIDENCE) for r, i in ids.items()}}))
+
+
+# ---------------------------------------------------------------------------------------------- where the rows come from
+def test_rows_from_another_run_are_refused(site, capsys):
+    """The rows of one run with the calls of another: every call is valid, so only making the page again can tell."""
+    def swap(docs):
+        docs["test-1"]["rows"][0]["after"]["signals"]["clarity"] = .123
+
+    edit_evidence(site, swap, noted=False)
+    assert run(site) == 1 and "cord/test: this evidence was not made again from the stored answers" in capsys.readouterr().err
+    assert collect.check(["cord"], "S", workers=2) == 1
+    out = capsys.readouterr().out
+    assert "cord/test: 10 pages made again, 1 differ" in out and "cord/fit: 10 pages made again, 0 differ" in out
+    assert set(evidence.note(config.EVIDENCE)["cord"]) == {"fit", "calibrate"} and run(site) == 1
+
+
+def test_a_replay_that_misses_an_answer_or_a_changed_table_is_no_replay(site, capsys):
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    gone = next(c["key"] for c in docs["calibrate-2"]["calls"] if c["stage"] == "second")
+    lines = [x for x in (config.CACHE / "fake.jsonl").read_text(encoding="utf-8").splitlines(True) if record_key(json.loads(x)) != gone]
+    (config.CACHE / "fake.jsonl").write_text("".join(lines), encoding="utf-8")
+    table = config.EVIDENCE / "cord_tesseract.json"
+    table.write_text(table.read_text().replace("55", "56"))
+    assert collect.check(["cord"], "S", workers=2) == 1
+    out = capsys.readouterr().out
+    assert "cord/calibrate: 10 pages made again, 1 differ (1 miss an answer)" in out and "cord_tesseract.json differs" in out
+    assert set(evidence.note(config.EVIDENCE)["cord"]) == {"fit"}
+
+
+def test_a_changed_tesseract_table_stops(site, capsys):
+    table = config.EVIDENCE / "cord_tesseract.json"
+    table.write_text(table.read_text().replace("55", "56"))
+    assert run(site) == 1 and "cord/test: this evidence was not made again" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("what", ["code", "gate", "prompts", "settings"])
+def test_evidence_of_older_code_is_stale(site, monkeypatch, what):
+    docs, cache = evidence.read(config.EVIDENCE / "cord.jsonl.gz"), Cache(config.CACHE)
+    evidence.verify("cord", site[1], docs, cache)
+    if what == "code":
+        now = protocol.code()
+        monkeypatch.setattr(protocol, "code", lambda: now | {"evals/report.py": "0"})          # tables may change
+        evidence.verify("cord", site[1], docs, cache)
+        monkeypatch.setattr(protocol, "code", lambda: now | {"pakka/trust/proof.py": "0"})
+    elif what == "gate":
+        monkeypatch.setattr(protocol, "GATE_VERSION", protocol.GATE_VERSION + 1)
+    elif what == "prompts":
+        monkeypatch.setattr(protocol.P, "READ_A", protocol.P.READ_A + " ")
+    else:
+        monkeypatch.setattr(protocol.P, "CROP_TOKENS", 95)
+    with pytest.raises(IntegrityError, match=f"stale: it was made with other {what}"):
+        evidence.verify("cord", site[1], docs, cache)
+    docs["fit-1"].pop("made")
+    with pytest.raises(IntegrityError, match="stale"):
+        evidence.verify("cord", site[1], docs, cache)
+
+
+def test_only_the_questions_that_are_asked_now_count(site):
+    """The case of the review: a valid stored answer of the right page, but to another question."""
+    from evals.prompts import RECEIPT_A, RECEIPT_TOKENS
+    from pakka.reader.keys import Request
+
+    page, cache, image = site[1][0], Cache(config.CACHE), receipt("fit-0")
+    path = config.CACHE / "fake.jsonl"
+    with open(path, "a", encoding="utf-8") as f:
+        others = {k: Request.of([image], *ask) for k, ask in {"text": ("obsolete question", RECEIPT_TOKENS, 5), "limit": (RECEIPT_A, RECEIPT_TOKENS - 1, 5), "top": (RECEIPT_A, RECEIPT_TOKENS, 4)}.items()}
+        f.writelines(dumps(FakeModel(answer)(r)) + "\n" for r in others.values())
+    cache = Cache(config.CACHE)
+    for r in others.values():
+        for stage in ("page", "second", "native", "crop", "open"):
+            docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+            docs["fit-0"]["calls"].append({"key": r.key, "stage": stage})
+            with pytest.raises(IntegrityError, match="not one that the current code makes"):
+                evidence.verify("cord", [page], docs, cache)
+            docs["fit-0"]["calls"] = [{"key": r.key, "stage": stage}]
+            with pytest.raises(IntegrityError, match=r"does not hold the answer to the question that is asked now about this image \(page, second\)"):
+                evidence.verify("cord", [page], docs, cache)
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    docs["test-0"]["calls"] = [c for c in docs["test-0"]["calls"] if c["stage"] != "native"]
+    with pytest.raises(IntegrityError, match=r"asked now about this image \(native\)"):
+        evidence.verify("cord", [p for p in site[1] if p.doc_id == "test-0"], docs, cache)
+
+
+# ---------------------------------------------------------------------------------------------- fit alone
+def test_work_on_fit_opens_no_file_of_another_split(monkeypatch):
+    """Every file that is opened while the fit pages of all sets are loaded and their images looked up."""
+    import builtins
+    import io
+    from pathlib import Path
+
+    opened, real = [], io.open
+
+    def note(file, *a, **k):
+        opened.append(Path(str(file)).name)
+        return real(file, *a, **k)
+
+    monkeypatch.setattr(io, "open", note), monkeypatch.setattr(builtins, "open", note)
+    pages = {n: truth.load(n, "L", ("fit",)) for n in truth.LOADERS if truth.available(n)}
+    assert truth.gst_images("gst", "fit").keys() >= {p.doc_id for p in pages["gst"]}
+    assert set(opened) == {"cord_fit.jsonl", "dude_fit.jsonl", "fit.jsonl"} and {p.role for ps in pages.values() for p in ps} == {"fit"}
+    opened.clear()
+    truth.load("cord", "S", ("calibrate",))
+    assert set(opened) == {"cord_calibrate.jsonl"}
+
+
+def test_the_images_of_other_receipts_come_without_their_labels(monkeypatch):
+    import io
+
+    import pandas as pd
+
+    from bench.public import cord
+
+    def png(n):
+        b = io.BytesIO()
+        receipt(n).save(b, "PNG")
+        return {"bytes": b.getvalue()}
+
+    table = pd.DataFrame({"image": [png(1), png(2)], "ground_truth": ['{"gt_parse": {"broken', '{"gt_parse": {}, "meta": {"image_id": 2}}']})
+    table.loc[0, "ground_truth"] += ' "meta": {"image_id": 1}'
+    monkeypatch.setattr(pd, "read_parquet", lambda p: table)
+    monkeypatch.setattr(cord, "CORD", {"files": ["data/train-0.parquet"]})
+    ((name, (im,)),) = cord.images({"cord-train-0002"})
+    assert name == "cord-train-0002" and im.tobytes() == receipt(2).tobytes()
 
 
 def test_a_complete_release_evaluates(site, capsys):
@@ -488,10 +622,11 @@ def test_other_fit_data_or_an_edited_plan_stops(site, capsys):
     def nudge(docs):
         docs["fit-1"]["rows"][0]["after"]["signals"]["clarity"] = .123
 
-    released = (config.EVIDENCE / "cord.jsonl.gz").read_bytes()
+    kept = {p: p.read_bytes() for p in (config.EVIDENCE / "cord.jsonl.gz", config.EVIDENCE / "replay.json")}
     edit_evidence(site, nudge)
     assert run(site) == 1 and "the fit data of cord" in capsys.readouterr().err
-    (config.EVIDENCE / "cord.jsonl.gz").write_bytes(released)
+    for p, was in kept.items():
+        p.write_bytes(was)
     plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
     plan["sets"]["cord"]["systems"]["ours"]["thresholds"][0] += .01
     config.PLAN.write_text(json.dumps(plan), encoding="utf-8")
@@ -558,7 +693,7 @@ def test_unfrozen_test_set_stops(site, capsys):
 def test_overlap_between_splits_stops(site, capsys, monkeypatch):
     pages = list(site[1])
     twin = Page("copy", "copy", "test", "receipt", pages[0].fields, pages[0].image_sha, apart=("copy", pages[0].image_sha))
-    monkeypatch.setitem(truth.LOADERS, "cord", lambda tier: [*pages, twin])
+    monkeypatch.setitem(truth.LOADERS, "cord", lambda tier, roles: [*pages, twin])
     assert run(site) == 1 and "is in both fit and test" in capsys.readouterr().err
 
 
@@ -690,9 +825,9 @@ def test_a_page_that_was_turned_upright_is_one_page_and_not_a_crop(tmp_path, mon
     pages = [Page("d", "d", "test", "clean", {"total": field}, image_sha=d["images"][0])]
     evidence.verify("gst", pages, {"d": d}, cache)
     witness[1].words(image)                                 # also when RapidOCR had read the page as it lay
-    extra = [{"file": ocr.page_files("gst", d["images"][0])[1], "sha256": hashlib.sha256(b"[]").hexdigest()}]
+    extra = [{"file": ocr.page_files("gst", d["images"][0])[1], "sha256": hashlib.sha256((tmp_path / "witness" / ocr.page_files("gst", d["images"][0])[1]).read_bytes()).hexdigest()}]
     for broken, said in (({"flags": []}, "whether the page was turned"), ({"turned": d["turned"] | {"image": d["images"][0]}}, "RapidOCR"),
-                         ({"turned": d["turned"] | {"image": d["images"][0]}, "witness": d["witness"] + extra}, "another image"),
+                         ({"turned": d["turned"] | {"image": d["images"][0]}, "witness": d["witness"] + extra}, "about this image"),
                          ({"witness": [w for w in d["witness"] if d["turned"]["image"] not in w["file"]]}, "which OCR words")):
         with pytest.raises(IntegrityError, match=said):
             evidence.verify("gst", pages, {"d": d | broken}, cache)

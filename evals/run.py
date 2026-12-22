@@ -20,16 +20,20 @@ def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
     pages = truth.load(dataset, tier)
     docs = evidence.read(config.EVIDENCE / f"{dataset}.jsonl.gz")
     cost = evidence.verify(dataset, pages, docs, cache)
+    evidence.check_replayed(dataset, pages, docs, config.EVIDENCE)
     f = build(dataset, config.k_of(dataset, tier), pages, docs, cost)
     return {r: split(f, r) for r in config.ROLES if any(p.role == r for p in pages)}
 
 
-def load_fit(dataset: str, tier: str, cache) -> Frame:
-    """Step 1 of the protocol sees this and nothing else."""
+def load_fit(dataset: str, tier: str, cache, replayed: bool = False) -> Frame:
+    """Step 1 of the protocol sees this and nothing else. `replayed`: also ask for the note that the rows were made again and came out the same."""
     pages = truth.load(dataset, tier, ("fit",))
     docs = evidence.read(config.EVIDENCE / f"{dataset}.jsonl.gz")
     protocol.only_fit(dataset, docs, pages)
-    return build(dataset, config.k_of(dataset, tier), pages, docs, evidence.verify(dataset, pages, docs, cache))
+    cost = evidence.verify(dataset, pages, docs, cache)
+    if replayed:
+        evidence.check_replayed(dataset, pages, docs, config.EVIDENCE)
+    return build(dataset, config.k_of(dataset, tier), pages, docs, cost)
 
 
 def plan(pool: Executor, fits: dict[str, Frame], ablations: bool = True) -> dict[str, dict]:

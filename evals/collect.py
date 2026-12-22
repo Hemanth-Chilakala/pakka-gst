@@ -7,7 +7,9 @@
     python evaluate.py --freeze-plan --tier S            # then commit evals/frozen_plan.json
     python -m evals.collect --tier S --roles calibrate   # opens nothing of these splits unless a plan is committed
     python -m evals.collect --tier S --roles test
-    python -m evals.collect --check                      # recompute the released evidence and compare
+    python -m evals.collect --check --roles fit calibrate test       # make the released evidence again, compare, and note it in replay.json
+
+The check must have passed for fit before a plan is frozen, and for all splits before anything is scored.
 
 Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE / $PAKKA_PHOTO
 (default ~/data/gst, bench/challenge, ~/data/photo).
@@ -40,6 +42,7 @@ from .receipts import Receipts
 
 
 GROUNDED = qa_grounded("").partition("Question:")[0]
+CODE = protocol.made()["code"]                   # of the files as they were loaded; they may be edited while a long run goes on
 
 
 class Recorder:
@@ -156,7 +159,7 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
             missing = missing or e
     if missing:
         raise missing
-    return {"doc_id": truth_page.doc_id, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
+    return {"doc_id": truth_page.doc_id, "made": protocol.made() | {"code": CODE}, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
             "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **({"turned": rec.turned} if rec.turned else {}), **native}
 
 
@@ -169,9 +172,9 @@ def image_of(dataset: str, p):
         return dude.render(dude.pdf_path(p.doc_id, "val" if p.role == "test" else "train"))
     if dataset == "cord":
         return Image.open(cord_png(p.doc_id))
-    if dataset not in _FILES:
-        _FILES[dataset] = truth.gst_images(dataset)
-    path, sha = _FILES[dataset][p.doc_id]
+    if (dataset, p.role) not in _FILES:
+        _FILES[dataset, p.role] = truth.gst_images(dataset, p.role)
+    path, sha = _FILES[dataset, p.role][p.doc_id]
     data = path.read_bytes()
     if sha and hashlib.sha256(data).hexdigest() != sha:
         raise truth.IntegrityError(f"{dataset}/{p.doc_id}: {path} is not the file in the manifest. Generate the set again.")
@@ -194,7 +197,7 @@ def unpack_cord(ids: set[str]) -> None:
         im.save(cord_png(doc_id), compress_level=1)
 
 
-_FILES: dict[str, dict] = {}
+_FILES: dict[tuple[str, str], dict] = {}
 
 
 # ------------------------------------------------------------------------------------------------ all pages
@@ -241,12 +244,16 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
 
 
 def _tesseract(cache: Path, pages) -> None:
+    if got := _tesseract_reads(cache, pages):
+        (cache / "evidence" / "cord_tesseract.json").write_text(got, encoding="utf-8", newline="\n")
+
+
+def _tesseract_reads(cache: Path, pages) -> str:
     from .tesseract import receipt
 
     witness = TesseractWitness(cache / "witness")
     got = {p.doc_id: receipt(witness.words(image_of("cord", p).convert("RGB"))) for p in pages if p.role == "test"}
-    if got:
-        (cache / "evidence" / "cord_tesseract.json").write_text(json.dumps(got, indent=0, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    return json.dumps(got, indent=0, sort_keys=True) + "\n" if got else ""
 
 
 def set_tier(tier: str, cache: Path = config.CACHE) -> None:
@@ -273,19 +280,48 @@ def live(names: list[str], tier: str, backend: str | None = None, model: str | N
     raise truth.IntegrityError("the model still leaves requests unanswered after 6 passes; see the output above")
 
 
-def check(names: list[str], tier: str) -> int:
-    """Recompute from images and cached answers, and compare with the released evidence."""
-    protocol.require(tier, config.ROLES)
-    bad = Counter()
+def _again(dataset: str, cache: str, live: bool, page) -> str | None:
+    global _READER
+    if _READER is None:
+        _READER = ReplayReader(cache)
+    try:
+        return evidence.digest({page.doc_id: one(dataset, image_of(dataset, page), page, _READER, ocr.witnesses(dataset, Path(cache) / "witness", live=live))}, [page.doc_id])
+    except MissingGeneration:
+        return None
+
+
+def check(names: list[str], tier: str, roles=config.ROLES, cache: Path | None = None, workers: int = 3) -> int:
+    """Make the evidence again from images and stored answers and compare all of it, rows included. A split is noted in replay.json only if
+    every page of it came out equal."""
+    protocol.require(tier, roles)
+    cache = cache or config.CACHE
+    bad, folder = 0, cache / "evidence"
     for name in names:
-        docs = evidence.read(config.EVIDENCE / f"{name}.jsonl.gz")
+        pages = truth.load(name, tier, roles)
+        if not pages:
+            continue
+        if name == "cord":
+            unpack_cord({p.doc_id for p in pages})
+        docs = evidence.read(folder / f"{name}.jsonl.gz")
         # Released words only. The OCR engines are asked just where they may not be released; other words then show as a difference.
-        reader, witness = ReplayReader(config.CACHE), ocr.witnesses(name, config.CACHE / "witness", live=name in config.WITHHELD)
-        for p in truth.load(name, tier):
-            again = json.loads(json.dumps(one(name, image_of(name, p), p, reader, witness)))
-            bad[name] += json.dumps(again, sort_keys=True) != json.dumps(docs[p.doc_id], sort_keys=True)
-        print(name, f"{bad[name]} pages differ")
-    return int(any(bad.values()))
+        with ProcessPoolExecutor(workers) as pool:
+            got = list(pool.map(partial(_again, name, str(cache), name in config.WITHHELD), pages, chunksize=4))
+        for role in [r for r in config.ROLES if any(p.role == r for p in pages)]:
+            mine = [(p, g) for p, g in zip(pages, got) if p.role == role]
+            other = sum(p.doc_id not in docs or g != evidence.digest(docs, [p.doc_id]) for p, g in mine)
+            beside = _tesseract_reads(cache, pages) if name == "cord" and role == "test" else ""
+            stored = folder / "cord_tesseract.json"
+            if beside and (not stored.exists() or beside != stored.read_text(encoding="utf-8")):
+                other += 1
+                print(f"{stored.name} differs")
+            known = evidence.note(folder)                       # read again: another process may have noted another set
+            known.setdefault(name, {}).pop(role, None)
+            if not other:
+                known[name][role] = evidence.noted(name, role, docs, [p.doc_id for p, _ in mine], folder)
+            (folder / "replay.json").write_text(json.dumps(known, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+            print(f"{name}/{role}: {len(mine)} pages made again, {other} differ" + (f" ({sum(g is None for _, g in mine)} miss an answer)" if other else ""), flush=True)
+            bad += other
+    return int(bool(bad))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -300,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     names = a.only or [n for n in truth.LOADERS if truth.available(n)]
     if a.check:
-        return check(names, a.tier)
+        return check(names, a.tier, a.roles, a.cache, a.workers)
     state = collect(names, a.tier, a.roles, a.cache, a.jobs, a.workers)
     for n, (done, waiting) in state.items():
         print(f"{n}: {done} pages done, {waiting} waiting for the model")

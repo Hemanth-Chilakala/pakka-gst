@@ -20,6 +20,7 @@ from pathlib import Path
 
 from pakka import prompts as P, trust
 from pakka.pipeline import TOPK, Config
+from pakka.trust import GATE_VERSION
 from pakka.types import GST_FIELDS
 
 from . import config, ocr, prompts as E, truth
@@ -69,14 +70,22 @@ def settings(tier: str) -> dict:
     return json.loads(json.dumps(out, default=str))
 
 
+def made() -> dict:
+    """What decides about the rows of a page. Stored with every page of evidence, which counts only as long as all of it is the same."""
+    now = settings(config.DEFAULT_TIER)              # those below do not depend on the tier
+    return {"code": _sha(_canonical({k: v for k, v in code().items() if k not in DISPLAY})), "gate": GATE_VERSION, "prompts": _sha(_canonical(prompts())),
+            "settings": _sha(_canonical({k: now[k] for k in ("pipeline", "ocr", "top_tokens", "token_limits")}))}
+
+
 def splits(names) -> dict[str, str]:
-    """Hash of every manifest, truth labels included. The page images are tied to it by their own hashes."""
+    """Hash of every manifest, truth labels included. The page images are tied to it by their own hashes. The files are hashed as bytes; nothing in them is looked at."""
     out = {}
     for n in names:
         if n in ("cord", "dude"):
-            from bench.public.subsets import MANIFESTS
+            from bench.public.subsets import MANIFESTS, split_file
 
             out[n] = truth._file_hash(MANIFESTS / f"{n}.json")
+            out |= {f"{n}/{role}": truth._file_hash(split_file(n, role)) for role in config.ROLES}
         else:
             for role in ("test",) if n in config.BORROWED else config.ROLES:
                 out[f"{n}/{role}"] = truth._file_hash(truth.gst_manifest(n, role))

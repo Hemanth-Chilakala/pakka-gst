@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 from typing import Iterator
 
@@ -51,8 +52,14 @@ def load(split: str, root: Path = ROOT) -> Iterator[dict]:
 
 
 def images(doc_ids: set[str], root: Path = ROOT) -> Iterator[tuple[str, list[Image.Image]]]:
-    for split in SPLITS:
+    """The source tables hold our fit and calibrate receipts together, so of a receipt that was not asked for only the id is read, never its labels."""
+    import pandas as pd
+
+    for split, prefix in SPLITS.items():
         if any(d.startswith(f"cord-{split}-") for d in doc_ids):
-            for doc in load(split, root):
-                if doc["doc_id"] in doc_ids:
-                    yield doc["doc_id"], [doc["image"]()]
+            for path in sorted(p for p in CORD["files"] if Path(p).name.startswith(prefix + "-")):
+                df = pd.read_parquet(root / "cord" / Path(path).name)
+                for image, truth in zip(df["image"], df["ground_truth"]):
+                    (number,) = set(re.findall(r'"image_id":\s*(\d+)', truth))
+                    if (doc_id := f"cord-{split}-{int(number):04d}") in doc_ids:
+                        yield doc_id, [Image.open(io.BytesIO(image["bytes"])).convert("RGB")]

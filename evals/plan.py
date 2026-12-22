@@ -38,10 +38,9 @@ def visual_tokens(width: int, height: int, max_crops: int = 24) -> int:
 def cost(dataset: str, tier: str, sizes: dict[str, tuple[int, int]] | None = None) -> dict:
     per_doc = config.k_of(dataset, tier)
     if dataset in ("cord", "dude"):
-        from bench.public.subsets import MANIFESTS
-        import json
+        from bench.public.subsets import read
 
-        docs = json.loads((MANIFESTS / f"{dataset}.json").read_text(encoding="utf-8"))["docs"]
+        docs = [d for role in config.ROLES for d in read(dataset, role)]
         pages = [(d["role"], visual_tokens(*d["pages"][0]["size"]), min(per_doc, len(d.get("questions", [1] * per_doc))))
                  for d in docs if d["rank"] < config.TIERS[dataset][tier][d["role"]]]
     else:

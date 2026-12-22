@@ -15,7 +15,8 @@ Before that, in this order (evals/protocol.py):
 
 It stops with an error if a model call is missing from the cache, a cached call does not match its key, the test set
 changed since it was frozen, anything is shared between fit, calibrate and test, the code, prompts, settings or fit data
-are not those of the frozen plan, the proof gate did not run on every value, or the answers come from more than one engine.
+are not those of the frozen plan, the stored signals were not made by this code from exactly these calls and made again with the same result
+(`python -m evals.collect --check`, which needs the page images), the proof gate did not run on every value, or the answers come from more than one engine.
 """
 from __future__ import annotations
 
@@ -51,7 +52,7 @@ def freeze_plan(names: list[str], tier: str, pool) -> str:
     from pakka.reader.cache import Cache
 
     made_from, cache = protocol.commit(), Cache(config.CACHE)
-    fits = {n: run.load_fit(n, tier, cache) for n in names}
+    fits = {n: run.load_fit(n, tier, cache, replayed=True) for n in names}
     plan = protocol.write(config.PLAN, tier, made_from, fits, run.plan(pool, fits))
     return (f"{config.show(config.PLAN)}: tier {tier}, commit {made_from[:10]}, "
             + ", ".join(f"{n} from {x['fit_pages']} fit pages" for n, x in plan["sets"].items()) + "\nCommit this file before the calibrate split is opened.")

@@ -66,7 +66,8 @@ Its [official page](https://rrc.cvc.uab.es/?ch=13) asks for registration, we fou
 ## How pages were chosen
 
 Documents are ordered by a hash of the fixed seed `pakka-2026`, the role and their id. A tier takes the first *n*, so S is inside M and M is inside L: a larger
-run extends a smaller one and pays for nothing twice. The choice is recorded in [manifests/](../bench/public/manifests) with ids, pixel hashes and gold values. The
+run extends a smaller one and pays for nothing twice. The choice is recorded in [manifests/](../bench/public/manifests) with ids, pixel hashes and gold values,
+one file per split, so work on fit never opens the labels of another split. The
 test part has its own hash in [frozen.json](../evals/frozen.json), and `evaluate.py` stops if it changes. It also stops if a document, bill, merchant, template
 family or identical page appears in two roles.
 
@@ -125,18 +126,26 @@ person decides. Tesseract thus sees the locked photos while the set is made, Pat
 The thresholds must be fixed before the calibration pages are looked at, and the test pages come last. Two recorded steps show that order.
 
 1. `python evaluate.py --freeze-plan --tier M` reads the fit split only and writes `evals/frozen_plan.json`: weights, ordered thresholds and bet sizes of every
-   system, settings, hashes of the prompts, the code, every split and the fit data, and the commit it was made from. It refuses if signals of any other page are
-   already stored, if the code has uncommitted changes, or if a plan exists. The file is then committed.
+   system, settings, hashes of the prompts, the code, every split and the fit data, and the commit it was made from. The files of the other splits are hashed as
+   bytes and not read. It refuses if signals of any other page are already stored, if the code has uncommitted changes, if a plan exists, or if the fit signals were
+   not made again with the same result (`python -m evals.collect --check --roles fit`, see below). The file is then committed.
 2. `python evaluate.py` uses the weights and thresholds in that file. It stops if the code, a prompt, a setting, a split or the fit data has changed, or if the plan
    recomputed from the fit data is another one. This runs on a laptop from the released cache.
 
 Until a plan is committed, no page outside the fit split is loaded, queued or answered. `evals.collect`, its `--check`, `evaluate.py` and `evaluate.py --live` test the plan
 file before anything else, whenever a role other than fit is asked for.
 
-Four more checks run before anything is fitted, certified or scored:
+More checks run before anything is frozen, certified or scored:
 
 - **Proof gate:** "proof" is among the vetoes of Pakka, and every value says whether it was proven. A gate that never ran would otherwise look like proof.
   A value without proof whose veto is missing or has no reason is an error, never an accept.
+- **Signals belong to the code:** every page of stored signals carries a hash of the code that decides, of the prompts and of the settings (pipeline, OCR, token limits), and the version of
+  the proof gate. If one differs from the current one, the page is refused. The stored calls must include each whole-page question that the current code asks, with the same text, limit
+  and image, and no call the code would not make.
+- **Signals made again:** `python -m evals.collect --check --roles fit calibrate test` makes all signals again from the page images and the stored answers and compares them, rows included. It
+  notes what came out equal in `cache/evidence/replay.json`, with a hash of the compared pages. No plan is frozen and nothing is scored from signals that are not in that note. The check needs
+  the page images; the note lets a laptop without them see that it was done for exactly these files. It guards against mistakes, not against someone who writes the note by hand; anyone with
+  the images can run the check. The signals behind the optional second-engine table need the stamp and the right calls, but no note.
 - **One engine:** every model answer behind fit, calibrate and test comes from the same engine, number type and model revision, and from the ones behind the plan.
   Engines differ in some answers, so results never mix them. The report names the engine.
 - **Turned pages:** a page that lies on its side is turned upright before the first read. The evidence then names the upright image, and every whole-page call, that of the

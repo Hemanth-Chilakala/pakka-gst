@@ -194,7 +194,7 @@ def same_answers(r: dict) -> list[str]:
     two = "second" in r["outputs"][PRIMARY_BASELINE].stages
     return [f"**Same answers, no closer look.** {LABELS[name]} accepted {pct(st[name]['coverage'])}; {spoken(st[name])}. "
             f"Against {LABELS[PRIMARY_BASELINE]}, on identical first answers: {pts(d['coverage'])} coverage, {pts(d['wrong_rate'])} wrong, {pts(d['strict_rate'])} by the strict count. "
-            + (f"The baseline is a two-read baseline: its rules take tax rates and the other amounts of the page from the second read. " if two else
+            + (f"The baseline is a two-read baseline: its rules take other amounts of the page (on bills also the tax rates) from the second read. " if two else
                "The baseline needs the first read only; Pakka also needs the second. ")
             + f"Calls per page: {calls(PRIMARY_BASELINE)} for the baseline, {calls(name)} without and {calls(OURS)} with the closer look.", ""]
 

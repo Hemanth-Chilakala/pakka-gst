@@ -36,10 +36,11 @@ LABELS = {
 
 
 def reads(system: System, dataset: str) -> tuple[str, ...]:
-    """The model calls behind a system's decision. On bills the rules take the tax rates and the other amounts of the page from the second
-    read, so `rules` and `token_rules` are two-read systems there. On receipts and questions they use the first answer only."""
+    """The model calls behind a system's decision. The rules need the second read wherever they check sums: on bills it gives the tax rates and the
+    other amounts of the page, on receipts the lines that belong into the sum, such as a rounding. So `rules` and `token_rules` are two-read systems
+    there. On questions they use the first answer only."""
     used = {FEATURES[f].group for f in system.features} | set(system.blocks)
-    second = used & {"agreement", "against", "evidence", "injection", "proof", "proof_loose"} or "rules" in used and dataset not in ("cord", "dude")
+    second = used & {"agreement", "against", "evidence", "injection", "proof", "proof_loose"} or "rules" in used and dataset != "dude"
     return ("page", *["second"] * bool(second), *["crop"] * (system.stage == "after"))
 
 

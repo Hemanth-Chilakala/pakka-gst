@@ -81,9 +81,13 @@ def main(root: Path) -> int:
 
     answers(("fit",), config.CACHE)
     assert tune.main(["--tier", "S", "--cache", str(config.CACHE), "--jobs", str(queue.root)]) == 0 and not config.PLAN.exists()
+    assert evaluate.main(["--freeze-plan", "--tier", "S"]) == 1 and not config.PLAN.exists(), "a plan was frozen before the evidence was made again"
+    assert collect.check(list(SETS), "S", ("fit",), workers=workers) == 0, "a replay of the stored answers gives other evidence"
     assert evaluate.main(["--freeze-plan", "--tier", "S"]) == 0
     answers(("calibrate", "test"), config.CACHE)
     ask = ["--tier", "S", "--out", str(root / "results"), "--only", *SETS]
+    assert evaluate.main(ask) == 1, "a result was made before the evidence was made again"
+    assert collect.check(list(SETS), "S", workers=workers) == 0, "a replay of the stored answers gives other evidence"
     assert evaluate.main(ask) == 0
 
     second = root / "second"                                 # the same test pages from "another engine": every tenth answer is drawn again
@@ -98,7 +102,6 @@ def main(root: Path) -> int:
     before = {p.name: p.read_bytes() for p in (root / "results").iterdir() if p.is_file()}
     assert evaluate.main([*ask, "--other-engine", str(second)]) == 0
     assert all((root / "results" / n).read_bytes() == b for n, b in before.items()), "the second engine changed a result"
-    assert collect.check(list(SETS), "S") == 0, "a replay of the stored answers gives other evidence"
     plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
     print("versions chosen on the made-up fit split:", {n: s["version"]["chosen"] for n, s in plan["sets"].items()})
     print(f"SIMULATION COMPLETE in {time.time() - start:.0f} s, plan {hashlib.sha256(config.PLAN.read_bytes()).hexdigest()[:12]}")

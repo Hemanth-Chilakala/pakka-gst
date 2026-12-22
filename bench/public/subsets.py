@@ -1,6 +1,9 @@
 """Freeze the evaluation subsets.
 
-    python -m bench.public.subsets cord     # rebuild manifests/cord.json (needs the downloads); same for dude
+    python -m bench.public.subsets cord     # rebuild manifests/cord*.json* (needs the downloads); same for dude
+
+One file per split, manifests/cord_fit.jsonl and so on, so that work on the fit split never opens the labels of another one.
+manifests/cord.json says what they were made from.
 
 Three nested tiers share one fixed order, so a larger run extends a smaller one and nothing is run twice. Documents
 are ordered by a seeded hash of their id inside each role, and a tier takes the first n; questions inside a DUDE
@@ -73,11 +76,24 @@ def write(name: str, source: dict, docs: list[dict], notes: dict) -> None:
         d.pop("fp", None)
     man = {"dataset": name, "source": source["home"], "revision": source["revision"], "licence": source["licence"],
            "seed": SEED, "tiers": TIERS[name], "notes": notes, "test_sha256": frozen_hash(docs)}
-    head = json.dumps(man, indent=1, ensure_ascii=False)[:-2]
-    rows = ",\n".join("  " + json.dumps(d, ensure_ascii=False) for d in docs)
     MANIFESTS.mkdir(exist_ok=True)
-    (MANIFESTS / f"{name}.json").write_text(f'{head},\n "docs": [\n{rows}\n ]\n}}\n', encoding="utf-8", newline="\n")
+    (MANIFESTS / f"{name}.json").write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    for role in ROLES:
+        rows = "".join(json.dumps(d, ensure_ascii=False) + "\n" for d in docs if d["role"] == role)
+        split_file(name, role).write_text(rows, encoding="utf-8", newline="\n")
     print(name, notes, man["test_sha256"][:16])
+
+
+def split_file(name: str, role: str) -> Path:
+    return MANIFESTS / f"{name}_{role}.jsonl"
+
+
+def read(name: str, role: str) -> list[dict]:
+    """The documents of one split. No other split's file is opened."""
+    docs = [json.loads(x) for x in split_file(name, role).read_text(encoding="utf-8").splitlines() if x.strip()]
+    if any(d["role"] != role for d in docs):
+        raise ValueError(f"{split_file(name, role).name} holds a document of another split")
+    return docs
 
 
 def take(docs: list[dict], role: str, n: int) -> list[dict]:

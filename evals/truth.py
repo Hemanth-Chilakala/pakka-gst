@@ -46,18 +46,19 @@ def right(dataset: str, name: str, truth: dict, value: str | None) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ public sets
-def _public(name: str) -> dict:
-    from bench.public.subsets import MANIFESTS, frozen_hash
+def _public(name: str, roles=config.ROLES) -> list[dict]:
+    """The documents of these splits. The file of any other split is not opened."""
+    from bench.public.subsets import MANIFESTS, frozen_hash, read
 
-    man = json.loads((MANIFESTS / f"{name}.json").read_text(encoding="utf-8"))
-    if frozen_hash(man["docs"]) != man["test_sha256"]:
+    docs = [d for role in config.ROLES if role in roles for d in read(name, role)]
+    if "test" in roles and frozen_hash(docs) != json.loads((MANIFESTS / f"{name}.json").read_text(encoding="utf-8"))["test_sha256"]:
         raise IntegrityError(f"{name}: the test items no longer match the hash in their own manifest")
-    return man
+    return docs
 
 
-def cord(tier: str) -> list[Page]:
+def cord(tier: str, roles=config.ROLES) -> list[Page]:
     sizes, out = config.TIERS["cord"][tier], []
-    for d in _public("cord")["docs"]:
+    for d in _public("cord", roles):
         if d["rank"] < sizes[d["role"]]:
             fields = {n: {"present": judge.cord_present(g), "legible": True, "valid": True, "gold": g}
                       for n, g in d["gold"].items()}
@@ -66,9 +67,9 @@ def cord(tier: str) -> list[Page]:
     return out
 
 
-def dude(tier: str) -> list[Page]:
+def dude(tier: str, roles=config.ROLES) -> list[Page]:
     sizes, out = config.TIERS["dude"][tier], []
-    for d in _public("dude")["docs"]:
+    for d in _public("dude", roles):
         if d["rank"] < sizes[d["role"]]:
             qs = d["questions"][:sizes["per_doc"]]
             fields = {q["item_id"]: {"present": bool(q["gold"]), "legible": True, "valid": True, "gold": q["gold"],
@@ -124,12 +125,12 @@ def gst(tier: str, dataset: str = "gst", roles=config.ROLES) -> list[Page]:
     return out
 
 
-def challenge(tier: str) -> list[Page]:
+def challenge(tier: str, roles=("test",)) -> list[Page]:
     check_final("challenge", "test")
     return gst(tier, "challenge")
 
 
-def photo(tier: str) -> list[Page]:
+def photo(tier: str, roles=("test",)) -> list[Page]:
     """Phone photos of printed test bills (bench/photo/ingest.py). The manifest is final before the plan; what a person says about a value that
     may be unreadable comes after it, in labels.csv, and before any answer of the model."""
     check_final("photo", "test")
@@ -150,17 +151,20 @@ def photo(tier: str) -> list[Page]:
     return pages
 
 
-LOADERS = {"cord": cord, "dude": dude, "gst": gst, "challenge": challenge, "photo": photo}
+def bills(tier: str, roles=config.ROLES) -> list[Page]:
+    return gst(tier, "gst", roles)
+
+
+LOADERS = {"cord": cord, "dude": dude, "gst": bills, "challenge": challenge, "photo": photo}       # each takes the tier and the splits it may open
 
 
 def available(dataset: str) -> bool:
     return dataset in ("cord", "dude") or gst_manifest(dataset, "test").exists()
 
 
-def gst_images(dataset: str) -> dict[str, tuple[Path, str]]:
-    """Page id -> image file and the hash of its bytes."""
-    paths = [gst_manifest(dataset, "test")] if dataset in config.BORROWED else sorted(gst_folder().glob("*.jsonl"))
-    return {r["id"]: (gst_root(dataset) / r["image"], r["sha256"]) for p in paths for r in _rows(p)}
+def gst_images(dataset: str, role: str) -> dict[str, tuple[Path, str]]:
+    """Page id -> image file and the hash of its bytes, for one split."""
+    return {r["id"]: (gst_root(dataset) / r["image"], r["sha256"]) for r in _rows(gst_manifest(dataset, role))}
 
 
 # ------------------------------------------------------------------------------------------------ checks
@@ -179,7 +183,9 @@ def check_splits(dataset: str, pages: list[Page]) -> None:
 def test_hash(dataset: str) -> str:
     """Hash of the whole test set (all tiers), so any change to a page, field or truth label shows."""
     if dataset in ("cord", "dude"):
-        return _public(dataset)["test_sha256"]
+        from bench.public.subsets import frozen_hash
+
+        return frozen_hash(_public(dataset, ("test",)))
     return _file_hash(gst_manifest(dataset, "test"))
 
 
@@ -224,8 +230,9 @@ def freeze(dataset: str) -> str:
 
 
 def load(dataset: str, tier: str, roles=config.ROLES) -> list[Page]:
+    """The pages of these splits. Files of other splits stay closed, so what two splits share shows only when both are asked for."""
     if dataset in config.BORROWED and "test" not in roles:
         return []                                    # nothing but test pages, so nothing is opened
-    pages = gst(tier, roles=roles) if LOADERS[dataset] is gst else LOADERS[dataset](tier)     # its files are made one split at a time
+    pages = [p for p in LOADERS[dataset](tier, roles) if p.role in roles]
     check_splits(dataset, pages)
-    return [p for p in pages if p.role in roles]
+    return pages

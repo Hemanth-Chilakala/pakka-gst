@@ -158,22 +158,21 @@ def test_the_baseline_is_charged_for_the_second_read_where_its_rules_use_it():
     from evals.systems import reads
 
     calls = lambda name, dataset: reads(SYSTEMS[name], dataset)
-    for d in ("gst", "challenge", "photo"):
+    for d in ("gst", "challenge", "photo", "cord"):
         assert calls("token", d) == ("page",) and calls("token_rules", d) == calls("rules", d) == calls("ours_no_crop", d) == ("page", "second")
         assert calls(OURS, d) == ("page", "second", "crop")
-    for d in ("cord", "dude"):
-        assert calls("token_rules", d) == ("page",) and calls("agreement", d) == calls("ours_no_crop", d) == ("page", "second")
+    assert calls("token_rules", "dude") == ("page",) and calls("agreement", "dude") == calls("ours_no_crop", "dude") == ("page", "second")
 
 
-def test_the_rules_of_a_receipt_use_the_first_read_only():
-    """Otherwise the cost above would be wrong. The rules of a bill do use the second one (its tax rate)."""
-    from test_eval_integrity import GOLD, LINES, receipt_rows
+def test_the_rules_of_a_receipt_use_the_second_read_too():
+    """The rounding that a sum needs is printed on a line of its own, and only the second read has it. So the baseline is charged for that read."""
+    from test_eval_integrity import GOLD, receipt_rows
 
-    a = receipt_rows("55,000")
-    b = receipt_rows("55,000", lines=[(x, "9") for x, _ in LINES], gold=GOLD)
-    for name in ("total", "tax", "subtotal"):
-        assert [a[name].before.signals[k] for k in ("rule_pass", "rule_fail")] == [b[name].before.signals[k] for k in ("rule_pass", "rule_fail")]
-        assert ("rules" in a[name].before.blocks) == ("rules" in b[name].before.blocks)
+    printed = [("SUBTOTAL", "49,975"), ("ROUNDING", "25"), ("TOTAL", "50,000")]
+    gold = {k: [] for k in GOLD} | {"subtotal": ["49,975"]}
+    with_line, without = (receipt_rows("50,000", "50,000", lines=x, gold=gold | {"total": ["50,000"]})["total"].before for x in (printed, printed[:1] + printed[2:]))
+    assert (with_line.signals["rule_pass"], "rules" in with_line.blocks) == (1.0, False)
+    assert (without.signals["rule_pass"], "rules" in without.blocks) == (0.0, True)
 
 
 def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_published(tmp_path):
