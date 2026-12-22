@@ -180,7 +180,7 @@ class QA:
         support, box = _support(value, label, segs) if segs is not None else (nan, None)
         agree = agreement(value, usable)
         signals = dict(belief=log_odds(tokens["lp_min"]), agree=agree, evidence=support, rivals=float(agree < UNLABELLED and usable is not None),
-                       rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, box), twins=0.0, **tokens)
+                       against=float(agree < UNLABELLED and usable is not None), rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, box), twins=0.0, **tokens)
         before = View(value, signals)
         if a.truncated:
             before.blocks["output"] = ["Patram's answer was cut off."]
@@ -190,6 +190,7 @@ class QA:
             before.blocks["agreement"] = [f"Two readings disagree: '{value}' and '{usable}'." if usable else
                                           "The second reading was cut off or not well formed." if broken or b.truncated else
                                           "A second reading says the answer is not in the document."]
+            before.blocks["against"] = before.blocks["agreement"]
         if hide:
             before.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
         before.blocks |= _proofs(question, value, agree, several, segs, None if is_abstention(label) else label)
@@ -218,7 +219,7 @@ class QA:
             elif row.read_crop is None:
                 after.notes.insert(0, "On a closer look, Patram could not answer.")
             elif again < UNLABELLED:
-                after.blocks["crop"] = [f"A closer look gave '{row.read_crop}' instead of '{value}'."]
+                after.blocks["against"] = [*after.blocks.get("against", ()), f"A closer look gave '{row.read_crop}' instead of '{value}'."]
             elif again == OWN and agree == OWN and support == OWN:   # the crop had those lines painted over
                 after.blocks.pop("injection", None)
             row.after = after

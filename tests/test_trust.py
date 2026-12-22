@@ -253,12 +253,12 @@ def test_ablations_and_round_trips(trained, tmp_path):
 
 def test_default_policy_needs_all_three_main_signals():
     policy, row = default_policy(), make(1, 1)[0]
-    best = dict(belief=9.0, agree=1.0, evidence=1.0, rivals=0.0, rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=.8)
+    best = dict(belief=9.0, agree=1.0, evidence=1.0, rivals=0.0, against=0.0, check_pass=0.0, check_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=.8, proven=1.0)
     def status(**change):
         row.after = row.before = View("x", best | change, {})
         return policy.status(row)
     assert status() is Status.ACCEPT
-    helped = dict(rule_pass=2.0, crop_same=1.0)
+    helped = dict(check_pass=2.0, crop_same=1.0)
     for worse in (dict(belief=0.0), dict(agree=0.3), dict(evidence=0.3), dict(agree=0.0), dict(evidence=nan), dict(rivals=1.0, evidence=.6)):
         assert status(**worse) is Status.REVIEW, worse
         assert status(**(helped | worse)) is Status.REVIEW or min(worse.get("agree", 1), worse.get("evidence", 1)) >= .6, worse
@@ -305,13 +305,31 @@ def test_bills_need_the_strict_gate_and_questions_may_use_either(tmp_path):
     none = replace(ours, blocks=tuple(b for b in ours.blocks if b != "proof"))
     default_policy(loose).check("qa")
     default_policy(without("proof")).check("gst")         # an ablation says so in its name
-    for system, task in ((loose, "gst"), (none, "gst"), (none, "qa")):
+    blind = replace(none, features=tuple(f for f in none.features if f != "proven"))                            # neither a veto nor a signal
+    for system, task in ((loose, "gst"), (blind, "gst"), (blind, "receipts"), (none, "qa")):
         with pytest.raises(ValueError, match="positive proof"):
             default_policy(system).check(task)
     with pytest.raises(ValueError):
         Pipeline(None, policy=replace(default_policy(), task="qa"))
     with pytest.raises(ValueError):
         QA(None, policy=replace(default_policy(), task="gst"))
+
+
+def test_signal_and_gate_on_one_policy(tmp_path):
+    """SIGNAL: a missing proof lowers the score. What speaks against a value stays a veto. The app can go back to proven values only."""
+    ours = SYSTEMS["ours"]
+    signal = replace(default_policy(replace(ours, blocks=tuple(b for b in ours.blocks if b != "proof"))), task="gst")
+    signal.save(tmp_path / "p.json")
+    signal = replace(Policy.load(tmp_path / "p.json", "gst"), threshold=-1e9, certified=True)
+    unproven = one_row({"proof": ["no sum"]}, proven=0.0)
+    assert signal.status(unproven) is Status.ACCEPT and signal.trust([unproven])[0] < signal.trust([one_row({}, proven=1.0)])[0]
+    for block in ("checks", "against", "document", "injection"):
+        assert signal.status(one_row({"proof": ["no sum"], block: ["because"]}, proven=0.0)) is Status.REVIEW
+    gate = signal.with_mode("GATE")
+    assert gate.status(unproven) is Status.REVIEW and gate.status(one_row({}, proven=1.0)) is Status.ACCEPT
+    assert not gate.certified and "proven values only" in gate.note and gate.check("gst").with_mode("SIGNAL") is gate and signal.with_mode("SIGNAL") is signal
+    with pytest.raises(ValueError):
+        signal.with_mode("OPEN")
 
 
 def test_the_task_comes_from_the_rows():

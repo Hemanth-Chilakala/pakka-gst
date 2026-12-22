@@ -45,6 +45,7 @@ from ..types import GST_FIELDS, FieldResult, Status
 from .proof import GATE_VERSION
 from .rows import FieldRow, View
 
+GATE, SIGNAL = "GATE", "SIGNAL"          # what a missing proof does on a bill: a veto, or a lower score
 KINDS = ("gstin", "amount", "date", "name", "id", "state", "words", "text")
 
 
@@ -63,16 +64,25 @@ FEATURES = {
     "lp_margin": Feature("belief", 0.0, 10.0, +1),      # smallest gap between a chosen token and its best alternative
     "agree": Feature("agreement", 0.0, 1.0, +1),        # Read B shows the value at its own label
     "evidence": Feature("evidence", 0.0, 1.0, +1),      # the witness shows the value at its own label
+    "both": Feature("evidence", 0.0, 1.0, +1),          # the same for the OCR engine that sees it less well
     "rivals": Feature("evidence", 0.0, 1.0, -1),        # another value sits at this field's label
-    "rule_pass": Feature("rules", 0.0, 2.0, +1),        # independent rules that support it
+    "against": Feature("evidence", 0.0, 3.0, -1),       # how many sources show another value there: Read B, each engine, the crop
+    "rule_pass": Feature("rules", 0.0, 2.0, +1),        # the baselines' rules: independent rules that support it
     "rule_fail": Feature("rules", 0.0, 1.0, -1),        # its share of the blame for failed rules
+    "check_pass": Feature("rules", 0.0, 2.0, +1),       # the same two after Pakka has looked for the one misread amount
+    "check_fail": Feature("rules", 0.0, 1.0, -1),
     "crop_same": Feature("crop", 0.0, 1.0, +1),         # the crop re-read gives the same value
     "crop_diff": Feature("crop", 0.0, 1.0, -1),         # it gives another value, or none
     "crop_changed": Feature("crop", 0.0, 1.0, -1),      # the value was replaced after the crop re-read
     "clarity": Feature("quality", 0.0, 1.0, +1),        # sharp, dark strokes at the value
     "twins": Feature("quality", 0.0, 1.0, -1),          # a number in which a letter could be a digit: S126 or SI26
+    "proven": Feature("proof", 0.0, 1.0, +1),           # there is positive proof, see proof.py
 }
-BLOCK_GROUPS = ("output", "belief", "rules", "agreement", "evidence", "crop", "injection", "proof")       # "proof": see proof.py
+# Vetoes. "rules" (a rule fails) and "agreement" (Read B differs) are what the baselines go by. Pakka has "checks" (the same rules, after it has
+# looked for the one misread amount) and "against" (another value is really shown at the label) instead. "document": no purchase bill, or
+# several. "crop": a closer look was needed and is missing. "proof": see proof.py
+BLOCK_GROUPS = ("output", "belief", "rules", "agreement", "checks", "against", "document", "crop", "injection", "proof")
+BASELINE_ONLY = ("rule_pass", "rule_fail", "rules", "agreement")
 
 
 @dataclass(frozen=True)
@@ -92,10 +102,13 @@ SYSTEMS = {
     # The strongest baseline without extra confidence reads, and its plainer form with the weakest token only.
     "token_rules": System("token_rules", ("belief", "lp_mean", "lp_margin", "rule_pass", "rule_fail"), ("output", "belief", "rules"), "before"),
     "token_rules_min": System("token_rules_min", ("belief", "rule_pass", "rule_fail"), ("output", "belief", "rules"), "before"),
-    "ours_no_crop": System("ours_no_crop", tuple(f for f, d in FEATURES.items() if d.group != "crop"),
-                           tuple(b for b in BLOCK_GROUPS if b != "crop"), "before"),
-    "ours": System("ours", tuple(FEATURES), BLOCK_GROUPS, "after"),
+    "ours_no_crop": System("ours_no_crop", tuple(f for f, d in FEATURES.items() if d.group != "crop" and f not in BASELINE_ONLY),
+                           tuple(b for b in BLOCK_GROUPS if b not in (*BASELINE_ONLY, "crop")), "before"),
+    "ours": System("ours", tuple(f for f in FEATURES if f not in BASELINE_ONLY), tuple(b for b in BLOCK_GROUPS if b not in BASELINE_ONLY), "after"),
 }
+
+
+VETO_OF = {"checks": "rules", "against": "evidence", "document": "evidence"}       # which signal group a veto belongs to, for the ablations
 
 
 def without(group: str, base: System = SYSTEMS["ours"]) -> System:
@@ -103,7 +116,7 @@ def without(group: str, base: System = SYSTEMS["ours"]) -> System:
     if group not in {f.group for f in FEATURES.values()} | set(BLOCK_GROUPS):
         raise ValueError(f"unknown signal group {group!r}")
     return System(f"{base.name}_without_{group}", tuple(f for f in base.features if FEATURES[f].group != group),
-                  tuple(b for b in base.blocks if b != group or b == "output"),
+                  tuple(b for b in base.blocks if VETO_OF.get(b, b) != group or b == "output"),
                   "before" if group == "crop" else base.stage)
 
 
@@ -138,8 +151,13 @@ def cluster_of(r: FieldRow) -> str:
     return r.cluster or r.doc_id
 
 
+def by_signal(system: System) -> bool:
+    """The SIGNAL version: a value without proof has a lower score, and no veto. What speaks against a value stays a veto."""
+    return "proof" not in system.blocks and "proven" in system.features and {"checks", "against", "document", "injection"} <= set(system.blocks)
+
+
 def answered(r: FieldRow, system: System) -> bool:
-    return not r.abstained and getattr(r, system.stage).value is not None
+    return getattr(r, system.stage).value is not None
 
 
 def vetoes(r: FieldRow, system: System) -> list[str]:
@@ -399,7 +417,7 @@ class Policy:
     gate: int = GATE_VERSION                # the version of the proof gate that made its rows
 
     def check(self, task: str) -> "Policy":
-        """Refuse to decide about another task, with another gate, or about bills without the proof gate."""
+        """Refuse to decide about another task, with another gate, or about bills without proof: as a veto (GATE) or as a signal (SIGNAL)."""
         system = self.model.system
         if self.task not in (None, task):
             raise ValueError(f"This policy was fitted for {self.task!r}, not for {task!r}.")
@@ -407,9 +425,20 @@ class Policy:
             raise ValueError(f"This policy belongs to version {self.gate} of the proof gate, and this is version {GATE_VERSION}. Fit it again.")
         if system.name.startswith("ours") and "_without_proof" not in system.name:
             need = {"proof"} if task == "gst" else {"proof", "proof_loose"}
-            if not need & set(system.blocks) or task == "gst" and "proof_loose" in system.blocks:
+            if not need & set(system.blocks) and not (task in ("gst", "receipts") and by_signal(system)) or task == "gst" and "proof_loose" in system.blocks:
                 raise ValueError(f"A {task!r} policy needs positive proof (pakka/trust/proof.py). Fit it again.")
         return self
+
+    def with_mode(self, mode: str) -> "Policy":
+        """GATE: the same policy, and it accepts proven values only. That can only remove values, but it is no longer the set that was certified.
+        SIGNAL: the policy as it was fitted. One that was fitted with the veto keeps it."""
+        system = self.model.system
+        if mode not in (GATE, SIGNAL):
+            raise ValueError(f"unknown mode {mode!r}")
+        if mode == SIGNAL or not by_signal(system):
+            return self
+        note = f"{self.note}; proven values only" if self.note else "proven values only"
+        return replace(self, model=replace(self.model, system=replace(system, blocks=(*system.blocks, "proof"))), certified=False, certificate=None, note=note)
 
     def trust(self, rows: Sequence[FieldRow]) -> np.ndarray:
         """Calibrated probability that each value is safe to export (0 when there is no value)."""
@@ -418,7 +447,7 @@ class Policy:
 
     def status(self, r: FieldRow, stage: str | None = None) -> Status:
         m = self.model if stage is None else replace(self.model, system=replace(self.model.system, stage=stage))
-        if not answered(r, m.system):
+        if not answered(r, m.system):                   # the second look may have filled what the first reading left out
             return Status.ABSTAIN if r.abstained else Status.REVIEW
         ok = self.threshold is not None and m.score([r])[0] >= self.threshold and not vetoes(r, m.system)
         return Status.ACCEPT if ok else Status.REVIEW
@@ -426,7 +455,7 @@ class Policy:
     def decide(self, r: FieldRow) -> FieldResult:
         status, view = self.status(r), getattr(r, self.model.system.stage)
         return FieldResult(
-            name=r.name, value=None if r.abstained else view.value, status=status, trust=float(self.trust([r])[0]),
+            name=r.name, value=view.value, status=status, trust=float(self.trust([r])[0]),
             reasons=_reasons(r, view, status, vetoes(r, self.model.system)), signals=dict(view.signals), box=r.box,
             read_a=r.read_a, read_b=r.read_b, read_crop=r.read_crop,
             status_before_crop=self.status(r, "before") if self.model.system.stage == "after" and r.doubtful else None,
@@ -447,7 +476,7 @@ class Policy:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         s = d["model"]["system"]
         system = System(s["name"], tuple(s["features"]), tuple(s["blocks"]), s["stage"])
-        if s["name"] == "ours" and not {"proof", "proof_loose"} & set(s["blocks"]) or "gate" not in d:
+        if s["name"] == "ours" and not {"proof", "proof_loose"} & set(s["blocks"]) and not by_signal(system) or "gate" not in d:
             raise ValueError("This policy was made before values needed positive proof (pakka/trust/proof.py). Fit it again.")
         if d.get("task") is None and d.get("plan"):
             raise ValueError("This policy does not say what it was fitted for. Fit it again.")
@@ -500,7 +529,7 @@ def _reasons(r: FieldRow, view: View, status: Status, vetoed: list[str]) -> list
             out.append("Two different readings agree.")
         if s.get("evidence", 0) >= 1:
             out.append("The value is printed next to the right label.")
-        if s.get("rule_pass", 0) >= 1:
+        if s.get("check_pass", 0) >= 1:
             out.append("It fits the GST checks.")
         if s.get("crop_same", 0) >= 1:
             out.append("A closer look gave the same value.")
@@ -511,11 +540,12 @@ def _reasons(r: FieldRow, view: View, status: Status, vetoed: list[str]) -> list
 
 def default_policy(system: System = SYSTEMS["ours"]) -> Policy:
     """Hand-set and strict, for use before any data exist. Not fitted, not certified, and it says so."""
-    want = {"belief": 3.0, "agree": 3.0, "evidence": 3.0, "rivals": 1.0, "rule_pass": 0.5, "rule_fail": 2.0,
-            "crop_same": 0.5, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5, "twins": 0.5}
+    want = {"belief": 3.0, "agree": 3.0, "evidence": 3.0, "rivals": 1.0, "against": 2.0, "rule_pass": 0.5, "rule_fail": 2.0,
+            "check_pass": 0.5, "check_fail": 2.0,
+            "crop_same": 0.5, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5, "twins": 0.5, "proven": 3.0}
     calm = sum(want[f] for f in system.features if FEATURES[f].sign < 0)          # "nothing bad seen" earns no trust by itself
-    good = sum(want.get(f, 0) for f in ("belief", "agree", "evidence") if f in system.features)
+    good = sum(want.get(f, 0) for f in ("belief", "agree", "evidence", "proven") if f in system.features)
     w = [want.get(f, 0.0) for f in system.features] + [0.0] * len(KINDS) + [3.5 - calm - good]
-    # Accept only when belief, second read and label evidence are all close to their best, or a little less with a
+    # Accept only a proven value, when belief, second read and label evidence are all close to their best, or a little less with a
     # passed rule or a confirming crop.
     return Policy(TrustModel(system, w, 1.0), 2.7, False, 0.02, note="hand-set weights, not fitted or certified")

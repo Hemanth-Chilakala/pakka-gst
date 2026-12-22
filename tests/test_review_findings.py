@@ -82,7 +82,6 @@ REVIEW = {
     "crop differs, page is unreadable": (dict(total="1000"), "Grand Total 9000", "", dict(total="9000"), "total"),
     # 2. two values at one label
     "total above grand total": (dict(total="1000", taxable_value="1000", igst="180"), "Total 1000\nIGST 180\nGrand Total 1180", None, None, "total"),
-    "total before tax": (dict(total="1000", taxable_value="1000", igst="180"), "Taxable Value 1000\nTotal 1000\nIGST 180\nGrand Total 1180", None, None, "total"),
     "total alone, no tax read": (dict(total="1000"), "Total 1000\nGrand Total 1180", None, None, "total"),
     "invoice number twice": (dict(invoice_no="A-17"), "Invoice No: A-17\nInvoice No: A-71", None, None, "invoice_no"),
     # 3. party roles
@@ -129,9 +128,25 @@ REVIEW = {
     "freight not read": (dict(total="1230", taxable_value="1000", igst="180"), TAX + "Freight [unclear]\nGrand Total 1230", None, None, "total"),
     # what Patram really did
     "GSTIN with one character twice": (dict(buyer_gstin=LONG), f"Buyer GSTIN: {LONG}", None, None, "buyer_gstin"),
-    "GSTIN too long, page is right": (dict(buyer_gstin=LONG), f"Buyer GSTIN: {B}", None, None, "buyer_gstin"),
     "both reads wrong, page is sure": (dict(total="70,232.68"), "Grand Total 70,232.68", "Grand Total 76,232.68", None, "total"),
 }
+
+
+CORRECTED = {
+    "total before tax": (dict(total="1000", taxable_value="1000", igst="180"), "Taxable Value 1000\nTotal 1000\nIGST 180\nGrand Total 1180", dict(total="1180")),
+    "GSTIN too long, page is right": (dict(buyer_gstin=LONG), f"Buyer GSTIN: {B}", dict(buyer_gstin=B)),
+    "impossible state code in the first read": (dict(place_of_supply="91-Odisha"), "Place of Supply: 21-Odisha", dict(place_of_supply="21-Odisha")),
+}
+
+
+@pytest.mark.parametrize("name", list(CORRECTED))
+def test_another_reading_that_the_page_and_a_rule_confirm_replaces_the_first_one(name):
+    a, b, right = CORRECTED[name]
+    for keep in (False, True):
+        got = look(a, b, config=Config(adopt_crop=not keep))
+        for n, v in right.items():
+            assert (got[n].value, got[n].read_a) == ((a[n] if keep else v), a[n])
+            assert got[n].status is Status.REVIEW if keep else got[n].signals["crop_changed"] == 1
 
 
 @pytest.mark.parametrize("name", list(REVIEW))
@@ -308,6 +323,6 @@ def test_a_rupee_sign_explains_an_extra_digit():
 
 
 def test_every_veto_group_is_enforced_by_our_system():
-    assert {"output", "belief", "rules", "agreement", "evidence", "crop", "injection"} <= set(SYSTEMS["ours"].blocks)
+    assert {"output", "belief", "checks", "against", "document", "crop", "injection", "proof"} == set(SYSTEMS["ours"].blocks)
     for name, system in SYSTEMS.items():
         assert "output" in system.blocks, name            # malformed or truncated output is nobody's advantage

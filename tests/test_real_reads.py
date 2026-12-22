@@ -205,13 +205,16 @@ def test_an_unknown_label_stays_unknown(label, rest):
     assert bool(label_rest(label)) == bool(rest)
 
 
-@pytest.mark.parametrize("wrong, shown", [
-    (dict(igst="180.00"), BLOCK), (dict(igst="180.00"), BLOCK.replace("Grand", "IGST 0.00\nGrand")),                       # the whole tax as IGST
-    (dict(total="1,480.00"), BLOCK + "\nPrevious Balance 300.00\nTotal Payable incl. Old Balance 1,480.00"),                # the old balance in the total
-    (dict(igst="180.00", total="1,480.00"), BLOCK + "\nPrevious Balance 300.00\nTotal Payable incl. Old Balance 1,480.00"),
+@pytest.mark.parametrize("wrong, shown, right", [
+    (dict(igst="180.00"), BLOCK, {}), (dict(igst="180.00"), BLOCK.replace("Grand", "IGST 0.00\nGrand"), dict(igst="0.00")),            # the whole tax as IGST
+    (dict(total="1,480.00"), BLOCK + "\nPrevious Balance 300.00\nTotal Payable incl. Old Balance 1,480.00", dict(total="1,180.00")),   # the old balance in the total
+    (dict(igst="180.00", total="1,480.00"), BLOCK + "\nPrevious Balance 300.00\nTotal Payable incl. Old Balance 1,480.00", dict(total="1,180.00")),
 ])
-def test_a_wrong_amount_of_the_first_reading_falls_alone(wrong, shown):
-    assert accepted(SUMS | wrong, shown) == set(SUMS) - set(wrong)
+def test_a_wrong_amount_of_the_first_reading_falls_alone(wrong, shown, right):
+    """The others stay. The wrong one is held, or replaced by what Read B and the page show, when the sums then close."""
+    got = look(SUMS | wrong, shown)
+    assert {n for n, x in got.items() if x.status is Status.ACCEPT} == set(SUMS) - set(wrong) | set(right)
+    assert all(got[n].value == v and got[n].read_a == wrong[n] for n, v in right.items())
 
 
 def test_the_others_fall_too_when_the_page_agrees_with_the_first_reading():
@@ -380,7 +383,7 @@ def test_two_misreads_of_a_gstin_yield_to_the_crop_when_the_page_shows_it():
 def test_a_reply_that_is_no_gstin_says_nothing():
     page = f"Asha Traders\nGSTIN: {S}\nBill To\nKumar Stores\nGSTIN: {B}"
     a = dict(supplier_name="Asha Traders", supplier_gstin=S, buyer_gstin=B)
-    for reply, held in ((B[:5] + B[6:], False), ("GST/25-26/3276", False), (B, False), (S, True)):
+    for reply, held in ((B[:5] + B[6:], False), ("GST/25-26/3276", False), (B, False), (S, False)):       # the last one is the other party's
         got = look(a, page, page, dict(buyer_gstin=reply), config=Config(doubt_belief=1.0))["buyer_gstin"]
         assert got.value == B and (got.status is Status.REVIEW) == held, (reply, got.reasons)
 

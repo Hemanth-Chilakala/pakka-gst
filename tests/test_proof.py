@@ -65,7 +65,6 @@ NEVER = {
     "SEZ: no": (dict(supplier_gstin=S, place_of_supply="27-Maharashtra", igst="180"), NAMES + "IGST 180\nSupply to SEZ Unit: No", None, None, "igst"),
     # one value with parts that contradict each other
     "impossible state code on the page": (dict(place_of_supply="21-Odisha"), "Place of Supply: 91-Odisha", None, None, "place_of_supply"),
-    "impossible state code in the first read": (dict(place_of_supply="91-Odisha"), "Place of Supply: 21-Odisha", None, None, "place_of_supply"),
     "impossible state code everywhere": (dict(place_of_supply="91-Odisha"), "Place of Supply: 91-Odisha", None, None, "place_of_supply"),
     "impossible code after a comma": (dict(place_of_supply="Kerala"), "Place of Supply: Kerala, Code: 72", None, None, "place_of_supply"),
     "code of another state in the OCR": (dict(place_of_supply="32-Kerala"), "Place of Supply: 32-Kerala", "Place of Supply: 33-Kerala", None, "place_of_supply"),
@@ -225,6 +224,7 @@ def test_an_old_policy_without_the_gate_is_refused(tmp_path):
     assert Policy.load(tmp_path / "p.json").model.system.blocks == policy.model.system.blocks
     d = json.loads((tmp_path / "p.json").read_text(encoding="utf-8"))
     d["model"]["system"]["blocks"].remove("proof")
+    d["model"]["system"]["features"].remove("proven")
     (tmp_path / "p.json").write_text(json.dumps(d), encoding="utf-8")
     with pytest.raises(ValueError, match="positive proof"):
         Policy.load(tmp_path / "p.json")
