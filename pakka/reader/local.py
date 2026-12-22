@@ -117,7 +117,7 @@ class LocalEngine:
         self.first = self.lm.embed_tokens.weight.device
         self.visual = torch.tensor(self.processor.visual_token_ids)
         self.column_bytes = 2 * self.n_layers * self.heads * self.dim * self.dtype.itemsize
-        self.kv_bytes = (kv_gb if kv_gb is not None else _free_gb(device)) * 1e9
+        self.kv_bytes = (kv_gb if kv_gb is not None else _free_gb(set(self.devices))) * 1e9
         self.name = f"transformers-{device.split(':')[0]}"
         self.dtype_name = dtype
         self.stats = {"prefill_tokens": 0, "prefill_seconds": 0.0, "vision_seconds": 0.0, "decode_tokens": 0,
@@ -303,10 +303,11 @@ def _device_map(device: str):
     return split | {f"model.language_model.layers.{i}": min(i * gpus // 32, gpus - 1) for i in range(32)}
 
 
-def _free_gb(device: str) -> float:
+def _free_gb(devices: set[torch.device]) -> float:
     """Memory left for key/values once the model is loaded."""
-    if device.startswith("cuda"):
-        return sum(torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())) / 1e9 * 0.7
+    if all(d.type == "cuda" for d in devices):
+        # the fullest GPU decides; prefilling a page needs about 2.5 GB more on each (vision states, page cache twice)
+        return max(1.0, min(torch.cuda.mem_get_info(d)[0] for d in devices) / 1e9 - 2.5) * len(devices) * 0.95
     try:  # the weights are mapped from disk, so the system still counts them as available
         fields = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())
         return max(2.0, (int(fields["MemAvailable"].split()[0]) / 1e6 - 17) * 0.5)

@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -115,7 +116,17 @@ def run_step(step: dict) -> dict:
     began = time.time()
     print("PAKKA_STEP", name, f"starts at {hours_used() * 60:.1f} min", flush=True)
     with open(LOGS / f"{name}.log", "w") as log:
-        child = subprocess.Popen(cmd, env={**env, "PYTHONPATH": path}, cwd=WORK, stdout=log, stderr=subprocess.STDOUT)
+        child = subprocess.Popen(cmd, env={**env, "PYTHONPATH": path}, cwd=WORK, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, errors="replace")
+
+        def relay() -> None:  # the full log goes to a file, the lines worth watching also to the kernel's own log
+            for line in child.stdout:
+                log.write(line)
+                log.flush()
+                if any(w in line for w in ("answers", "requests to answer", "KV cache", "Error", "rows of", "took")):
+                    print(line.rstrip()[:300], flush=True)
+
+        threading.Thread(target=relay, daemon=True).start()
         try:  # the runner stops by itself; this is the net under it
             exit_code = child.wait(timeout=left * 3600 + step.get("grace", 900))
         except subprocess.TimeoutExpired:
