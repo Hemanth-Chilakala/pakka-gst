@@ -43,6 +43,7 @@ from .signals.crop import crop_box, cut
 from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, Spot, evidence, find_spots, label_box
 from .signals.injection import instruction_like, locate
 from .signals.layout import Seg, segments_from_transcript, segments_from_words
+from .signals.party import link, seller_name
 from .signals.normalise import FIELD_TYPE, normalise, same
 from .signals.quality import clarity
 from .signals.suggest import suggest
@@ -301,7 +302,7 @@ class _Sheet:
             self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
         shown = self.closer(name, value, on_page) if self.complete and in_text.score == OWN and not in_text.rivals else on_page
         sums = kind in ("amount", "words")
-        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown),
+        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown), self.link(name, value, in_text),
                                  self.words_shown, self.other_words if sums else None, self.block if sums else None, self.located if sums else frozenset()))
         signals["proven"] = float(proof.proven)
         if not proof.proven:
@@ -320,6 +321,14 @@ class _Sheet:
             here = self.page_segs if not shown.spots or any(s is shown.spots[0].seg for s in self.page_segs) else self.looks.get(name, [])
             rest = around(name, value, shown.spots, here)
         return rest
+
+    def link(self, name: str, value: str, in_text: Evidence) -> str | None:
+        """What keeps this GSTIN or name from being linked to its party in Read B."""
+        if not in_text.spots:
+            return None
+        if name == "supplier_name":
+            return seller_name(value, in_text.spots, self.text_segs)
+        return link(name, value, self.values["supplier_name"], in_text.spots, self.text_segs) if FIELD_TYPE[name] == "gstin" else None
 
     def closer(self, name: str, value: str, on_page: Evidence | None) -> Evidence | None:
         """The OCR engine may look once more, at the enlarged part of the page, when it missed a number, date or place there.

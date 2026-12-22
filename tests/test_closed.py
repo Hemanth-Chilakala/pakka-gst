@@ -105,6 +105,15 @@ BAD_PARTIES = [party(t) for t in (
     "Asha Traders\nFor: Kumar Stores", "Asha Traders\nAccount of\nKumar Stores", "Asha Traders\nसेवा में,\nकुमार स्टोर्स", "Asha Traders\nAttn. Kumar Stores")] + [
     buyer("Bill To: Kumar Stores\n" + t) for t in ("Ship-To: East Depot", "Delivery Location: East Depot", "Ship To Party: East Depot", "Delivery Add.: East Depot", "Dispatch To: East Depot", "Consignee: East Depot",
                                                    "Deliver at\nEast Depot", "Drop Point\nEast Depot", "Unloading at East Depot", "Godown Keeper\nEast Depot", "Notify Party: East Depot", "C/o East Depot")] + [
+    buyer("Bill To: Kumar Stores\nFactory\nEast Depot"), buyer("Bill To: Kumar Stores\nSite: East Depot"), buyer("Bill To: Kumar Stores, Ship-To: East Depot"), buyer("Bill To\nKumar Stores\nEast Depot"),
+    buyer("Lake Road\nKumar Stores"), buyer("Bill To: Kumar Stores\nContractor\nEast Depot"), buyer("Bill To: Kumar Stores\nमाल प्राप्तकर्ता\nईस्ट डिपो"),
+    *[party(t) for t in ("Asha Traders\n21 Century Stores", "Asha Traders\nM/s Kumar Stores\n12 MG Road", "Asha Traders\nProject: Kumar Stores", "Asha Traders\nLake Road\nParty\nKumar Stores", "Asha Traders\nAuthorised Dealer of\nKumar Stores",
+                         "To Asha Traders", "Kumar Stores\nTo\nAsha Traders", "Kumar Stores\nCustomer Name: Asha Traders", "C/o Asha Traders", "Asha Traders\nMarketed by\nKumar Stores", "Asha Traders Kumar Stores",
+                         "Kumar Stores\nAsha Traders", "Asha Traders\nTaxable Value 1000")],
+    (dict(NAME, supplier_gstin=B), f"<table><tr><td>Asha Traders</td><td>Kumar Stores</td></tr><tr><td>GSTIN: {S}</td><td>GSTIN: {B}</td></tr></table>", None, "supplier_gstin"),
+    (dict(NAME, supplier_gstin=S, buyer_gstin=T), f"Asha Traders\nGSTIN: {S}\n<table><tr><td>Bill To</td><td>Site Office</td></tr><tr><td>Kumar Stores</td><td>East Depot</td></tr><tr><td>Lake Road</td><td>GSTIN: {T}</td></tr></table>", None, "buyer_gstin"),
+    (dict(NAME, supplier_gstin=B), f"GSTIN: {B}\nKumar Stores\nAsha Traders\nLake Road", None, "supplier_gstin"), (dict(NAME, supplier_gstin=B), f"Asha Traders\nLake Road\nThank you\nGSTIN of customer: {B}", None, "supplier_gstin"),
+    (dict(NAME, supplier_gstin=S), f"Asha Traders\nGSTIN: {S}\nAsha Traders\nGSTIN: {B}", None, "supplier_gstin"),
     (dict(supplier_gstin=B), f"GSTIN: {B}", None, "supplier_gstin"), (dict(supplier_gstin=B, supplier_name="Kumar Stores"), f"Asha Traders\nTo,\nKumar Stores\nGSTIN: {B}", None, "supplier_gstin supplier_name"),
     (dict(NAME, supplier_gstin=B), f"Asha Traders\nGSTIN: {B}", f"Asha Traders\nBill To: Kumar Stores\nGSTIN: {B}", "supplier_gstin"),
 ]
@@ -137,6 +146,12 @@ FINE = [
     (dict(NAME, supplier_gstin=S), f"TAX INVOICE\nAsha Traders\n12 MG Road, Pune - 411001\nPh. 9876543210\nGSTIN: {S}", None, "supplier_gstin supplier_name"),
     (dict(NAME, supplier_gstin=S, buyer_gstin=B), f"Asha Traders\nLake Road\nGSTIN: {S}\nBill To\nKumar Stores\n14 Hill Road, Goa\nState: Goa, Code: 30\nGSTIN: {B}", None, "supplier_gstin buyer_gstin"),
     (dict(NAME, supplier_gstin=S, buyer_gstin=B), f"Asha Traders\nGSTIN: {S}\nM/s. Kumar Stores\nGSTIN: {B}", None, "supplier_gstin buyer_gstin"),
+    *[(dict(NAME, supplier_gstin=S, buyer_gstin=B), t, None, "supplier_gstin buyer_gstin") for t in (
+        f"TAX INVOICE\nOriginal for Recipient\nAsha Traders\nआशा ट्रेडर्स\nWholesale & Retail Dealers in Textiles\nShop No. 4, Lake Road\nState: Maharashtra, Code: 27\nEmail: a@asha.example\nGSTIN: {S}\nInvoice No: A-17\nDate: 05/04/2026\nBuyer (Bill to)\nKumar Stores\nकुमार स्टोर्स\n14 Hill Road\nMob. 9876543210\nGSTIN: {B}",
+        f"Asha Traders\nGSTIN: {S}\nDetails of Receiver (Billed to)\nKumar Building\nMaterials Pvt. Ltd.\nPlot 9, Goa\nGSTIN: {B}\nDetails of Consignee (Shipped to)\nKumar Building\nMaterials Pvt. Ltd.\nPlot 9, Goa\nGSTIN: {B}",
+        f"Asha Traders\nGSTIN: {S}\nCustomer Name: Kumar Stores\nAddress: 14 Hill Road\nGST No: {B}", f"Sold By: Asha Traders\nGSTIN: {S}\nSold To: Kumar Stores\nGSTIN: {B}",
+        f"<table><tr><td>Asha Traders<br>Lake Road<br>GSTIN: {S}</td><td>Invoice No: A-17</td></tr><tr><td>Bill To<br>Kumar Stores<br>14 Hill Road<br>GSTIN: {B}</td><td>Ship To<br>East Depot<br>Lake Road</td></tr></table>",
+        f"Asha Traders\nGSTIN: {S}\nM/s\nKumar Stores\n14 Hill Road\nGSTIN: {B}\nFor Asha Traders\nAuthorised Signatory")],
     (dict(supplier_gstin=S, buyer_gstin=B), f"Seller GSTIN: {S}\nBuyer GSTIN: {B}", None, "supplier_gstin buyer_gstin"),
     (dict(NAME, supplier_gstin=S, buyer_gstin=B), f"GSTIN: {S}\nTAX INVOICE\nMob. 9876543210\nAsha Traders\n12 MG Road\nBuyer: Kumar Stores\nGSTIN: {B}", None, "supplier_gstin buyer_gstin"),
     (dict(NAME, supplier_gstin=S, buyer_gstin=B), f"<table><tr><td>Sold By</td><td>Bill To</td></tr><tr><td>Asha Traders<br>12 MG Road<br>GSTIN: {S}</td><td>Kumar Stores<br>GSTIN: {B}</td></tr></table>", None, "supplier_gstin buyer_gstin"),
@@ -147,7 +162,7 @@ def params(rows):
     return [pytest.param(*r, id=f"{r[3].split()[0]}-{i}-" + ascii((r[1] if r[2] is None else r[2])[-40:])) for i, r in enumerate(rows)]
 
 
-@pytest.mark.parametrize("a,b,ocr,fields", params(BAD_LINES + BAD_AMOUNTS + BAD_BLOCKS))
+@pytest.mark.parametrize("a,b,ocr,fields", params(BAD_LINES + BAD_AMOUNTS + BAD_BLOCKS + BAD_PARTIES))
 def test_what_is_not_understood_is_never_accepted(a, b, ocr, fields):
     got = look(a, b, ocr, crop=a)
     for n in fields.split():

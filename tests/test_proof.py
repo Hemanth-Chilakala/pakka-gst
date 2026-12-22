@@ -103,7 +103,7 @@ FINE = {
     "two flattened columns": (dict(supplier_gstin=S, buyer_gstin=B), f"Seller                   Buyer\nGSTIN: {S}    GSTIN: {B}"),
     "RCM": (SUM | dict(total="1000"), TAX + "Grand Total 1000\nRCM: Yes"),
     "one rate is zero": (dict(taxable_value="1000", cgst="0", sgst="0", igst="180", total="1180"), "Taxable Value 1000\nCGST 0% 0\nSGST 0% 0\nIGST 18% 180\nGrand Total 1180"),
-    "a name with True": (dict(supplier_gstin=S, buyer_gstin=B), f"M/s. True Traders\nGSTIN: {S}\nBill To: Client\nGSTIN: {B}"),
+    "a name with True": (dict(supplier_name="True Traders", supplier_gstin=S, buyer_gstin=B), f"M/s. True Traders\nGSTIN: {S}\nBill To: Client\nGSTIN: {B}"),
 }
 
 

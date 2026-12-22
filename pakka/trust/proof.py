@@ -42,6 +42,7 @@ class Facts:
     rules: Sequence[RuleResult]
     left_out: tuple[str, ...] = ()          # taxes that the page shows and the first reading does not
     around: str | None = None               # text beside the value that nothing explains (signals/closed.py)
+    unlinked: str | None = None             # what keeps a GSTIN or the supplier's name from its party's block (signals/party.py)
     words_shown: bool = False               # the second reading shows the same amount in words
     other_words: str | None = None          # another amount in words that the OCR engine reads
     block: str | None = None                # the first amount line that is not understood or does not fit the sum (signals/block.py)
@@ -75,12 +76,16 @@ def _missing(name: str, f: Facts) -> str | None:
     if kind == "gstin":
         if not _passed(f, f"{name}:checksum"):
             return "The check digit of this GSTIN is not confirmed."
+        if f.unlinked is not None:
+            return f"Nothing links this GSTIN to its party for certain: '{f.unlinked[:60]}'."
         roles = [e.score for e in (f.text, f.page) if e is not None and e.spot]
         return None if OWN in roles and OTHER not in roles else "The page does not show clearly whether this GSTIN is the supplier's or the buyer's."
     if f.page is None:
         return "There was no independent check of the page."
     if f.page.spot is None or f.page.score < UNLABELLED:
         return "The independent check of the page could not find this whole value where it belongs."
+    if kind == "name" and f.unlinked is not None:
+        return f"The page does not show clearly that this is the supplier's name: '{f.unlinked[:60]}'."
     if kind == "name":
         return None if OWN in (f.text.score, f.page.score) else "The page does not show clearly that this is the supplier's name."
     if f.text.score < OWN:

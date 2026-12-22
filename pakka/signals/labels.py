@@ -43,7 +43,7 @@ _PATTERNS = {
     "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
     "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
-                  r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|due\s*by"
+                  r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|(due|pay)\s*by"
                   r"|(आदेश|भुगतान|देय|डिलीवरी|चालान\s*डिलीवरी|आपूर्ति|नियत)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|\bp\.?o\.?s\.?(?=\s*([:\-/|]|$))|आपूर्ति\s*(का\s*)?स्थान",
     "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",
@@ -52,8 +52,9 @@ _PATTERNS = {
     "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(reg\w*\.?\s*)?(no|number)\b\.?|जीएसटीआईएन|जीएसटी\s*(नं|नंबर|संख्या)\.?",
     "seller": r"seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:(?!.{0,60}\bto\s*:)|विक्रेता|आपूर्तिकर्ता",
     "buyer": r"buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
-             r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|क्रेता|खरीदार|ग्राहक",
-    "consignee": r"consignee|ship(ped|ping)?\s*(to|address|details)|dispatch(ed)?\s*to|deliver(ed|y)?\s*(to|at|address)",
+             r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|client(\s*(name|details))?|क्रेता|खरीदार|ग्राहक",
+    "consignee": r"consignee|ship(ped|ping|ment)?[\s\-]*(to|address|add\b\.?|details|location)(\s*party)?|des?patch(ed)?[\s\-]*to|dispatch(ed)?[\s\-]*to"
+                 r"|deliver(ed|y)?[\s\-]*(to|at|address|add\b\.?|location|point)|drop\s*(point|location)|unloading\s*(at|point)|notify\s*party",
     "billing": r"billing\s*(address|details|name)",
     # "Original for Buyer" says who keeps this sheet, not whose details follow. Longer than "buyer", so it wins.
     "copy_mark": r"(original|duplicate|triplicate|quadruplicate|extra|office|(first|second|third|fourth|1st|2nd|3rd|4th)\s*copy)(\s*copy)?\s*[-:(]*\s*"

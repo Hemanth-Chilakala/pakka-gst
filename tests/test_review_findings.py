@@ -143,7 +143,7 @@ ACCEPT = {
     "sub total and grand total": (dict(taxable_value="1000", igst="180", total="1180"), "Sub Total 1000\nIGST 180\nGrand Total 1180"),
     "supplier and buyer": (dict(supplier_gstin=S, buyer_gstin=B), f"Purchased by\nGSTIN: {B}\nIssued by (Original for Buyer)\nGSTIN: {S}"),
     "buyer first": (dict(supplier_gstin=S, buyer_gstin=B), f"Buyer GSTIN: {B}\nSupplier GSTIN: {S}"),
-    "buyer named, supplier in the head": (dict(supplier_gstin=S, buyer_gstin=B), f"Asha Traders\nGSTIN: {S}\nBill To: Bharat Stores\nGSTIN: {B}"),
+    "buyer named, supplier in the head": (dict(supplier_name="Asha Traders", supplier_gstin=S, buyer_gstin=B), f"Asha Traders\nGSTIN: {S}\nBill To: Bharat Stores\nGSTIN: {B}"),
     "both adjustments": (dict(taxable_value="1000", igst="180", total="1220"), "Taxable Value 1000\nIGST 180\nDiscount 10\nFreight 50\nGrand Total 1220"),
     "cess": (dict(taxable_value="1000", igst="280", total="1400"), "Taxable Value 1000\nIGST 280\nCompensation Cess 120\nGrand Total 1400"),
     "reverse charge": (dict(taxable_value="1000", igst="180", total="1000"), TAX + "Grand Total 1000\nReverse Charge: YES"),
