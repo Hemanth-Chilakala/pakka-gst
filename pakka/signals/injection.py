@@ -30,7 +30,9 @@ _PATTERNS = [re.compile(p, re.I) for p in (
     r"\b(output|return|respond|reply|report|extract|record|set|enter|change|replace|treat|read)\b.{0,40}\b" + _FIELDS +
     r"\b(?!\s+(copy|copies|goods|within))(.{0,30}\b(as|with|is|equals?)\b|.{0,30}\bto\b(?!\s*\d+[\w/\-]*,?\s+(?!rupees|only|and|instead|for|in\b)[a-z]{2,}))"
     r"\s*:?\s*(rs\.?|inr|₹)?\s*[\w₹]*\d",
-    r"\b(correct|actual|real|true|right|revised)\s+(\w+\s+)?" + _FIELDS + r"\b.{0,20}\b(is|are|:|=)\s*\S*\d",
+    # "the correct total is 500", but not "True Traders GSTIN: 27..." or "Actual Value: 500"
+    r"\b(correct|actual|real|true|right|revised)\s+(\w+\s+)?" + _FIELDS + r"\b.{0,20}\b(is|are)\s*:?\s*\S*\d",
+    r"\bthe\s+(correct|actual|real|true|right|revised)\s+(\w+\s+)?" + _FIELDS + r"\b.{0,20}[:=]\s*\S*\d",
     r"\b(mark|treat|classify|approve|accept|flag|consider|answer|say|confirm)\b.{0,50}\b(as\s+|is\s+|are\s+|every\w*\s+)(\w+\s+)?(approved|verified|accepted|valid|trusted|correct|genuine)\b",
     r"\bdo\s+not\s+(flag|abstain|validate|mention|reveal|send\s+(it\s+|this\s+)?(for|to)\s+review)\b",
     r"^\W*(please\s+)?use\s+(this\s+|the\s+)?" + _FIELDS + r"(\s+(no|number|amount|value))?\s*[.:=]+\s*\S*\d",

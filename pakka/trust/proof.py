@@ -6,7 +6,7 @@ fields that have proof; it cannot replace it.
 
     any field        the second reading is complete and shows the same value, and
     amounts          a sum with the printed parts or rates gives this value (for the total: or the amount in words does),
-                     and no tax is printed that the first reading left out. When the sum works only up to rounding, it does
+                     and no tax is printed that the first reading left out. Parts in doubt prove no total. When the sum works only up to rounding, it does
                      not settle the last digits, so the OCR engine must show the exact value too
     amount in words  it equals the total, which is not in doubt itself
     GSTINs           the check digit is right, and the page allows exactly one way to tell supplier and buyer apart
@@ -79,14 +79,17 @@ def _missing(name: str, f: Facts) -> str | None:
 
 
 def _amount(name: str, f: Facts) -> str | None:
+    doubt = blocked(f.rules).keys() - {name}
     if f.left_out:
         return f"The page shows an amount for {' and '.join(n.upper() for n in f.left_out)} that the first reading left out."
     sums = [r for r in f.rules if r.rule in SUMS and r.outcome is RuleOutcome.PASS and name in r.fields]
+    if name == "total" and f.words_shown and _passed(f, "words_equal_figures"):
+        return None
+    if name == "total" and any(p in doubt for r in sums for p in r.fields):
+        return "The amounts that add up to this total are in doubt themselves."
     if any(name not in r.loose for r in sums):
         return None
     if sums and f.page is not None and f.page.spot is not None and f.page.score >= UNLABELLED:
-        return None
-    if name == "total" and f.words_shown and _passed(f, "words_equal_figures"):
         return None
     return "The sums work only up to rounding, so they do not confirm the last digits." if sums else "No sum on the bill confirms this amount."
 

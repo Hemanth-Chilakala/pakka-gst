@@ -162,7 +162,8 @@ def test_malformed_truncated_and_missing_output():
     s = Script()
     s.a = generation(json.dumps(short))
     _, f = run(s)
-    assert f["igst"].error == "missing_key" and f["igst"].status is Status.REVIEW and f["total"].status is Status.ACCEPT
+    assert f["igst"].error == "missing_key" and f["igst"].status is Status.REVIEW and f["supplier_gstin"].status is Status.ACCEPT
+    assert f["total"].status is Status.REVIEW and "IGST that the first reading left out" in " ".join(f["total"].reasons)
 
 
 def test_injected_value_is_not_accepted_and_honest_fields_survive():

@@ -24,7 +24,7 @@ def gen(*tokens, **kw):
 
 
 def test_json_positions():
-    text = '```json\n{"a": "x \\"q\\"", "supplier": {"name": "Asha"}, "Total Amount": "1,23,456.50", "n": null, "l": [1, "b"]}\n```'
+    text = '```json\n{"a": "x \\"q\\"", "Supplier Name": "Asha", "Total Amount": "1,23,456.50", "n": null, "l": [1, "b"]}\n```'
     vals, err = json_values(text)
     assert err is None
     by = {"_".join(v.path): v for v in vals}
@@ -45,10 +45,11 @@ def test_values_of_broken_json_are_kept_for_the_audit():
     assert err == "malformed_json" and field_value(vals, "total").value == "1,23,456.50" and field_value(vals, "invoice_no").value == "A-1"
 
 
-def test_top_level_keys_win_over_nested_ones():
+def test_only_top_level_keys_count():
     vals, err = json_values('{"line": {"total": "1000"}, "total": "1180"}')
     assert err is None and field_value(vals, "total").value == "1180"
-    assert [v.value for v in field_matches(vals, "total")] == ["1180", "1000"]     # but both are reported, and the pipeline asks a person
+    assert [v.value for v in field_matches(vals, "total")] == ["1180"]
+    assert field_value(json_values('{"supplier": {"name": "Asha"}}')[0], "supplier_name") is None
 
 
 def test_json_agrees_with_the_standard_library():

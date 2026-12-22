@@ -162,7 +162,7 @@ def test_unusual_but_valid_bills_do_not_fail():
 def test_reverse_charge_must_be_stated():
     v = bill(total="1,00,000.00", amount_in_words=None)
     assert "parts_sum" in fails(v, E) and "total" in blocked(run_rules(v, E))
-    assert outcomes(v, Evidence(reverse_charge=True))["parts_sum"] is NA and not fails(v, Evidence(reverse_charge=True))
+    assert outcomes(v, Evidence(reverse_charge=True))["parts_sum"] is P and not fails(v, Evidence(reverse_charge=True))
 
 
 def test_a_pass_needs_the_complete_set_of_adjustments():

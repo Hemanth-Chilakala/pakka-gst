@@ -410,6 +410,8 @@ class Policy:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         s = d["model"]["system"]
         system = System(s["name"], tuple(s["features"]), tuple(s["blocks"]), s["stage"])
+        if s["name"] == "ours" and not {"proof", "proof_loose"} & set(s["blocks"]):
+            raise ValueError("This policy was made before values needed positive proof (pakka/trust/proof.py). Fit it again.")
         m, plan, cert = d["model"], d.get("plan"), d.get("certificate")
         if plan:
             plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in plan.items()})
