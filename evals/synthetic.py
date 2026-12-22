@@ -40,11 +40,12 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
                 blocks = {"output": ["broken"]} if broken else {} if agree else {"agreement": ["reads differ"]}
                 lack = zlib.crc32(f"{doc}/{name}".encode()) % 20              # both versions of the proof gate; no random draw, so all else stays the same
                 blocks |= {k: ["nothing confirms it"] for k, n in (("proof", 2 if good else 12), ("proof_loose", 0 if good else 8)) if proof and lack < n}
+                sig["proven"] = float("proof" not in blocks)
                 before = View(value, sig, blocks)
                 final = crop if doubt else value
                 after = View(final, sig | ({"crop_same": float(crop == value), "crop_diff": float(crop != value),
                                             "crop_changed": float(crop != value)} if doubt else {}),
-                             {} if doubt and crop != value else blocks)
+                             {k: v for k, v in blocks.items() if not (doubt and crop != value) or k.startswith("proof")})
                 rows.append(FieldRow(doc, name, "text", before, after, abstained=none and not broken,
                                      error="malformed_json" if broken else None, read_a=value,
                                      read_crop=crop if doubt else None, doubtful=doubt).to_json())

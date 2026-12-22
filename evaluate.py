@@ -4,6 +4,7 @@
     python evaluate.py --tier M           another tier (S, M and L are nested: a larger one reuses a smaller one)
     python evaluate.py --only dude cord   some benchmarks
     python evaluate.py --quick            smoke test of the whole code path on made-up data (under a minute, not a result)
+    python evaluate.py --other-engine DIR also compare with answers of another engine for the same pages (a table of its own)
     python evaluate.py --live             run Patram for whatever is not cached yet, then evaluate (needs the images and a GPU,
                                           or patience on a CPU); see `python -m evals.collect --help`
 
@@ -13,8 +14,8 @@ Before that, in this order (evals/protocol.py):
     python evaluate.py --freeze-plan      fix weights, thresholds and bets on the fit split alone, once, in evals/frozen_plan.json
 
 It stops with an error if a model call is missing from the cache, a cached call does not match its key, the test set
-changed since it was frozen, anything is shared between fit, calibrate and test, or the code, prompts, settings or fit
-data are not those of the frozen plan.
+changed since it was frozen, anything is shared between fit, calibrate and test, the code, prompts, settings or fit data
+are not those of the frozen plan, the proof gate did not run on every value, or the answers come from more than one engine.
 """
 from __future__ import annotations
 
@@ -56,15 +57,17 @@ def freeze_plan(names: list[str], tier: str, pool) -> str:
             + ", ".join(f"{n} from {x['fit_pages']} fit pages" for n, x in plan["sets"].items()) + "\nCommit this file before the calibrate split is opened.")
 
 
-def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int) -> str:
-    """Step 2: certify the frozen plan on the calibrate split, then score the test set."""
+def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, other: Path | None = None) -> tuple[str, str]:
+    """Step 2: certify the frozen plan on the calibrate split, then score the test set. Returns the results and, apart from them, the
+    comparison with another engine if one was asked for."""
     from pakka.reader.cache import Cache
 
     frozen = protocol.read(config.PLAN)
     display, cache = protocol.check(frozen, tier), Cache(config.CACHE)
     loaded = {n: run.load(n, tier, cache) for n in names}
     ready = {n: protocol.check_fit(frozen, n, f["fit"]) for n, f in loaded.items() if n != "challenge"}
-    record = {k: frozen[k] for k in ("sha256", "commit", "frozen_at", "tier")}
+    protocol.check_engine(frozen, {n: next(iter(f.values())).cost for n, f in loaded.items()})
+    record = {k: frozen[k] for k in ("sha256", "commit", "frozen_at", "tier", "engine", "model_revision")}
     jobs, plan = {}, []
     for n, frames in loaded.items():
         if n == "challenge":
@@ -79,7 +82,12 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int) -> s
     later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples, record,
                          None if n == "challenge" else ready[n]["proof"])
              for n, f, src, i, z in plan]
-    return protocol.describe(frozen, config.PLAN, display) + "\n\n" + "\n".join(j.result() for j in later)
+    text = protocol.describe(frozen, config.PLAN, display) + "\n\n" + "\n".join(j.result() for j in later)
+    if not other:
+        return text, ""
+    from evals import engines                        # after everything else is written, and in files of its own
+
+    return text, engines.compare(names, tier, cache, other, {n: done["gst" if n == "challenge" else n] for n in names}, frozen, folder)
 
 
 def finish(f, outs, size, folder, tier, samples, record=None, proof=None) -> str:
@@ -105,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--freeze", metavar="SET", choices=ORDER)
     ap.add_argument("--freeze-plan", action="store_true")
+    ap.add_argument("--other-engine", type=Path, metavar="DIR", help="a second cache folder: answers of another engine and the evidence made from them")
     ap.add_argument("--samples", type=int, default=config.SAMPLES, help="bootstrap samples")
     ap.add_argument("--out", type=Path, default=config.RESULTS)
     ap.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
@@ -137,9 +146,10 @@ def main(argv: list[str] | None = None) -> int:
                     names = ["gst", *names]          # its policy is the one frozen on the GST set
                 head = (f"# Results\n\nTier {tier} (chosen before any test result was seen), target {config.TARGET:.0%} unsafe accepts, "
                         f"{a.samples} bootstrap samples over source documents, 95% intervals. Benchmarks are never pooled.\n")
-                text = head + "\n" + evaluate([n for n in ORDER if n in names], tier, a.out, pool, a.samples)
+                text, extra = evaluate([n for n in ORDER if n in names], tier, a.out, pool, a.samples, a.other_engine)
+                text = head + "\n" + text
                 (a.out / "results.md").write_text(text, encoding="utf-8", newline="\n")
-                print(text)
+                print(text + ("\n" + extra if extra else ""))
     except truth.IntegrityError as e:
         print(f"\nEVALUATION STOPPED\n{e}", file=sys.stderr)
         return 1

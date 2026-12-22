@@ -33,6 +33,8 @@ def load_fit(dataset: str, tier: str, cache) -> Frame:
 
 def plan(pool: Executor, fits: dict[str, Frame], ablations: bool = True) -> dict[str, dict]:
     """Everything the fit split decides, per set: first the version of the proof gate, then weights and thresholds under it."""
+    for f in fits.values():
+        protocol.gate_active(f)
     picks = {n: j.result() for n, j in {n: pool.submit(choose_proof, f) for n, f in fits.items()}.items()}
     jobs = {n: {s.name: pool.submit(propose, s, f) for s in wanted(TRUST, ablations, gate_of(picks[n]))} for n, f in fits.items()}
     return {n: {"proof": picks[n], "systems": {k: j.result() for k, j in js.items()}} for n, js in jobs.items()}
@@ -44,6 +46,8 @@ def gate_of(pick: dict | None) -> str:
 
 def submit(pool: Executor, frames: dict[str, Frame], tests: list[Frame], frozen: dict, ablations: bool = True) -> dict:
     """`frozen`: this set's part of the plan. The choice of the proof version is recomputed too, and must be the same."""
+    for f in (frames["fit"], frames["calibrate"], *tests):
+        protocol.gate_active(f)
     protocol.compare(f"{frames['fit'].dataset}, version of the proof", frozen["proof"], choose_proof(frames["fit"]))
     return {s.name: pool.submit(run_one, s, frames["fit"], frames["calibrate"], tests, frozen["systems"])
             for s in wanted(TRUST, ablations, gate_of(frozen["proof"]))}
@@ -79,6 +83,7 @@ def dude_official(f: Frame, outs: dict[str, Output]) -> dict:
 
 def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.SAMPLES, proof: dict | None = None) -> dict:
     """Everything reported about one test set."""
+    protocol.gate_active(f)
     outs = {"accept_all": accept_everything(f)} | outs
     if f.native_ran:
         outs["native"] = accept_everything(f, "native", "native")
@@ -92,7 +97,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
     names = np.array(f.names)
     kinds = np.array([f.pages[i].fields[n].get("type", n) for i, n in zip(f.page_of, f.names)])
     return {
-        "dataset": f.dataset, "proof": proof, "outputs": outs, "stats": stats, "trust": main,
+        "dataset": f.dataset, "engine": ", ".join(f.cost.get("_engines", {})), "proof": proof, "outputs": outs, "stats": stats, "trust": main,
         "end_to_end": [n for n in END_TO_END if n in outs],
         "sizes": sizes | {"test_pages": len(f.pages), "test_groups": scorer.n, "test_fields": len(f), "exportable": int(f.exportable.sum())},
         "primary": minus(OURS, PRIMARY_BASELINE) if base else None,

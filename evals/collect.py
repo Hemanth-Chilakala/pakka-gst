@@ -30,7 +30,7 @@ from pakka.qa import QA
 from pakka.reader import MissingGeneration, ReplayReader
 from pakka.reader.keys import image_sha
 from pakka.signals.beliefs import field_value, is_abstention, json_values
-from pakka.signals.witness import CONFIG as WITNESS, TesseractWitness
+from pakka.signals.witness import CONFIG as WITNESS, LOOK, TesseractWitness
 
 from . import config, evidence, protocol, truth
 from .prompts import GST_NATIVE, GST_TOKENS, RECEIPT_NATIVE, RECEIPT_TOKENS, RECEIPT_WORDS, qa_native
@@ -48,6 +48,27 @@ class Recorder:
         stage = self.stage or ("page" if image_sha(images[0]) == self.sha else "crop")
         self.calls.setdefault(g.cache_key, stage)
         return g
+
+
+class Words:
+    """Passes OCR requests through and notes which stored files a page used. The pipeline treats missing OCR words as missing
+    evidence and goes on; that would quietly change decisions on a machine without Tesseract, so here it stops."""
+
+    def __init__(self, witness):
+        self.witness, self.used = witness, {}
+        if hasattr(witness, "look"):
+            self.look = lambda image: self._get("look", LOOK, "an enlarged part of a page", image)
+
+    def words(self, image):
+        return self._get("words", WITNESS, "a page", image)
+
+    def _get(self, how: str, settings: str, what: str, image):
+        got, path = getattr(self.witness, how)(image), Path(self.witness.dir) / f"{image_sha(image)}.{settings}.json"
+        if got is None or not path.exists():
+            raise truth.IntegrityError(f"no OCR words for {what} ({path.name[:12]}...): fetch the complete cache/witness, or install Tesseract with the "
+                                       "eng and hin data")
+        self.used[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return got
 
 
 def _native(reader: Recorder, dataset: str, page, truth_page) -> dict:
@@ -68,13 +89,6 @@ def _native(reader: Recorder, dataset: str, page, truth_page) -> dict:
     return out
 
 
-def _words_used(witness, sha: str) -> dict:
-    path = Path(witness.dir) / f"{sha}.{WITNESS}.json"
-    if not path.exists():
-        raise truth.IntegrityError("no OCR words for a page: install Tesseract with the eng and hin data, or fetch cache/witness")
-    return {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-
-
 def one(dataset: str, page, truth_page, reader, witness) -> dict:
     """Evidence for one page. Raises MissingGeneration when an answer is not cached yet (it is then queued)."""
     page = page.convert("RGB")
@@ -83,6 +97,7 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
         raise truth.IntegrityError(f"{dataset}/{truth_page.doc_id}: this image has other pixels than the frozen one. "
                                    "Check the pinned versions in docs/DATA.md.")
     rec, missing, rows, flags, native = Recorder(reader, sha), None, [], [], {}
+    witness = Words(witness) if witness else None
     try:
         if dataset == "dude":
             qa = QA(rec, witness)
@@ -111,7 +126,7 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
             missing = missing or e
     if missing:
         raise missing
-    return {"doc_id": truth_page.doc_id, "images": [sha], "witness": _words_used(witness, sha), "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
+    return {"doc_id": truth_page.doc_id, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(witness.used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
             "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **native}
 
 
@@ -233,7 +248,8 @@ def check(names: list[str], tier: str) -> int:
     bad = Counter()
     for name in names:
         docs = evidence.read(config.EVIDENCE / f"{name}.jsonl.gz")
-        reader, witness = ReplayReader(config.CACHE), TesseractWitness(config.CACHE / "witness")
+        # Released words only. Tesseract is asked just where they may not be released; other words then show as a difference.
+        reader, witness = ReplayReader(config.CACHE), TesseractWitness(config.CACHE / "witness", live=name in config.WITHHELD)
         for p in truth.load(name, tier):
             again = json.loads(json.dumps(one(name, image_of(name, p), p, reader, witness)))
             bad[name] += json.dumps(again, sort_keys=True) != json.dumps(docs[p.doc_id], sort_keys=True)

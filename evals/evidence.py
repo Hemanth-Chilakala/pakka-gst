@@ -5,7 +5,7 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
     doc_id     page
     images     pixel hash of the page image given to the model
     calls      [{"key": cache key, "stage": "page" | "crop" | "native" | "open"}]
-    witness    file with the OCR words of the page in cache/witness, and its hash
+    witness    [{"file", "sha256"}]: every file of OCR words in cache/witness that was used, of the page and of enlarged parts
     flags      page flags, for example instruction-like text
     rows       one FieldRow per requested field: readings, signals and vetoes before and after the crop re-read
     open_rows  the same with the injection defence switched off; only on flagged GST test pages, elsewhere nothing changes
@@ -19,7 +19,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from pakka.reader.cache import Cache, record_key
+from pakka.reader.cache import Cache, record_key, source
 
 from . import config
 from .truth import IntegrityError, Page
@@ -52,17 +52,19 @@ def _texts(x):
             yield from _texts(y)
 
 
-def _check_words(dataset: str, doc_id: str, words: dict | None, cache: Path) -> None:
-    """The OCR words decide where a crop is cut, so they are part of the release. Where the licence forbids that, only their hash is."""
-    if not words:
-        raise IntegrityError(f"{dataset}/{doc_id}: the evidence does not say which OCR words it used")
-    path = cache / "witness" / words["file"]
-    if not path.exists():
-        if dataset in config.WITHHELD:
-            return
-        raise IntegrityError(f"{dataset}/{doc_id}: the OCR words {words['file'][:12]}... are missing in cache/witness/")
-    if hashlib.sha256(path.read_bytes()).hexdigest() != words["sha256"]:
-        raise IntegrityError(f"{dataset}/{doc_id}: the OCR words in cache/witness/ are not the ones the evidence was made from")
+def _check_words(dataset: str, doc_id: str, image: str, words: list[dict] | None, cache: Path) -> None:
+    """The OCR words decide where a crop is cut and what counts as proof, so all of them are part of the release, those of enlarged
+    parts too. Where the licence forbids that, only their hashes are."""
+    if not words or not any(w["file"].startswith(f"{image}.") for w in words):
+        raise IntegrityError(f"{dataset}/{doc_id}: the evidence does not say which OCR words of the page it used")
+    for w in words:
+        path = cache / "witness" / w["file"]
+        if not path.exists():
+            if dataset in config.WITHHELD:
+                continue
+            raise IntegrityError(f"{dataset}/{doc_id}: the OCR words {w['file'][:12]}... are missing in cache/witness/")
+        if hashlib.sha256(path.read_bytes()).hexdigest() != w["sha256"]:
+            raise IntegrityError(f"{dataset}/{doc_id}: the OCR words in cache/witness/ are not the ones the evidence was made from")
 
 
 def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache) -> dict[str, dict]:
@@ -72,14 +74,14 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
     missing = [p.doc_id for p in pages if p.doc_id not in docs]
     if missing:
         raise IntegrityError(f"{dataset}: no evidence for {len(missing)} of {len(pages)} pages, e.g. {missing[0]}")
-    cost, sources, revisions = {}, set(), set()
+    cost, engines, revisions = {}, {}, set()
     for p in pages:
         d = docs[p.doc_id]
         if p.image_sha and d["images"] != [p.image_sha]:
             raise IntegrityError(f"{dataset}/{p.doc_id}: evidence was made from another image than the manifest records")
         if not d["calls"]:
             raise IntegrityError(f"{dataset}/{p.doc_id}: evidence without any model call")
-        _check_words(dataset, p.doc_id, d.get("witness"), cache.root)
+        _check_words(dataset, p.doc_id, d["images"][0], d.get("witness"), cache.root)
         if dataset in config.WITHHELD and any(len(t) > config.LONGEST for t in _texts(d)):
             raise IntegrityError(f"{dataset}/{p.doc_id}: the evidence holds a long text, and page text of this set may not be released")
         per = {}
@@ -96,8 +98,9 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
             s["tokens_in"] += rec["pt"]
             s["tokens_out"] += len(rec["t"])
             s["seconds"] += rec["s"]
-            sources.add((rec.get("src"), rec.get("dt"), rec["rev"]))
+            by_role = engines.setdefault(source(rec), {})
+            by_role[p.role] = by_role.get(p.role, 0) + 1
             revisions.add(rec["rev"])
         cost[p.doc_id] = per
-    cost["_sources"], cost["_revisions"] = sorted(map(str, sources)), sorted(revisions)
+    cost["_engines"], cost["_revisions"] = dict(sorted(engines.items())), sorted(revisions)       # engine -> split -> answers used
     return cost

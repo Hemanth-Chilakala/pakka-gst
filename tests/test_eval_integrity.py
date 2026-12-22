@@ -1,5 +1,6 @@
 """evaluate.py must stop, loudly, whenever the released files do not support the numbers."""
 import gzip
+import hashlib
 import json
 import shutil
 
@@ -12,7 +13,7 @@ from evals import collect, config, evidence, protocol, truth
 from evals.receipts import Receipts, look, proofs, rules
 from evals.truth import IntegrityError, Page
 from pakka.reader import JobQueue, ReplayReader
-from pakka.reader.cache import Cache, dumps
+from pakka.reader.cache import Cache, dumps, record_key
 from pakka.signals.layout import Word, segments_from_transcript
 
 LINES = [("SUBTOTAL", "50,000"), ("PB1 10%", "5,000"), ("TOTAL", "55,000"), ("CASH", "60,000"), ("CHANGE", "5,000")]
@@ -156,6 +157,123 @@ def test_missing_or_changed_ocr_words_stop(site, capsys, monkeypatch):
     assert run(site) == 1 and "missing in cache/witness" in capsys.readouterr().err
     monkeypatch.setattr(config, "WITHHELD", ("cord",))       # as for DUDE: the hash is released, the words are not
     evidence.verify("cord", site[1], evidence.read(config.EVIDENCE / "cord.jsonl.gz"), Cache(config.CACHE))
+
+
+def test_every_file_of_ocr_words_that_was_used_is_released(site, capsys):
+    """Words of an enlarged part can complete a proof, so without them a replay would decide differently."""
+    look = config.CACHE / "witness" / "part.v1.json"
+    look.write_text("[]")
+    edit_evidence(site, lambda d: d["test-1"]["witness"].append({"file": look.name, "sha256": hashlib.sha256(b"[]").hexdigest()}))
+    evidence.verify("cord", site[1], evidence.read(config.EVIDENCE / "cord.jsonl.gz"), Cache(config.CACHE))
+    look.unlink()
+    assert run(site) == 1 and "the OCR words part.v1.json... are missing" in capsys.readouterr().err
+    edit_evidence(site, lambda d: d["test-1"].update(witness=[w for w in d["test-1"]["witness"] if w["file"] == look.name]))
+    assert run(site) == 1 and "does not say which OCR words of the page" in capsys.readouterr().err
+
+
+def test_missing_ocr_words_stop_a_replay_instead_of_changing_it(tmp_path):
+    """As on a machine without Tesseract: the page was read, the enlarged part was not."""
+    from pakka.signals.witness import LOOK, TesseractWitness
+
+    page, part = receipt("page"), receipt("part")
+    for im, settings in ((page, collect.WITNESS), (part, LOOK)):
+        (tmp_path / f"{collect.image_sha(im)}.{settings}.json").write_text('[["A", 1, 2, 3, 4, 95.0, 0]]')
+    replay = collect.Words(TesseractWitness(tmp_path, live=False))
+    assert replay.words(page)[0].text == replay.look(part)[0].text == "A" and len(replay.used) == 2
+    for ask, im, what in ((replay.look, page, "an enlarged part of a page"), (replay.words, part, "a page")):
+        with pytest.raises(IntegrityError, match=f"no OCR words for {what} "):
+            ask(im)
+    assert TesseractWitness(tmp_path, live=False).look(page) is None         # the pipeline alone would go on without them
+    assert not hasattr(collect.Words(Witness(tmp_path)), "look")
+
+
+# ---------------------------------------------------------------------------------------------- the proof gate
+def test_nothing_is_frozen_or_scored_without_the_proof_gate(site, capsys, monkeypatch):
+    monkeypatch.setattr(protocol, "commit", lambda: "c0ffee" * 7)
+    groups = protocol.trust.BLOCK_GROUPS
+    monkeypatch.setattr(protocol.trust, "BLOCK_GROUPS", tuple(g for g in groups if g != "proof"))
+    assert run(site) == 1 and "the proof gate is not active" in capsys.readouterr().err
+    edit_evidence(site, lambda d: [d.pop(k) for k in list(d) if not k.startswith("fit")])
+    config.PLAN.unlink()
+    assert evaluate.main(FREEZE) == 1 and "the proof gate is not active" in capsys.readouterr().err and not config.PLAN.exists()
+    monkeypatch.setattr(protocol.trust, "BLOCK_GROUPS", groups)
+    ours = protocol.trust.SYSTEMS["ours"]
+    monkeypatch.setitem(protocol.trust.SYSTEMS, "ours", type(ours)(ours.name, ours.features, tuple(b for b in ours.blocks if b != "proof"), ours.stage))
+    assert evaluate.main(FREEZE) == 1 and "the proof gate is not active" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("role", ["fit", "calibrate", "test"])
+def test_every_value_must_say_whether_it_was_proven(site, capsys, monkeypatch, role):
+    from evals import run as scoring
+
+    frames = scoring.load("cord", "S", Cache(config.CACHE))
+    view = next(r.after for r in frames[role].rows if r.after.value and "proof" not in r.after.blocks)
+    monkeypatch.setitem(view.signals, "proven", 0.0)
+    with pytest.raises(IntegrityError, match="contradict"):
+        protocol.gate_active(frames[role])
+    del view.signals["proven"]
+    with pytest.raises(IntegrityError, match="no proof signal"):
+        protocol.gate_active(frames[role])
+
+    def forget(docs):
+        next(r for r in docs[f"{role}-2"]["rows"] if r["after"]["value"])["after"]["signals"].pop("proven")
+
+    edit_evidence(site, forget)
+    err = lambda: capsys.readouterr().err
+    assert run(site) == 1 and ("the fit data of cord" if role == "fit" else f"cord/{role}-2") in err()
+    if role == "fit":                                       # the plan itself is refused too
+        monkeypatch.setattr(protocol, "commit", lambda: "c0ffee" * 7)
+        edit_evidence(site, lambda d: [d.pop(k) for k in list(d) if not k.startswith("fit")])
+        config.PLAN.unlink()
+        assert evaluate.main(FREEZE) == 1 and "no proof signal" in err() and not config.PLAN.exists()
+
+
+# ---------------------------------------------------------------------------------------------- one engine
+def other_engine(folder, docs=None):
+    """The same answers, labelled as if another engine had given them."""
+    path = folder / "fake.jsonl"
+    keys = None if docs is None else {c["key"] for d in docs for c in d["calls"]}
+    out = [json.dumps(r | {"be": "elsewhere"} if keys is None or record_key(r) in keys else r, ensure_ascii=False)
+           for r in map(json.loads, path.read_text(encoding="utf-8").splitlines())]
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+def test_answers_of_two_engines_are_never_mixed(site, capsys):
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    other_engine(config.CACHE, [docs["calibrate-3"]])
+    assert run(site) == 1
+    err = capsys.readouterr().err
+    assert "more than one engine" in err and "\n  elsewhere/none (cord/" in err and "\n  fake/none (cord/fit: " in err
+    other_engine(config.CACHE)                              # all from one engine, but not the one behind the plan
+    assert run(site) == 1 and "the engine: elsewhere/none, frozen with fake/none" in capsys.readouterr().err
+
+
+def test_another_engine_gets_a_table_of_its_own_and_changes_no_result(site, capsys, tmp_path):
+    assert run(site) == 0
+    out, plain = site[0] / "out", capsys.readouterr().out
+    before = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+    assert "elsewhere" not in plain and "other_engine.md" not in before
+    second = tmp_path / "second"
+    shutil.copytree(config.CACHE, second)
+    ask = ["--only", "cord", "--tier", "S", "--out", str(out), "--samples", "100", "--workers", "2", "--other-engine", str(second)]
+    assert evaluate.main(ask) == 1 and "the engine of the released results" in capsys.readouterr().err
+    other_engine(second)
+    docs = evidence.read(second / "evidence" / "cord.jsonl.gz")
+    docs.pop("test-9")                                      # it need not cover every page
+    plan = json.loads((out / "policies" / "cord_ours.json").read_text())
+    row = next(r for d in docs.values() if d["doc_id"].startswith("test") for r in d["rows"] if r["after"]["value"] and not r["after"]["blocks"])
+    for v in (row["before"], row["after"]):
+        v["value"] = "999"
+    evidence.write(second / "evidence" / "cord.jsonl.gz", list(docs.values()))
+    assert evaluate.main(ask) == 0
+    text = capsys.readouterr().out
+    assert text.startswith(plain.rstrip("\n")) and "## Same policy, other engine (optional)" in text
+    assert {p.name: p.read_bytes() for p in out.iterdir() if p.is_file() and not p.name.startswith("other_engine")} == before
+    rows = json.loads((out / "other_engine.json").read_text())["rows"]
+    ours = {r["split"]: r for r in rows if r["system"] == "ours"}
+    assert (ours["test"]["pages"], ours["fit"]["pages"], ours["test"]["read_differently"], ours["fit"]["read_differently"]) == (9, 10, 1, 0)
+    assert ours["test"]["decision_changed"] == 0 and ours["test"]["unsafe_only_other"] == ours["test"]["accepted_with_another_value"]
+    assert plan["threshold"] is None or ours["test"]["unsafe_only_other"] == 1
 
 
 def test_long_page_text_is_not_released_for_a_withheld_set(site, monkeypatch):
@@ -398,6 +516,24 @@ def receipt_rows(reply, total="55,000", token_lp=-.01, extra=(), lines=LINES, go
             return [Word(w, (10 + 150 * j, 10 + 20 * i, 100 + 150 * j, 25 + 20 * i), 95.0, 10 * i + j) for i, row in enumerate(lines) for j, w in enumerate(row)]
 
     return {r.name: r for r in Receipts(Reader(), Words()).examine(receipt(0), "d").rows}
+
+
+def test_only_top_level_keys_answer_for_a_field():
+    """The total of an item line is not the total of the receipt, for Pakka's first read and for the native prompt alike."""
+    from pakka.types import Generation, Token
+
+    nested = '{"items": [{"total": "9,000"}], "subtotal": "50,000", "tax": "5,000"}'
+
+    class Reader:
+        def generate(self, images, prompt, **kw):
+            text = nested if prompt.startswith("Extract these") else "TOTAL 9,000"
+            return Generation(text, [Token(c, -.01, [(c, -.01)]) for c in text], 1, 0.0, "k")
+
+    rows = {r.name: r for r in Receipts(Reader(), None).examine(receipt(0), "d").rows}
+    assert rows["subtotal"].before.value == "50,000" and (rows["total"].before.value, rows["total"].error) == (None, "missing_key")
+    page = Page("d", "d", "test", "receipt", dict.fromkeys(GOLD))
+    got = collect._native(collect.Recorder(Reader(), "x"), "cord", receipt(0), page)
+    assert got["native"]["tax"] == "5,000" and got["native"]["total"] is None and "total" in got["native_failed"] and "tax" not in got["native_failed"]
 
 
 def test_which_receipt_amounts_a_sum_proves():

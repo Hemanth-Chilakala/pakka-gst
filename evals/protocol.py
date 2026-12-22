@@ -18,9 +18,9 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pakka import prompts as P
+from pakka import prompts as P, trust
 from pakka.pipeline import TOPK, Config
-from pakka.signals.witness import CONFIG as WITNESS
+from pakka.signals.witness import CONFIG as WITNESS, LOOK
 from pakka.types import GST_FIELDS
 
 from . import config, prompts as E, truth
@@ -64,7 +64,7 @@ def prompts() -> dict[str, str]:
 def settings(tier: str) -> dict:
     out = {"target": config.TARGET, "sizes": {n: t[tier] for n, t in config.TIERS.items()}, "bootstrap_samples": config.SAMPLES,
            "most_fields_per_page": {n: config.k_of(n, tier) for n in ("gst", "challenge", "dude", "cord")},
-           "pipeline": asdict(Config()), "ocr": WITNESS, "top_tokens": TOPK,
+           "pipeline": asdict(Config()), "ocr": WITNESS, "ocr_look": LOOK, "top_tokens": TOPK,
            "token_limits": {"read_a": P.READ_A_TOKENS, "read_b": P.READ_B_TOKENS, "crop": P.CROP_TOKENS, "qa": P.QA_TOKENS,
                             "qa_grounded": P.QA_GROUNDED_TOKENS, "receipt_a": E.RECEIPT_TOKENS, "receipt_b": E.RECEIPT_B_TOKENS}}
     return json.loads(json.dumps(out, default=str))
@@ -87,6 +87,40 @@ def splits(names) -> dict[str, str]:
 def fit_data(f: Frame) -> str:
     """Hash of exactly what the weights and thresholds are made from: signals, readings and their truth labels."""
     return _sha(_canonical([r.to_json() for r in f.rows]))
+
+
+# ------------------------------------------------------------------------------------------------ is the evidence complete?
+def gate_active(f: Frame) -> None:
+    """Accept only with positive proof (SPEC section 3, step 8). A gate that never ran looks like a gate that found proof, so every
+    value must say which it was. Checked before anything is fitted, certified or scored."""
+    if "proof" not in trust.BLOCK_GROUPS or not all("proof" in trust.SYSTEMS[s].blocks for s in ("ours", "ours_no_crop")):
+        raise IntegrityError("the proof gate is not active: \"proof\" is not among the vetoes of Pakka")
+    for r in f.rows:
+        for v in (r.before, r.after):
+            if v.value is None:
+                continue
+            at, proven = f"{f.dataset}/{r.doc_id}, {r.name}", v.signals.get("proven")
+            if proven not in (0.0, 1.0):
+                raise IntegrityError(f"{at}: the value has no proof signal, so the proof gate did not run. Collect the signals again with the current code.")
+            if bool(proven) == ("proof" in v.blocks) or ("proof_loose" in v.blocks and proven):
+                raise IntegrityError(f"{at}: the proof signal and the proof veto contradict each other")
+    if f.open:
+        gate_active(f.open)
+
+
+def one_engine(costs: dict[str, dict]) -> tuple[str, str]:
+    """(engine and number type, model revision) behind all answers. Engines differ in some answers, so a released result never mixes them."""
+    found: dict[str, list[str]] = {}
+    for name, cost in costs.items():
+        for engine, roles in cost["_engines"].items():
+            found.setdefault(engine, []).extend(f"{name}/{role}: {n}" for role, n in roles.items())
+    if len(found) != 1:
+        raise IntegrityError("the model answers come from more than one engine or number type. One result set needs exactly one:\n  "
+                             + "\n  ".join(f"{e} ({', '.join(w)})" for e, w in sorted(found.items())))
+    revisions = sorted({r for cost in costs.values() for r in cost["_revisions"]})
+    if len(revisions) != 1:
+        raise IntegrityError(f"the model answers come from more than one model revision: {', '.join(revisions)}")
+    return next(iter(found)), revisions[0]
 
 
 # ------------------------------------------------------------------------------------------------ git
@@ -132,11 +166,11 @@ def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], decid
     if path.exists():
         raise IntegrityError(f"{config.show(path)} exists: a plan is frozen once. If it must be replaced before the calibrate split is opened, "
                              "delete it yourself and commit that, so that the history shows it.")
+    engine, revision = one_engine({n: f.cost for n, f in frames.items()})
     plan = {"what": "Made from the fit split only, before the calibrate split was opened. See evals/protocol.py.",
-            "commit": made_from, "frozen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tier": tier,
+            "commit": made_from, "frozen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tier": tier, "engine": engine, "model_revision": revision,
             "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, "challenge"] if "gst" in frames else frames),
-            "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), "model_revisions": f.cost["_revisions"],
-                         **decided[n]} for n, f in frames.items()}}
+            "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), **decided[n]} for n, f in frames.items()}}
     text = json.dumps(plan, indent=1, ensure_ascii=False, allow_nan=False)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
     return plan
@@ -178,9 +212,12 @@ def check_fit(plan: dict, name: str, f: Frame) -> dict[str, dict]:
     was = plan["sets"][name]
     if fit_data(f) != was["fit_data"]:
         _stop(plan, [f"the fit data of {name}"])
-    if extra := set(f.cost["_revisions"]) - set(was["model_revisions"]):
-        _stop(plan, [f"the model revision behind {name}: {', '.join(sorted(extra))}"])
     return was
+
+
+def check_engine(plan: dict, costs: dict[str, dict]) -> None:
+    now, was = one_engine(costs), (plan["engine"], plan["model_revision"])
+    _stop(plan, [f"{k}: {a}, frozen with {b}" for k, a, b in zip(("the engine", "the model revision"), now, was) if a != b])
 
 
 def compare(name: str, frozen: dict | None, now: dict | None) -> None:
@@ -207,4 +244,5 @@ def describe(plan: dict, path: Path, display: list[str]) -> str:
     return (f"**Order of events.** Weights, thresholds, their order and bet sizes of every system come from `{plan['path']}` (sha256 {plan['sha256'][:12]}), made on "
             f"{plan['frozen_at']} from commit {plan['commit'][:10]} and from the fit split only ({', '.join(f'{k} {v} pages' for k, v in n.items())}). "
             "Code, prompts, settings, splits and fit data match that file, and the plan recomputed from the fit data here is the same. "
+            f"All model answers come from one engine, {plan['engine']}, and one model revision, {plan['model_revision'][:10]}. "
             + history(plan, path) + (f" Changed since then, for display only: {', '.join(display)}." if display else ""))

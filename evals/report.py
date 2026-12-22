@@ -88,12 +88,25 @@ def bound(x: float | None) -> str:
     return "undefined" if x is None else "no bound" if x > .9999 else pct(Stat(x))
 
 
+def headline(r: dict) -> list[str]:
+    """The one comparison fixed in advance (SPEC section 4), on the GST test set only."""
+    if r["dataset"] != "gst" or not r.get("primary"):
+        return []
+    a, b = (r["stats"][k] for k in (OURS, PRIMARY_BASELINE))
+    say = lambda k, s: f"{LABELS[k]} accepted {pct(s['coverage'])} of the requested values; unsafe among them: {pct(s['unsafe_rate'], counts=True)}"
+    return [f"**Headline, fixed in advance: coverage at the threshold frozen for the {config.TARGET:.0%} target, against {LABELS[PRIMARY_BASELINE]}, on unseen templates "
+            f"({r['sizes']['test_groups']} bills).** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", ""]
+
+
 def dataset_report(title: str, r: dict) -> str:
     st, outs = r["stats"], r["outputs"]
     n = r["sizes"]
     out = [f"## {title}", "",
            f"Test: {n['test_pages']} pages from {n['test_groups']} source documents, {n['test_fields']} requested values "
            f"({n['exportable']} present, legible and valid). Fit {n['fit_pages']}, calibrate {n['calibrate_pages']} pages.", ""]
+    if r.get("engine"):
+        out[-2] += f" Patram's answers: {r['engine']}."
+    out += headline(r)
     if n.get("policy_from"):
         out += [f"The policy was frozen on {n['policy_from']}; nothing was fitted here.", ""]
 
@@ -112,12 +125,11 @@ def dataset_report(title: str, r: dict) -> str:
             "All rows use the same first Patram reading, except Pakka, which may read doubtful fields again. Thresholds are frozen "
             "before the test set is scored.", "", block(r["trust"]), "",
             "AURC averages the unsafe share over every coverage up to 100%. A value that a system never accepts counts as an error there, even a correct one, so each correct "
-            "value held by a veto or by the proof gate raises AURC. The comparison that was fixed in advance is coverage at the frozen threshold.", ""]
-    if r.get("primary"):
+            "value held by a veto or by the proof gate raises AURC. It is a secondary number: the comparison that was fixed in advance is coverage at the frozen threshold.", ""]
+    if r.get("primary") and r["dataset"] != "gst":
         d = r["primary"]
-        word = "**Primary comparison, fixed in advance**" if r["dataset"] == "gst" else "Same comparison on this benchmark"
-        out += [f"{word}: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target): "
-                f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}; AURC: {num(d['aurc'])}.", ""]
+        out += [f"The headline comparison on this benchmark: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target): "
+                f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}.", ""]
     if not n.get("policy_from"):
         out += certification(r, r["trust"])
     else:

@@ -193,6 +193,7 @@ class Receipts:
                 v.blocks["proof"] = ["No sum on the receipt confirms this amount."]
             if "proof" in v.blocks and (b.truncated or seen < OWN or rivals or n in checkable):
                 v.blocks["proof_loose"] = v.blocks["proof"]
+            v.signals["proven"] = float("proof" not in v.blocks)
             if rivals:
                 v.blocks["agreement"] = [f"Two values stand at this label: '{value}' and '{rivals[0]:f}'." if seen == OWN else
                                          f"Two readings disagree: '{value}' and '{rivals[0]:f}'."]

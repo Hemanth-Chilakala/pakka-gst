@@ -108,6 +108,17 @@ The thresholds must be fixed before the calibration pages are looked at, and the
 2. `python evaluate.py` uses the weights and thresholds in that file. It stops if the code, a prompt, a setting, a split or the fit data has changed, or if the plan
    recomputed from the fit data is another one. This runs on a laptop from the released cache.
 
+Three more checks run before anything is fitted, certified or scored:
+
+- **Proof gate:** "proof" is among the vetoes of Pakka, and every value says whether it was proven. A gate that never ran would otherwise look like proof.
+- **One engine:** every model answer behind fit, calibrate and test comes from the same engine, number type and model revision, and from the ones behind the plan.
+  Engines differ in some answers, so results never mix them. The report names the engine.
+- **OCR words:** every file of OCR words that was used is there and unchanged, those of enlarged parts of a page included. Making the signals again
+  (`python -m evals.collect --check`) stops if one is missing; it never goes on without it. For DUDE only the hashes are released, so that needs Tesseract and the PDFs.
+
+`python evaluate.py --other-engine DIR` is an optional extra: it applies the same frozen policy to a second set of answers for the same pages and counts the
+decisions that change. It writes its own files and does not touch the results.
+
 Three things may change after the freeze. The engines that run the model may, because every answer is stored under the hash of its request. The size planner may, because
 it makes no result. The code for tables and figures may, and the report names it. The file shows what the plan was made from. That no one looked at other pages earlier
 can only be shown by the commit history.

@@ -16,12 +16,11 @@ from pakka.trust.model import answered, cluster_of, out_of_fold, vetoes
 
 from . import config, protocol
 from .frame import Frame, Output
-from .truth import IntegrityError
 
 PRIMARY_BASELINE, OURS = "token_rules", "ours"
 TRUST = ("token", "agreement", "rules", "token_rules", "token_rules_min", "ours_no_crop", "ours")
 END_TO_END = ("accept_all", "native", "ours_no_crop", "ours")
-ABLATIONS = ("belief", "agreement", "evidence", "rules", "crop", "quality")
+ABLATIONS = ("belief", "agreement", "evidence", "rules", "crop", "quality", "proof")
 LABELS = {
     "accept_all": "Accept everything", "native": "Patram's own abstention", "token": "Token probability",
     "agreement": "Agreement of two reads", "rules": "Rules only", "token_rules": "Token probability + rules",
@@ -29,7 +28,7 @@ LABELS = {
     "ours_no_crop": "Pakka without crop re-read", "ours": "Pakka", "ours_open": "Pakka without its defence", "tesseract": "Tesseract + field rules (not Patram)",
     **{f"ours_without_{g}": f"Pakka without {t}" for g, t in
        (("belief", "token beliefs"), ("agreement", "second read"), ("evidence", "label evidence"), ("rules", "rules"),
-        ("crop", "crop re-read (refitted)"), ("quality", "image quality"))},
+        ("crop", "crop re-read (refitted)"), ("quality", "image quality"), ("proof", "the proof gate"))},
 }
 
 
@@ -57,8 +56,6 @@ def choose_proof(f_fit: Frame, target: float = config.TARGET) -> dict | None:
     strict, loose = config.PROOF[f_fit.dataset]
     system = SYSTEMS[OURS]
     rows = [r for r in f_fit.rows if answered(r, system)]
-    if not any("proof" in r.after.blocks for r in rows):
-        raise IntegrityError(f"{f_fit.dataset}: the stored signals say nothing about proof. Collect them again with the current code.")
     score = np.round(out_of_fold(system, rows, fit(rows, system).ridge), 6)       # the gate is a veto, so both versions share the weights
     unsafe, out = np.array([not r.safe for r in rows], bool), {}
     for name, gate in ((strict, "proof"), (loose, "proof_loose")):

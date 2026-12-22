@@ -137,6 +137,7 @@ def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_publi
     for r in f["calibrate"].rows[:synthetic.K]:
         r.before.value = r.after.value = "wrong"
         r.before.blocks, r.after.blocks, r.abstained, r.safe, r.safe_before = {}, {}, False, False, False
+        r.before.signals["proven"] = r.after.signals["proven"] = 1.0
     outs = {}
     for name in (PRIMARY_BASELINE, OURS):
         plan = propose(SYSTEMS[name], f["fit"]) | {"thresholds": [-99.0], "bets": [1.0]}
@@ -154,15 +155,10 @@ def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_publi
     assert again.certificate.trials[0].log_evidence == -np.inf and (again.model.score(f["test"].rows) == outs[OURS].policy.model.score(f["test"].rows)).all()
 
 
-def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule(monkeypatch):
+def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule():
     """The looser version wins only with 2 points more; it is recorded, used by every variant of Pakka and by no baseline."""
     from evals import run as scoring
     from evals.systems import choose_proof, wanted
-    from evals.truth import IntegrityError
-    from pakka.trust import System
-
-    s = SYSTEMS[OURS]
-    monkeypatch.setitem(SYSTEMS, OURS, System(s.name, s.features, (*[b for b in s.blocks if b != "proof"], "proof"), s.stage))
     f = frames(docs=(60, 2, 2))["fit"]
     for r in f.rows:                                          # everything is proven under both versions, except:
         for v in (r.before, r.after):
@@ -170,8 +166,6 @@ def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule(monkeypat
             if not r.safe:
                 v.blocks["output"] = ["left out of this test"]
     good = [r for r in f.rows if r.safe and not r.after.blocks]
-    with pytest.raises(IntegrityError, match="say nothing about proof"):
-        choose_proof(f)
     for n, chosen in ((9, "STRICT"), (10, "LOOSE")):          # 2 points of 480 requested values are 9.6
         for r in good[:n]:
             r.after.blocks["proof"] = ["no"]
@@ -185,6 +179,21 @@ def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule(monkeypat
     assert "proof_loose" in systems[OURS] and "proof" not in systems[OURS] and not any(b.startswith("proof") for b in systems[PRIMARY_BASELINE])
     f.dataset = "gst"
     assert choose_proof(f) is None
+
+
+def test_the_headline_is_coverage_on_gst_and_never_aurc(run):
+    from evals import report
+    from evals import run as scoring
+
+    f, _, outs, _ = run
+    keep = {k: outs[k] for k in (PRIMARY_BASELINE, OURS)}
+    r = scoring.score(f["test"], keep, {"fit_pages": 1, "calibrate_pages": 1}, 50)
+    assert report.headline(r) == [] and "Headline" not in report.dataset_report("x", r)
+    r["dataset"] = "gst"
+    (line, _), text = report.headline(r), report.dataset_report("x", r)
+    assert "coverage at the threshold frozen for the 2% target, against Token probability + rules, on unseen templates" in line
+    assert "AURC" not in line and line in text and text.index(line) < text.index("### ") and "at most 2%" not in text
+    assert "It is a secondary number" in text and not any("AURC" in x and "Difference" in x for x in text.splitlines())
 
 
 def test_values_without_proof_are_counted_per_field(run):
