@@ -41,6 +41,7 @@ class Facts:
     page: Evidence | None                   # the value in the OCR engine's words, page or enlarged part; None without an OCR engine
     rules: Sequence[RuleResult]
     left_out: tuple[str, ...] = ()          # taxes that the page shows and the first reading does not
+    around: str | None = None               # text beside the value that nothing explains (signals/closed.py)
     words_shown: bool = False               # the second reading shows the same amount in words
 
 
@@ -55,6 +56,8 @@ def _missing(name: str, f: Facts) -> str | None:
         return "The second reading of the page is missing or was cut off, so nothing confirms this value."
     if f.text.spot is None or f.text.score < UNLABELLED:
         return "The second reading does not confirm this value for this field."
+    if f.around is not None:
+        return f"Something printed beside this value is not understood: '{f.around[:60]}'."
     kind = FIELD_TYPE[name]
     if kind == "amount":
         if f.text.score < OWN:

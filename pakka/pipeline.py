@@ -34,6 +34,7 @@ from PIL.Image import Image
 
 from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
 from .rules import blame, blocked, parse_amount, passes, run_rules, state_in
+from .signals.closed import around, page_says
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
@@ -241,12 +242,25 @@ class _Sheet:
             label = label_box(name, self.page_segs) if self.page_segs is not None else None
             self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
         shown = self.closer(name, value, on_page) if self.complete and in_text.score == OWN and not in_text.rivals else on_page
-        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (), self.words_shown))
+        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (),
+                                 self.around(name, value, in_text, shown), self.words_shown))
         signals["proven"] = float(proof.proven)
         if not proof.proven:
             blocks["proof"] = [proof.missing]
         view.notes = _doubts(signals, in_text, on_page, rules, name)
         return view, in_text, on_page
+
+    def around(self, name: str, value: str, in_text: Evidence, shown: Evidence | None) -> str | None:
+        """Text beside the value, in either source, that nothing explains."""
+        if FIELD_TYPE[name] == "words":
+            return None
+        rest = around(name, value, in_text.spots, self.text_segs)
+        if rest is None and self.page_segs is not None and in_text.spots:
+            rest = page_says(FIELD_TYPE[name], self.page_segs)
+        if rest is None and shown is not None:
+            here = self.page_segs if not shown.spots or any(s is shown.spots[0].seg for s in self.page_segs) else self.looks.get(name, [])
+            rest = around(name, value, shown.spots, here)
+        return rest
 
     def closer(self, name: str, value: str, on_page: Evidence | None) -> Evidence | None:
         """The OCR engine may look once more, at the enlarged part of the page, when it missed a number, date or place there.

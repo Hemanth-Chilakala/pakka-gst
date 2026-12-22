@@ -62,6 +62,7 @@ class Evidence:
     others: tuple[Spot, ...] = ()     # other values of the same kind elsewhere
     near: Spot | None = None          # closest text when the value itself is not found
     partial: bool = False             # `near` is a longer printed value that contains ours
+    spots: tuple[Spot, ...] = ()      # every place that shows the value
     slip: Spot | None = None          # the witness shows our amount with one more digit in front
 
     @property
@@ -71,7 +72,7 @@ class Evidence:
 
 
 # ---------------------------------------------------------------------------- places of each kind
-AMOUNT = re.compile(r"(?<![\w.,/\-])-?(?:₹|Rs\.?|INR)?\s?(\d[\d,]*(?:\.\d{1,3})?)(?:/-)?(?![\w/]|[.,\-]\d|\s?%)", re.I)
+AMOUNT = re.compile(r"(?<![\w.,/\-])-?(?:₹|Rs\.?|INR)?\s?(\d[\d,]*(?:\.\d{1,3})?)(?:/[-=])?(?![\w/]|[.,\-]\d|\s?%)", re.I)
 _DATE = re.compile(r"(?<!\d)(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}(?:st|nd|rd|th)?[-/. ]{1,2}(?:\d{1,2}|[A-Za-z]{3,9}|[ऀ-ॿ]{2,8})\.?[-/., ']{1,2}"
                    r"(?:\d{4}|\d{2})|[A-Za-z]{3,9}\.? \d{1,2},? \d{4})(?!\d)")
 _GSTIN = re.compile(r"(?<![A-Za-z0-9])(?:[A-Z0-9](?: ?[A-Z0-9]){14}|[A-Z0-9]{12,17})(?![A-Za-z0-9])")
@@ -679,8 +680,9 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool = F
         return s is not slip and any(m.seg is s.seg and m.span[0] < s.span[1] and s.span[0] < m.span[1] for m in mine)
 
     rest = [s for s in spots if s.norm and s.norm != want and not overlaps(s)]
-    if kind == "name":                                 # "Asha Traders Pune" is no other name, and OCR garbles large print
-        rest = [s for s in rest if f" {want} " not in f" {s.norm} " and SequenceMatcher(None, s.norm, want, autojunk=False).ratio() < 0.8]
+    if kind == "name":                                 # OCR garbles large print, so there a similar name is the same one unless it read ours too
+        rest = [s for s in rest if s.seg.words is None or any(m.score == OWN and m.seg is not s.seg for m in mine) and s.conf >= 60
+                or f" {want} " not in f" {s.norm} " and SequenceMatcher(None, s.norm, want, autojunk=False).ratio() < 0.8]
     rivals = tuple(s for s in rest if s.score == OWN and _plausible(kind, s))
     if mine and field in ("taxable_value", "cgst", "sgst", "igst") and len(rivals) > 1 and all(re.fullmatch(r"-?[\d.]+", s.norm) for s in rivals) \
             and want in {normalise(field, str(sum(Decimal(n) for n in ns))) for ns in ([s.norm for s in rivals], {s.norm for s in rivals})}:
@@ -688,7 +690,7 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool = F
     others = tuple(s for s in rest if s.score < OWN and _plausible(kind, s) and (kind != "id" or s.label))
     if mine:
         best = max(mine, key=lambda s: s.score)
-        return Evidence(best.score, best, rivals, others, slip=slip)
+        return Evidence(best.score, best, rivals, others, spots=tuple(mine), slip=slip)
     if not want:
         return Evidence(0.0, None, rivals, others)
     # A near figure, date or number only means something at the right label: 1,18,000 is "near" 18,000.

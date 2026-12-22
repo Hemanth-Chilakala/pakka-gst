@@ -14,6 +14,7 @@ from pakka.qa import QA
 from pakka.rules import check_digit
 from pakka.trust import SYSTEMS, default_policy
 from pakka.types import GST_FIELDS, Status
+from pakka.signals.layout import Word, segments_from_transcript
 from tests.test_evidence import B, S
 from tests.test_pipeline import Answers, Page, generation
 
@@ -26,6 +27,19 @@ def open_policy():
     policy = default_policy()
     policy.threshold = -1e9
     return policy
+
+
+def drawn(text, conf=95.0):
+    """The words the OCR engine would see on a page that shows this transcript: every line and every table cell in its place."""
+    segs = segments_from_transcript(text)
+    wide = 10 * max((len(s.text) for s in segs if s.table is not None), default=0) + 60
+    out = []
+    for n, s in enumerate(segs):
+        x, y = 40 + (s.box[0] / 100 * wide if s.table is not None else 0), 40 + 40 * s.box[1]
+        for w in s.text.split():
+            out.append(Word(w, (int(x), int(y), int(x) + 10 * len(w), int(y) + 20), conf, n))
+            x += 10 * len(w) + 8
+    return out
 
 
 def look(a, b, ocr=None, crop=None, *, cut=(), lp=None, conf=95.0, config=Config(), policy=None):
@@ -48,8 +62,11 @@ def look(a, b, ocr=None, crop=None, *, cut=(), lp=None, conf=95.0, config=Config
     lines = [(t, 40 + 40 * i) for i, t in enumerate((b if ocr is None else ocr).split("\n")) if t]
     page = Page(lines)
     seen = page.words(None)
+    if "<td" in (shown := b if ocr is None else ocr):
+        seen = drawn(shown)
     page.words = lambda image: [type(w)(w.text, w.box, conf, w.line) for w in seen]
-    doc = Pipeline(Reader(), page, policy or open_policy(), config).run(Image.new("RGB", (800, 900), "white"))
+    size = max([800] + [w.box[2] + 40 for w in seen]), max([900] + [w.box[3] + 40 for w in seen])
+    doc = Pipeline(Reader(), page, policy or open_policy(), config).run(Image.new("RGB", size, "white"))
     return {f.name: f for f in doc.fields if f.value is not None or f.error}
 
 

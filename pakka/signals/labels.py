@@ -34,22 +34,22 @@ _PATTERNS = {
     "rate": r"\brate\b|\bprice\b|gst\s*%|tax\s*%|\brate\s*%|(?<!\S)दर(?!\S)",
     "amount": r"\bamount\b|\bamt\b|\bvalue\b|राशि|रकम",
     # numbers and dates
-    "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(number|num|no|n०|#|id)\b\.?|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
+    "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*((number|num|no|n०|id)\b\.?|#)|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
                   r"|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?",
     "other_no": r"(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
                 r"|reference|ref|vehicle|truck|a/?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
-                r"|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
+                r"|(delivery\s*)?challan|डिलीवरी\s*चालान|d\.?\s?c\.?\s*no\b\.?|order\s*ref\w*\.?|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
     "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
     "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
                   r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|due\s*by"
                   r"|(आदेश|भुगतान|देय|डिलीवरी|चालान\s*डिलीवरी|आपूर्ति|नियत)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
-    "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|\bp\.?o\.?s\.?(?=\s*[:\-])|आपूर्ति\s*(का\s*)?स्थान",
+    "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|\bp\.?o\.?s\.?(?=\s*([:\-/|]|$))|आपूर्ति\s*(का\s*)?स्थान",
     "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",
     "tax_words": r"tax\s*(amount)?\s*\(?\s*in\s*words\s*\)?",
     # parties
-    "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(no|number|reg\w*\s*no)\b\.?|जीएसटीआईएन",
+    "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(reg\w*\.?\s*)?(no|number)\b\.?|जीएसटीआईएन|जीएसटी\s*(नं|नंबर|संख्या)\.?",
     "seller": r"seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:(?!.{0,60}\bto\s*:)|विक्रेता|आपूर्तिकर्ता",
     "buyer": r"buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
              r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|क्रेता|खरीदार|ग्राहक",
