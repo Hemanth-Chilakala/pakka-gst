@@ -84,3 +84,7 @@ All fonts used during rendering are installed system fonts on Debian/Ubuntu with
 | Liberation Sans, Liberation Serif, Liberation Mono | Red Hat / Ascender Liberation Fonts (`fonts-liberation`) | SIL Open Font License 1.1 (OFL-1.1) |
 | FreeSans, FreeMono | GNU FreeFont (`fonts-freefont-ttf`) | GNU GPLv3 with Font Exception |
 | Bitstream Charter, Courier 10 Pitch | X.Org / Bitstream Type 1 (`xfonts-scalable`) | Bitstream / X11 Permissive License |
+
+## Scoring note
+
+Score against `printed`, not against the stored `norm`. This set was written independently, and 37 of its `norm` values (mostly supplier names) do not follow the normalisation the evaluation uses. `evaluate.py` derives the normal form from `printed` for every set, so its results are not affected. The file is frozen, so the values were left as they are.
