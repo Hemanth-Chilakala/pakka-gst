@@ -60,7 +60,7 @@ def _rate(segs: Sequence[Seg], seg: Seg) -> Decimal | None:
             keys = {k for k, _, _ in classify(s.text, AMOUNT_KEYS)}
             above = []
             if not keys:                                # a bare "9%" is named by its column headers
-                above = [o.text for o in segs if o.box[3] <= s.box[1] and o.box[0] <= s.box[0] + 1 and o.box[2] >= s.box[2] - 1]
+                above = [o.text for o in segs if o.table == s.table and o.box[3] <= s.box[1] and o.box[0] <= s.box[0] + 1 and o.box[2] >= s.box[2] - 1]
             if "discount" in keys or any(re.search(r"\bdisc", t, re.I) for t in above):
                 continue
             split = [t for t in above if re.search(r"\b[CS]GST\b", t)]
@@ -86,6 +86,29 @@ def _row_text(segs: Sequence[Seg], seg: Seg) -> str:
 def _goods(segs: Sequence[Seg], seg: Seg) -> bool:
     """A table row with a name, a code, a quantity and a price as well as an amount. A row of totals has figures only."""
     return seg.table is not None and bool(re.search(r"[^\W\d_]{3,}", _row_text(segs, seg))) and sum(bool(re.fullmatch(r"[\d.,]+", c)) for c in _row_text(segs, seg).split(" | ")) >= 3
+
+
+_QUANTITY = re.compile(r"\b(qty|quantity|nos|pcs)\b|मात्रा|परिमाण", re.I)
+_ARTICLE = re.compile(r"\b(item|particulars|description|product|goods|article|commodity|service)s?\b|विवरण|वस्तु|सामान", re.I)
+
+
+def _goods_table(segs: Sequence[Seg], label: tuple) -> bool:
+    """Does this column header belong to the table of goods? A summary per tax rate or HSN code repeats the taxable value, so it proves no sum."""
+    head = " ".join(s.text for s in segs if same_row(s.box, label))
+    return bool(_QUANTITY.search(head) or _ARTICLE.search(head))
+
+
+def _figures(text: str) -> list[str]:
+    return [c for c in text.split(" | ") if re.fullmatch(r"[\d.,]+", c.strip())]
+
+
+def _sum_row(segs: Sequence[Seg], items: list[tuple[Decimal, Seg]]) -> bool:
+    """The last row is the sum of the ones above: no goods, no rate, and at most a quantity beside it."""
+    value, seg = items[-1]
+    text = _row_text(segs, seg)
+    if re.search(r"[^\W\d_]{2,}|\d\s*%", text):
+        return False
+    return len(_figures(text)) < 3 or len(items) > 2 and value == sum(v for v, _ in items[:-1])
 
 
 def rule_context(segs: Sequence[Seg]) -> RuleContext:
@@ -135,20 +158,29 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
                 r = Decimal(m[1]) * (1 if labels[-1][0] == "igst" else 2)
             if r is not None:
                 rates.add(r)
-    complete, amounts, line_rates, named = bool(rates), (), (), True
-    if lines:                                           # the first item table; prefer a "taxable" column
-        first = min(lines, key=lambda k: (k[0], k[1][1]))
+    complete, amounts, line_rates, named, by_rate = bool(rates), (), (), True, ()
+    goods = [k for k in lines if _goods_table(segs, k[1])]
+    if goods:                                           # the first item table; prefer a "taxable" column
+        first = min(goods, key=lambda k: (k[0], k[1][1], -k[1][0]))          # the last column of amounts
         items, named = lines[first], not first[0]
-        if not re.search(r"[^\W\d_]{2,}|\d\s*%", _row_text(segs, items[-1][1])):
-            items = items[:-1]                          # the sum below the lines: no goods and no rate in that row
+        if _sum_row(segs, items):
+            items = items[:-1]
         amounts = tuple(v for v, _ in items)
         each = [_rate(segs, s) for _, s in items]
         if each and all(r is not None for r in each):
             line_rates, complete = tuple(each), True
         rates |= {r for r in each if r is not None}
+    if other := [k for k in lines if k not in goods and not k[0]]:       # a summary of the taxable value per tax rate
+        items = lines[min(other, key=lambda k: k[1][1])]
+        each = [_rate(segs, s) for _, s in items]
+        if len(items) > 1 and each[-1] is None:         # its own sum
+            items, each = items[:-1], each[:-1]
+        if all(r is not None for r in each):
+            by_rate, complete = tuple((v, r) for (v, _), r in zip(items, each)), True
+        rates |= {r for r in each if r is not None}
     kinds = {k for k, *_ in found.values()}
     return RuleContext(
-        line_amounts=amounts, line_rates=line_rates, printed_rates=tuple(sorted(rates)), lines_taxable=named, rates_complete=complete,
+        line_amounts=amounts, line_rates=line_rates, by_rate=by_rate, printed_rates=tuple(sorted(rates)), lines_taxable=named, rates_complete=complete,
         adjustments=tuple(Adjustment(v, k, None if base_at is None else y > base_at, bare, add) for k, v, bare, y, add in found.values()),
         unknown_charges=any(b not in used for b in unread) or bool(columns & {"charge", "cess"} - kinds), line_discounts="discount" in columns,
         tax_inclusive=any(_INCLUSIVE.search(s.text) for s in segs), nil_rated=any(_NIL.search(s.text) for s in segs),

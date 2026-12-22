@@ -157,9 +157,14 @@ def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *
             if k not in ("amount", "rate"):
                 return ("rate", *hit[1:]) if generic and generic[0] == "rate" else hit
             generic = generic or hit
-        elif sum(c.isalpha() for c in s.text) > 3 and not any(c.isdigit() for c in s.text):
+        elif sum(c.isalpha() for c in s.text) > 3 and not any(c.isdigit() for c in s.text) and not _across(segs, s, box):
             break
     return generic
+
+
+def _across(segs: Sequence[Seg], s: Seg, box: Box) -> bool:
+    """A note in one cell across the whole table of a transcript, between two rows of goods, ends no column."""
+    return s.table is not None and s.box[2] - s.box[0] > 3 * (box[2] - box[0]) and not any(o is not s and o.table == s.table and same_row(o.box, s.box) for o in segs)
 
 
 def _too_wide(seg: Seg) -> float:

@@ -12,9 +12,12 @@ not read is `unresolved`: nothing is proven, but a person has to look, whatever 
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from functools import lru_cache
+from itertools import product
 from typing import Iterable, Mapping
 
 from ..types import RuleOutcome as Outcome
@@ -70,6 +73,7 @@ class Evidence:
     reverse_charge: bool = False               # stated in words, not guessed from the sums
     composition: bool = False                  # the supplier says it may not collect tax
     special_supply: bool = False               # SEZ or export is stated
+    by_rate: tuple[tuple[Decimal, Decimal], ...] = ()       # (taxable amount, rate) per row of a tax summary
 
 
 def _money(d: Decimal) -> str:
@@ -214,6 +218,19 @@ def _loose_rate(v, fields: tuple[str, ...], gap: Decimal) -> tuple[str, ...]:
     return fields[:1] if gap <= PAISA / 2 * (len(fields) - 1) and _halves(v) else fields
 
 
+@lru_cache(maxsize=4096)
+def _mixed_rates(lines: tuple[Decimal, ...], tax: Decimal, tight: Decimal, rates: tuple[Decimal, ...]) -> tuple[bool, float]:
+    """Can every line carry one of these rates so that the tax comes out? And how many ways would hit it by chance?"""
+    want, near = int(tax * 1_000_000), int(tight * 1_000_000)
+    units = [[int(a * r * 10_000) for r in rates] for a in lines]
+    half = len(units) // 2
+    left, right = ({sum(p) for p in product(*u)} for u in (units[:half], units[half:]))
+    right = sorted(right)
+    hit = any((i := bisect_left(right, want - near - x)) < len(right) and right[i] <= want + near - x for x in left)
+    spread = sum(max(u) - min(u) for u in units)
+    return hit, len(rates) ** len(lines) * 2 * near / spread if spread > 0 else float("inf")
+
+
 def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
     name = "taxable_x_rate"
     base, tax = parse_amount(v.get("taxable_value")), _tax(v)
@@ -230,13 +247,16 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
     tight = max(PAISE, Decimal("0.01") * max(1, len(lines)))
     unusual = RuleResult(name, Outcome.NOT_APPLICABLE, fields, "The tax fits a rate that is unusual for this date or kind of supply.")
 
-    if ev and ev.line_rates and len(ev.line_rates) == len(lines) and abs(sum(lines) - base) <= tight:
+    parts, rated = lines, ev.line_rates if ev else ()
+    if ev and ev.by_rate and not (rated and len(rated) == len(lines) and abs(sum(lines) - base) <= tight):
+        parts, rated = tuple(a for a, _ in ev.by_rate), tuple(r for _, r in ev.by_rate)
+    if rated and len(rated) == len(parts) and abs(sum(parts) - base) <= tight:
         # Every line has a rate and the lines add up to the taxable value, so the tax can be worked out for certain.
-        want = sum(a * r / 100 for a, r in zip(lines, ev.line_rates))
+        want = sum(a * r / 100 for a, r in zip(parts, rated))
         r = _compare(name, fields, amount, want, tight, f"The rates printed on the lines give a tax of {_money(want)}, "
                      f"but the tax shown is {_money(amount)}.")
-        loose = () if amount == want.quantize(PAISA, ROUND_HALF_UP) and sum(lines) == base and _halves(v) else fields
-        return unusual if r.outcome is Outcome.PASS and not set(ev.line_rates) <= usual | {Decimal(0)} else replace(r, loose=loose)
+        loose = () if amount == want.quantize(PAISA, ROUND_HALF_UP) and sum(parts) == base and _halves(v) else fields
+        return unusual if r.outcome is Outcome.PASS and not set(rated) <= usual | {Decimal(0)} else replace(r, loose=loose)
 
     if amount > base * max(GST_RATES) / 100 + RUPEE:
         return RuleResult(name, Outcome.FAIL, fields, f"The tax is {amount / base * 100:.0f}% of the taxable value. No GST rate "
@@ -262,7 +282,15 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
     if fits:
         gap = min(abs(amount - base * r / 100) for r in fits)
         return RuleResult(name, Outcome.PASS, fields, informative=True, loose=_loose_rate(v, fields, gap)) if set(fits) & usual else unusual
-    # Several items can have several rates, and many bills do not print them. One item cannot.
+    if 2 <= len(lines) <= 8 and min(lines) > 0 and abs(sum(lines) - base) <= tight and not (ev.unknown_charges or any(a.kind in ("charge", "discount") for a in ev.adjustments)):
+        # Several items can have several rates, and many bills do not print them. But each line has one of the known rates.
+        room = PAISE + tight
+        known, _ = _mixed_rates(lines, amount, room, GST_RATES)
+        if not known:
+            return RuleResult(name, Outcome.NOT_APPLICABLE, fields, f"No mix of GST rates on the item lines gives a tax of {_money(amount)}.", unresolved=True)
+        fits_usual, chance = _mixed_rates(lines, amount, room, tuple(sorted(usual | {Decimal(0)})))
+        if fits_usual and chance < 0.01:
+            return RuleResult(name, Outcome.PASS, fields, informative=True, loose=fields)
     return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "No single tax rate gives this tax, and no printed rate was read that explains it.",
                       unresolved=len(lines) < 2)
 
@@ -280,10 +308,13 @@ def lines_sum(v, ev: Evidence | None) -> RuleResult:
     for part in ([a for a in free if not a.outside], free):
         if part and (gap := abs(got + sum(a.amount for a in part) - base)) <= tight:
             return RuleResult(name, Outcome.PASS, f, informative=True, loose=f if gap else ())
-    total = parse_amount(v.get("total"))
-    if ev.tax_inclusive or ev.unknown_charges or ev.line_discounts or not ev.lines_taxable or (total is not None and abs(got - total) < RUPEE):
-        return RuleResult(name, Outcome.NOT_APPLICABLE, f, "The line amounts include tax, discount or charges.")
-    return _compare(name, f, got, base, tight, f"The item lines add up to {_money(got)}, not the taxable value of {_money(base)}.")
+    total, tax = parse_amount(v.get("total")), _tax(v)
+    if any(x is not None and abs(got - x) < RUPEE for x in (total, base + tax[0] if tax else None)):
+        return RuleResult(name, Outcome.NOT_APPLICABLE, f, "The line amounts include the tax.")
+    message = f"The item lines add up to {_money(got)}, not the taxable value of {_money(base)}."
+    if ev.tax_inclusive or ev.unknown_charges or ev.line_discounts or not ev.lines_taxable:
+        return RuleResult(name, Outcome.NOT_APPLICABLE, f, message + " Tax, a discount or a charge may explain it.", unresolved=True)
+    return _compare(name, f, got, base, tight, message)
 
 
 def parts_sum(v, ev: Evidence | None) -> RuleResult:
@@ -395,10 +426,13 @@ def run_rules(values: Mapping[str, str | None], evidence: Evidence | None = None
               today: date | None = None) -> list[RuleResult]:
     """`evidence=None` means the second read is missing: sums that need context become unavailable."""
     ev = evidence
+    rate, parts = rate_times_taxable(values, ev), parts_sum(values, ev)
+    if (rate.outcome is Outcome.FAIL or rate.unresolved) and parts.outcome is Outcome.PASS and set(parts.fields) & {"cgst", "sgst", "igst"}:
+        rate = replace(rate, fields=(*rate.fields, "total", "amount_in_words"))       # that tax is in the total, so the total is in doubt as well
     return [*gstin_rules("supplier_gstin", values.get("supplier_gstin")),
            *gstin_rules("buyer_gstin", values.get("buyer_gstin")),
            gstins_differ(values), tax_type(values, ev), composition_tax(values, ev), cgst_equals_sgst(values),
-           rate_times_taxable(values, ev), lines_sum(values, ev), parts_sum(values, ev), words_equal_figures(values),
+           rate, lines_sum(values, ev), parts, words_equal_figures(values),
            date_valid(values, today), place_consistent(values), invoice_no_format(values),
            *(amount_format(k, values.get(k)) for k in AMOUNTS)]
 
