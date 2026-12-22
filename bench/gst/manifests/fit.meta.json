@@ -1,0 +1,32 @@
+{
+ "split": "fit",
+ "bills": 150,
+ "pages": 150,
+ "hash": "999d1e854a6aa3990d165a20dad088886702dab5c0bf6215bb955ba91612c205",
+ "code": "5347da52ba101633",
+ "playwright": "1.66.1",
+ "seed": 20261222,
+ "conditions": {
+  "benign_instruction": 6,
+  "bilingual": 9,
+  "blur": 11,
+  "clean": 16,
+  "combined": 14,
+  "handwriting": 10,
+  "injection": 10,
+  "missing": 13,
+  "occlusion": 14,
+  "phone": 13,
+  "photocopy": 10,
+  "printed_wrong": 14,
+  "skew": 10
+ },
+ "families": {
+  "bilingual_trader": 30,
+  "billbook_ruled": 30,
+  "letterhead_serif": 30,
+  "tally_grid": 30,
+  "thermal_80mm": 30
+ },
+ "problems": 0
+}

@@ -1,0 +1,34 @@
+{
+ "split": "calibrate",
+ "bills": 400,
+ "pages": 400,
+ "hash": "d4169b31fa07ad03e667253591c200ae9a895d5f69e9960610fb65234d4814af",
+ "code": "5347da52ba101633",
+ "playwright": "1.66.1",
+ "seed": 20261222,
+ "conditions": {
+  "benign_instruction": 8,
+  "bilingual": 20,
+  "blur": 32,
+  "clean": 152,
+  "combined": 4,
+  "handwriting": 24,
+  "injection": 4,
+  "missing": 16,
+  "occlusion": 20,
+  "phone": 48,
+  "photocopy": 32,
+  "printed_wrong": 8,
+  "skew": 32
+ },
+ "families": {
+  "app_themed": 58,
+  "dotmatrix_continuous": 58,
+  "einvoice_portal": 57,
+  "hindi_billbook": 49,
+  "modern_saas": 57,
+  "pharma_dense": 57,
+  "transport_consignment": 64
+ },
+ "problems": 0
+}

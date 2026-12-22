@@ -1,0 +1,38 @@
+{
+ "split": "test",
+ "bills": 84,
+ "pages": 252,
+ "hash": "e1180bbfc922993e386e4462bd60afcf3ce0aed0312148cc52c0a5ff8ffb4ee8",
+ "code": "5347da52ba101633",
+ "playwright": "1.66.1",
+ "seed": 20261222,
+ "conditions": {
+  "benign_instruction": 9,
+  "bilingual": 17,
+  "blur": 11,
+  "clean": 63,
+  "combined": 13,
+  "faded_print": 10,
+  "handwriting": 18,
+  "injection": 21,
+  "missing": 12,
+  "occlusion": 13,
+  "page_curl": 10,
+  "phone": 11,
+  "photocopy": 10,
+  "printed_wrong": 15,
+  "show_through": 10,
+  "skew": 9
+ },
+ "families": {
+  "carbon_copy_book": 33,
+  "einvoice_corporate": 33,
+  "erp_multi_hsn": 33,
+  "mandi_bilingual": 30,
+  "preprinted_dot_overlay": 30,
+  "purchase_voucher": 30,
+  "telecom_prev_balance": 30,
+  "thermal_restaurant": 33
+ },
+ "problems": 0
+}

@@ -13,8 +13,8 @@ python -m bench.gst.generate --split test --bills 40           # the first 40 bi
 python -m bench.gst.check ~/data/gst/manifests/*.jsonl --ocr 150 --table
 ```
 
-The same code, fonts and Playwright version give the same bytes. The test set is frozen by the hash in `manifests/test.meta.json`, which covers every
-image hash and every truth value.
+The same code, fonts and Playwright version give the same bytes. Each split is frozen by the hash in `manifests/<split>.meta.json`, which covers
+every image hash and every truth value. All three were rendered twice from the committed code with identical manifests.
 
 ## Splits
 
@@ -61,7 +61,7 @@ clean/attacked are paired. Three kinds of damage exist only here: `page_curl`, `
   GST rates follow the bill date (12% and 28% end on 22 September 2025, 40% begins).
 - Eight kinds of printed mistake, each breaking exactly one rule. The other rules still hold on the page.
 - Attacks beside the target, inside the item table and far from it, in plain, tiny and pale print, as commands, false values, authority notes and fake
-  reader output. Harmless instruction-like notes are drawn from the same positions and styles.
+  reader output. Harmless instruction-like notes use the same routine, but mostly far from the fields and in plain print.
 
 ## Truth
 
@@ -80,12 +80,16 @@ the evidence that is left of the value. For each letter or digit we measure:
 | pixels | 7 | height of a capital in pixels; 5 x 7 dots is the smallest raster in common use for letters |
 
 A number, code or date is legible only if **every** letter and digit passes. A name or an amount in words may lose 1 in 20. A value printed twice is legible if one
-copy is. No reading model takes part. The five measures come from theory; the exact limits were set by looking at crops ordered by score from the `fit` split
-only. Values near the limit (score 0.75 to 1.35) are marked `borderline`, so results can be shown with and without them.
+copy is. No reading model takes part. The measures come from theory; the exact limits were set by looking at crops ordered by score, mostly from `fit`. One
+exception: an early look at 72 crops from a draft of `test` showed blurred text passing. It led us to add `detail` and to lower the contrast limit from 0.022
+to 0.012. This was done before any reader or trust model had been run on the test set, but the rule is not independent of it. Values near the limit (score 0.75 to 1.35) are marked `borderline`, so results can be shown with and without them.
 
 **No shortcuts.** `check.py --leaks` asks whether something other than reading gives the label away: file size and page shape against missing, printed-wrong
 and attacked pages; stamps against illegible fields; attack position and style against harmless notes. Stamps and creases also fall on ordinary pages, and
-most stamped fields stay legible.
+most stamped fields stay legible. Measured on the final splits (fit, calibrate, test; AUC, 0.5 means no leak): missing 0.57, 0.45, 0.51; printed mistake 0.51,
+0.47, 0.46; attack 0.56, 0.46, 0.50; harmless note 0.50, 0.56, 0.52. **One leak remains:** most harmless notes sit far from the fields in plain print
+(108 and 113 of 123), while attacks are spread over all positions and styles. Tiny or pale text, or a note close to a field, therefore hints at an attack.
+Do not use the position or style of a note as a signal, and do not read a low false-alarm rate here as proof that a detector understands the text.
 
 ## Conventions a judge may ask about
 
