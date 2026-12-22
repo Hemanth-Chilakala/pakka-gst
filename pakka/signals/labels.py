@@ -22,13 +22,13 @@ _PATTERNS = {
     "igst": r"(add\s*:?\s*|total\s*)?i\.?\s?gst(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी|एकीकृत\s*कर",
     "total_tax": r"total\s*(gst|tax)(\s*(amount|amt))?|tax\s*(amount|amt|total)|gst\s*(amount|amt|total)|कुल\s*(जीएसटी|कर(?!\s*योग्य))",
     "cess": r"(gst\s*)?(compensation\s*)?cess",
-    "charge": r"freight|packing|forwarding|transport(ation)?\s*charges?|loading|insurance|handling|courier|delivery\s*charges?"
-              r"|other\s*charges|\btcs\b|\btds\b|भाड़ा",
+    "charge": r"freight|packing|forwarding|transport(ation)?\s*charges?|loading|insurance|handling|courier|delivery\s*charges?|cartage|hamali|postage"
+              r"|other\s*charges|\btcs\b|\btds\b|भाड़ा|हमाली|ढुलाई|पैकिंग",
     "discount": r"(less\s*:?\s*)?(trade\s*|cash\s*)?discount|rebate|छूट",
-    "round_off": r"round(ed|ing)?[\s\-]*off|rounding|\br\s*/\s*off|राउंड\s*ऑफ|पूर्णांक(न)?",
+    "round_off": r"round(ed|ing)?[\s\-]*off|rounding|\br\s*/\s*off|र\S*\s*ऑफ|पूर्णांक(न)?",
     "total": r"grand\s*total|total\s*(invoice\s*)?(amount|amt|value|payable|due)?(\s*(after|incl\w*|with)\s*(of\s*)?(tax|gst))?"
              r"|(invoice|bill)\s*(total|value|amount|amt)|(amount|amt)\s*(payable|due)|net\s*(amount|amt|payable|total)"
-             r"|amount\s*after\s*tax|कुल(\s*(राशि|योग))?|महायोग|(कुल\s*)?(देय|भुगतान\s*योग्य)\s*(राशि|रकम)",
+             r"|amount\s*after\s*tax|(amount\s*)?to\s*be\s*paid|कुल(\s*(राशि|योग))?|महायोग|(कुल\s*)?(देय|भुगतान\s*योग्य)\s*(राशि|रकम)",
     "not_amount": r"(total\s*(of\s*)?)?(qty|quantity)\b|total\s*(of\s*)?(items?|pcs|nos)\b|amount\s*paid|paid|advance|received|balance|previous|opening|saved"
                   r"|savings|mrp|hsn(/sac)?|\bsac\b|(पिछला|कुल|शेष|बाकी)?\s*(बकाया|शेष\s*राशि|बाकी)|अग्रिम|मात्रा",
     "rate": r"\brate\b|\bprice\b|gst\s*%|tax\s*%|\brate\s*%|(?<!\S)दर(?!\S)",
@@ -146,7 +146,7 @@ def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *
             continue                                   # "Freight 50.00" labels its own figure, not the ones below
         if hits:
             # In an OCR row several headers can sit in one segment: take the one over the value.
-            k, a, b = max(hits, key=lambda h: _overlap(s.span_box(h[1], h[2]), box))
+            k, a, b = max(hits, key=lambda h: (_overlap(s.span_box(h[1], h[2]), box), h[0] != "rate"))
             hit = (k, s.span_box(a, b), s.text[a:b])
             if k not in ("amount", "rate"):
                 return ("rate", *hit[1:]) if generic and generic[0] == "rate" else hit

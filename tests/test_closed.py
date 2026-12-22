@@ -73,10 +73,18 @@ BAD_BLOCKS = [
     block("1180", "IGST 180\nTotal 1230\nGrand Total 1180"), block("1180", "IGST 180\nSurcharge 50\nGrand Total 1180"), block("1180", "IGST 180\nGreen fund 70\nGrand Total 1180"),
     block("1180", "IGST 180\nPacking Fee 50\nGrand Total 1180"), block("1180", "IGST 180\nTCS 50\nGrand Total 1180"), block("1180", "IGST 180\nDiscount 50\nGrand Total 1180"),
     block("1180", "IGST 180\n50\nGrand Total 1180"), block("1180", "IGST 180\nCess [unclear]\nGrand Total 1180"), block("1180", "IGST 180\nHamali 50\nCartage -50\nGrand Total 1180"),
+    block("1180", "IGST 180\nSurcharge | 50\nGrand Total 1180"), block("1230", "IGST 180\nAdd: Eco levy 50\nGrand Total 1230"), block("1180", "IGST 180\nIGST 180\nCGST 90\nGrand Total 1180"),
+    block("1180", "IGST 180\nGrand Total 1180\nCredit applied 200\nYou owe 980"), block("1180", "IGST 180\nGrand Total 1180\nLate fee 20.00"), block("1180", "IGST 180\nGrand Total 1180\nBalance Due 1230"),
+    block("1180", "IGST 180\nGrand Total 1180\nTCS @ 1% 11.80\nTotal 1191.80"), block("1180", "IGST 180\nGrand Total 1180\nकुल देय राशि 1230"), block("1180", "IGST 180\nअधिभार 50\nGrand Total 1180"),
+    block("1180", "Less: IGST 180\nGrand Total 1180"), block("1130", "IGST 180\nFreight (50)\nGrand Total 1130"), block("1180", "IGST 180\nDiscount +50\nRound Off -50\nGrand Total 1180"),
+    (SUM, "<table><tr><td>Taxable Value</td><td>1000</td></tr><tr><td>IGST</td><td>180</td></tr><tr><td>Surcharge</td><td>50</td></tr><tr><td>Grand Total</td><td>1180</td></tr></table>", None, "total igst"),
+    (SUM, "<table><tr><td>Taxable Value</td><td>IGST</td><td>Surcharge</td><td>Grand Total</td></tr><tr><td>1000</td><td>180</td><td>50</td><td>1180</td></tr></table>", None, "total igst"),
+    (SUM, "<table><tr><td>Taxable Value</td><td>1000</td></tr><tr><td>IGST</td><td>180</td></tr><tr><td>Grand Total</td><td>1180</td></tr><tr><td>Delivery</td><td>50</td></tr><tr><td>To collect</td><td>1230</td></tr></table>", None, "total igst"),
     # operands and words have to be printed, and the OCR engine must not contradict them
     (SUM, "Grand Total 1180", "Grand Total 1180\nCGST 50\nSGST 50", "total taxable_value igst"), (SUM, "Grand Total 1180", None, "total"), (SUM, "Taxable Value 1000\nGrand Total 1180", None, "total"),
     (SUM, BILL, "Taxable Value 1000\nIGST @ 5% 180\nGrand Total 1180", "total taxable_value igst"), (SUM, BILL, "Taxable Value 900\nIGST 280\nGrand Total 1180", "total taxable_value igst"),
-    (SUM, BILL, BILL + "\nGrand Total 1230", "total"), (SUM, BILL, "Taxable Value 1000\nIGST 180\nAdd: Freight 50\nGrand Total 1180", "total"), (SUM, BILL, BILL + "\nAdd: Surcharge 50\nNet Payable 1230", "total"),
+    (SUM, BILL, BILL + "\nGrand Total 1230", "total"), (SUM, BILL, "Taxable Value 1000\nIGST 180\nLess: Discount 50\nGrand Total 1180", "total igst"), (SUM, BILL, "Taxable Value 1100\nIGST 80\nGrand Total 1180", "total igst taxable_value"),
+    (SUM, "IGST 180\nGrand Total 1180", None, "total igst"), (SUM, "Taxable Value 1000\nGrand Total 1180\n180", None, "total igst"), (SUM, BILL, "Taxable Value 1000\nIGST 180\nAdd: Freight 50\nGrand Total 1180", "total"), (SUM, BILL, BILL + "\nAdd: Surcharge 50\nNet Payable 1230", "total"),
     (dict(total="1000", amount_in_words="One Thousand Only"), "Grand Total 1000\nAmount in words: One Thousand Only", "Grand Total 1000\nAmount in words: One Thousand Five Hundred Only", "total amount_in_words"),
     (dict(total="1000", amount_in_words="One Thousand Only"), "Grand Total 1000\nAmount in words: One Thousand Only", "Grand Total 1000\nCGST 90\nSGST 90\nTaxable Value 1000\nAmount in words: One Thousand Only", "total"),
 ]
@@ -118,6 +126,11 @@ FINE = [
         ("1230", "Add: Freight 50\nGrand Total 1230"), ("1130", "Less: Discount 50\nGrand Total 1130"), ("1180", "Total 1180\nRound Off 0.00\nGrand Total 1180"), ("1181", "Round Off (+) 1.00\nGrand Total 1181"),
         ("1180", "Total Tax 180\nGrand Total 1180"), ("1180", "Grand Total 1180\nAdvance Received 500\nBalance Due 680"), ("1180", "Grand Total 1180\nPrevious Balance 100\nNet Balance 1280"),
         ("1180", "Grand Total 1180\nBank A/c No: 1234567890\nIFSC: XABC0001234\n1. Interest @ 18% after 30 days"), ("1180", "Grand Total 1180\nCheque return charges Rs. 500 extra."))],
+    *[(dict(SUM, total=t), "Taxable Value 1000\nIGST @ 18% 180\n" + x, None, "total igst") for t, x in (
+        ("1230", "Hamali 50\nGrand Total 1230"), ("1230", "Loading Charges 30\nPacking & Forwarding 20\nGrand Total 1230"), ("1180", "Grand Total 1180\nTotal Qty 21"), ("1180", "Grand Total 1180\nPayment due within 15 days"),
+        ("1180", "Grand Total 1180\nHSN 8471 1000 180 1180"), ("1180", "Cess 0.00\nGrand Total 1180"), ("1180", "CGST -\nSGST -\nGrand Total 1180"), ("1180", "Sub Total 1000\nGrand Total 1180"), ("1180", "Grand Total 1180\nUPI: 9876543210@upi\nPage 1 of 1"),
+        ("1180", "Grand Total 1180\nPaid by cash 1180\nBalance 0"), ("1180", "Net Payable 1180\nFor Asha Traders"))],
+    (dict(total="1180", amount_in_words="One Thousand One Hundred Eighty Only"), "Grand Total 1180\nAmount in words: One Thousand One Hundred Eighty Only", None, "total amount_in_words"),
     (dict(SUM, igst=None, cgst="90", sgst="90"), "Taxable Value 1000\nCGST @ 9% 90\nSGST @ 9% 90\nGrand Total 1180", None, "total cgst sgst taxable_value"),
     (SUM, "<table><tr><td>Taxable Value</td><td>IGST @ 18%</td><td>Total</td></tr><tr><td>1000</td><td>180</td><td>1180</td></tr></table>", None, "total igst taxable_value"),
     # parties
@@ -134,7 +147,7 @@ def params(rows):
     return [pytest.param(*r, id=f"{r[3].split()[0]}-{i}-" + ascii((r[1] if r[2] is None else r[2])[-40:])) for i, r in enumerate(rows)]
 
 
-@pytest.mark.parametrize("a,b,ocr,fields", params(BAD_LINES + BAD_AMOUNTS))
+@pytest.mark.parametrize("a,b,ocr,fields", params(BAD_LINES + BAD_AMOUNTS + BAD_BLOCKS))
 def test_what_is_not_understood_is_never_accepted(a, b, ocr, fields):
     got = look(a, b, ocr, crop=a)
     for n in fields.split():

@@ -159,8 +159,8 @@ def test_a_rounded_sum_does_not_settle_the_paise():
     text = "Taxable Value 999.50\nCGST 89.96\nSGST 89.96\nGrand Total 1179"
     a = dict(taxable_value="999.50", cgst="89.96", sgst="89.96", total="1179")
     assert all(f.status is Status.ACCEPT for f in look(a, text).values())
-    off, wrong = text.replace("999.50", "999.60"), a | dict(taxable_value="999.60")
-    assert "last digits" in missing("taxable_value", wrong, off, text)               # both reads say .60, the page .50
+    off, wrong = text.replace("999.50", "999.40"), a | dict(taxable_value="999.40")
+    assert "last digits" in missing("taxable_value", wrong, off, text)               # both reads say .40, the page .50
 
 
 def test_a_number_must_be_seen_by_the_ocr_engine():

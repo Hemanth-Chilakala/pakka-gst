@@ -27,14 +27,16 @@ from dataclasses import dataclass, field
 from datetime import date
 from difflib import SequenceMatcher
 from functools import cached_property
+from itertools import product
 from math import isnan, log, nan
 from typing import Sequence
 
 from PIL.Image import Image
 
 from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
-from .rules import blame, blocked, parse_amount, passes, run_rules, state_in
+from .rules import blame, blocked, parse_amount, parse_amount_words, passes, run_rules, state_in
 from .signals.closed import around, page_says
+from .signals.block import contradictions, misread, numbers, rate_against, reconcile
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
@@ -49,6 +51,7 @@ from .trust import Facts, FieldRow, Policy, View, default_policy, prove
 from .types import GST_FIELDS, DocResult, Generation, MissingGeneration, Reader, RuleOutcome
 
 TOPK = 5
+AMOUNT_FIELDS = ("taxable_value", "cgst", "sgst", "igst", "total")
 REFERENCE_DATE = date(2026, 12, 31)     # fixed, so that the benchmark gives the same answer on any day
 
 
@@ -60,6 +63,7 @@ class Config:
     defend: bool = True             # act on instruction-like text (switch off only to measure the defence)
     doubt_belief: float = 0.95      # weakest token below this probability
     doubt_evidence: float = UNLABELLED
+    line_sure: float = 80.0         # OCR confidence at which an amount line that Read B left out counts as really being there
     witness_sure: float = 90.0      # OCR confidence at which another value at the label counts as really being there
     today: date = REFERENCE_DATE    # a later invoice date is in the future. Fixed for the benchmark; an app uses `Config.live()`
 
@@ -179,6 +183,8 @@ class _Sheet:
         self.values = {n: v.value if v and not is_abstention(v.value) else None for n, v in self.spans.items()}
         self.rules = run_rules(self.values, self.context, self.cfg.today)
         self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
+        self.found: dict[tuple[str, str | None], tuple[Evidence, Evidence | None]] = {}
+        self.blocks: dict[tuple, str | None] = {}
         self.looks: dict[str, list[Seg]] = {}                     # what the OCR engine sees in that enlarged part
 
     # ------------------------------------------------------------------------------------------ first look
@@ -197,10 +203,62 @@ class _Sheet:
         e = evidence("amount_in_words", self.values["amount_in_words"], self.text_segs)
         return e.score == OWN and not e.rivals
 
+    def find(self, name: str, value: str | None) -> tuple[Evidence, Evidence | None]:
+        """This value in both sources: Read B and the OCR words. Computed once per value."""
+        if (name, value) not in self.found:
+            self.found[name, value] = (evidence(name, value, self.text_segs, self.every),
+                                       evidence(name, value, self.page_segs, self.every) if self.page_segs is not None else None)
+        return self.found[name, value]
+
+    @property
+    def block(self) -> str | None:
+        """The first amount line of the bill that is not understood, does not fit the sum, or that only the OCR engine saw."""
+        amounts = tuple(self.values[n] for n in AMOUNT_FIELDS)
+        if amounts not in self.blocks:
+            rest = reconcile(self.values, self.text_segs, bool(self.context and self.context.reverse_charge)) if self.complete else None
+            if rest is None and self.complete and self.page_segs is not None:
+                rest = contradictions(self.values, self.text_segs, self.page_segs, self.cfg.line_sure) \
+                    or rate_against(self.values, self.text_segs, self.page_segs, self.cfg.line_sure)
+            self.blocks[amounts] = rest
+        return self.blocks[amounts]
+
+    @cached_property
+    def numbers(self) -> frozenset[str]:
+        return numbers(self.text_segs)
+
+    @property
+    def located(self) -> frozenset[str]:
+        """Amounts that Read B shows at their own labels and that the OCR engine does not contradict. Only these may prove another one."""
+        out, seen = set(), {}
+        for n in AMOUNT_FIELDS:
+            if (v := self.values[n]) is not None:
+                in_text, on_page = self.find(n, v)
+                other = self.sure_others(n, v, on_page) if on_page else []
+                if (in_text.score == OWN or on_page and on_page.score == OWN and not in_text.spot) and not in_text.rivals \
+                        and around(n, v, in_text.spots, self.text_segs) is None and all(s is on_page.slip or misread(s, v, self.numbers) for s in other):
+                    out.add(n)
+                    seen[n] = {d for s in other if (d := parse_amount(s.text)) is not None}
+        # One misread digit breaks the sum. Two readings that keep it are another version of the bill: 900 + 280 beside 1000 + 180.
+        ours = {n: parse_amount(self.values[n]) for n in out}
+        if None not in ours.values() and any(sum((d - ours[n]) * (-1 if n == "total" else 1) for n, d in zip(seen, pick)) == 0
+                                             for pick in product(*({ours[n]} | seen[n] for n in seen)) if pick != tuple(ours[n] for n in seen)):
+            return frozenset()
+        return frozenset(out)
+
+    @property
+    def other_words(self) -> str | None:
+        """Another amount in words that the OCR engine reads on the page."""
+        total = parse_amount(self.values["total"])
+        for s in find_spots("amount_in_words", self.page_segs or ()):
+            said = parse_amount_words(s.text)
+            if s.score == OWN and s.conf >= self.cfg.line_sure and said is not None and total is not None and abs(said - total) >= 1 \
+                    and not _fragment("amount_in_words", self.values["amount_in_words"] or "", s.text):
+                return s.text
+        return None
+
     def view(self, name: str, value: str | None, rules, tokens: dict | None = None) -> tuple[View, Evidence, Evidence | None]:
         span, kind = self.spans[name], FIELD_TYPE[name]
-        in_text = evidence(name, value, self.text_segs, self.every)
-        on_page = evidence(name, value, self.page_segs, self.every) if self.page_segs is not None else None
+        in_text, on_page = self.find(name, value)
         tokens = tokens or (belief(self.a, span.start, span.end) if span else belief(self.a, 0, 0))
         where = next((s.value_box for s in (on_page and on_page.spot, on_page and on_page.near) if s), None)
         rival = bool(in_text.rivals) or bool(on_page and _real_rivals(name, value, on_page))
@@ -242,8 +300,9 @@ class _Sheet:
             label = label_box(name, self.page_segs) if self.page_segs is not None else None
             self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
         shown = self.closer(name, value, on_page) if self.complete and in_text.score == OWN and not in_text.rivals else on_page
-        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (),
-                                 self.around(name, value, in_text, shown), self.words_shown))
+        sums = kind in ("amount", "words")
+        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown),
+                                 self.words_shown, self.other_words if sums else None, self.block if sums else None, self.located if sums else frozenset()))
         signals["proven"] = float(proof.proven)
         if not proof.proven:
             blocks["proof"] = [proof.missing]
@@ -278,15 +337,19 @@ class _Sheet:
         """What the OCR engine sees that no score may outvote. OCR noise on a value it also reads correctly is not a reason."""
         if on_page.slip:
             return f"The page may show one more digit in front: '{on_page.slip.text}'."
-        rivals = _real_rivals(name, value, on_page)
-        if on_page.score == OWN and rivals:
-            return f"Two values stand at this label: '{value}' and '{rivals[0].text}'."
-        if on_page.score < OWN and (sure := [r for r in on_page.rivals if r.conf >= self.cfg.witness_sure
-                                                and not _fragment(name, value, r.text)]):
-            return f"The page seems to show '{sure[0].text}' at this label."
+        if others := self.sure_others(name, value, on_page):
+            return f"Two values stand at this label: '{value}' and '{others[0].text}'." if on_page.score == OWN else f"The page seems to show '{others[0].text}' at this label."
         if FIELD_TYPE[name] == "gstin" and on_page.score == OTHER and on_page.spot:
             return "On the page, this GSTIN stands under the other party's heading."
         return None
+
+    def sure_others(self, name: str, value: str, on_page: Evidence) -> list[Spot]:
+        """Other values that the OCR engine shows for certain at this label."""
+        if on_page.score == OWN:
+            others = _real_rivals(name, value, on_page)
+        else:
+            others = [r for r in on_page.rivals if r.conf >= self.cfg.witness_sure and not _fragment(name, value, r.text)]
+        return ([on_page.slip] if on_page.slip else []) + others
 
     def first_look(self, name: str, doc_id: str, cluster: str | None) -> FieldRow:
         span, value = self.spans[name], self.values[name]

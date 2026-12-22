@@ -143,6 +143,9 @@ def amount_label(segs, seg, a, box):
         return None, None, False                       # "Ack Date : 28-Dec-25" names its own figures, whatever stands around it
     left = left_label(segs, seg, a, box, AMOUNT_KEYS)
     above = above_label(segs, seg, box, AMOUNT_KEYS)
+    if above and above[0] == "not_amount" and re.search(r"qty|quantity|items?|nos|pcs|मात्रा", above[2], re.I) and (
+            re.search(r"(₹|\brs\.?|\binr)\s*$", seg.text[:a], re.I) or re.match(r"\d[\d,]*,\d{3}\.\d\d(?!\d)|[\d,]+\s*/-", seg.text[a:])):
+        above = None                                   # money below "Quantity": the columns are printed too close together
     lk, ak = left and left[0], above and above[0]
     if lk is None and ak not in (None, "amount", "rate") and _own_line(segs, seg, box, above[1]):
         return ak, above, True

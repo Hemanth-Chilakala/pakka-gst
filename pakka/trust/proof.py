@@ -43,6 +43,9 @@ class Facts:
     left_out: tuple[str, ...] = ()          # taxes that the page shows and the first reading does not
     around: str | None = None               # text beside the value that nothing explains (signals/closed.py)
     words_shown: bool = False               # the second reading shows the same amount in words
+    other_words: str | None = None          # another amount in words that the OCR engine reads
+    block: str | None = None                # the first amount line that is not understood or does not fit the sum (signals/block.py)
+    located: frozenset[str] = frozenset()   # amounts that are printed at their own labels and not contradicted: only these can prove another one
 
 
 def prove(name: str, f: Facts) -> Proof:
@@ -66,6 +69,8 @@ def _missing(name: str, f: Facts) -> str | None:
     if kind == "words":
         if not _passed(f, "words_equal_figures"):
             return "The amount in words could not be matched with the total."
+        if f.other_words:
+            return f"The page seems to show other words: '{f.other_words[:60]}'."
         return "The total that it should match is in doubt itself." if "total" in blocked(f.rules) else None
     if kind == "gstin":
         if not _passed(f, f"{name}:checksum"):
@@ -87,8 +92,12 @@ def _amount(name: str, f: Facts) -> str | None:
     doubt = blocked(f.rules).keys() - {name}
     if f.left_out:
         return f"The page shows an amount for {' and '.join(n.upper() for n in f.left_out)} that the first reading left out."
-    sums = [r for r in f.rules if r.rule in SUMS and r.outcome is RuleOutcome.PASS and name in r.fields]
-    if name == "total" and f.words_shown and _passed(f, "words_equal_figures"):
+    sums = [r for r in f.rules if r.rule in SUMS and r.outcome is RuleOutcome.PASS and name in r.fields and f.located >= set(r.fields) - {name}]
+    if f.block is not None:                             # the item lines above the block can still prove the taxable value
+        sums = [r for r in sums if r.rule == "lines_sum"]
+        if not sums:
+            return f"An amount line is not understood or does not fit the sum: '{f.block[:60]}'."
+    if name == "total" and f.words_shown and _passed(f, "words_equal_figures") and not f.other_words:
         return None
     if name == "total" and any(p in doubt for r in sums for p in r.fields):
         return "The amounts that add up to this total are in doubt themselves."
@@ -96,6 +105,9 @@ def _amount(name: str, f: Facts) -> str | None:
         return None
     if sums and f.page is not None and f.page.spot is not None and f.page.score >= UNLABELLED:
         return None
+    if not sums and (near := [r for r in f.rules if r.rule in SUMS and r.outcome is RuleOutcome.PASS and name in r.fields]):
+        weak = sorted({p for r in near for p in r.fields if p != name and p not in f.located})
+        return f"The amounts that would prove this are in doubt themselves: {', '.join(p.replace('_', ' ') for p in weak)}."
     return "The sums work only up to rounding, so they do not confirm the last digits." if sums else "No sum on the bill confirms this amount."
 
 
