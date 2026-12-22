@@ -2,7 +2,10 @@
 from decimal import Decimal
 
 import pytest
+from PIL import Image
 
+from evals import receipts
+from evals.judge import cord_amounts
 from pakka.pipeline import _Sheet
 from pakka.rules import run_rules
 from pakka.signals.closed import without_time
@@ -10,8 +13,9 @@ from pakka.signals.context import rule_context
 from pakka.signals.block import label_rest, no_figure, reconcile
 from pakka.signals.evidence import find_spots
 from pakka.signals.injection import instruction_like, touched
-from pakka.signals.layout import finished_part, segments_from_transcript
+from pakka.signals.layout import Word, finished_part, segments_from_transcript
 from pakka.signals.normalise import look_alike
+from pakka.signals.upright import turn_back, turn_needed, turned
 from pakka.types import GST_FIELDS, RuleOutcome, Status
 
 from test_review_findings import B, S, look
@@ -284,3 +288,64 @@ def test_a_second_engine_moves_no_crop_and_hides_no_line():
             _Sheet.crop = original
         asked.append({x for x in sheets if x[0] == "invoice_no"})
     assert asked[0] == asked[1] != set()
+
+
+# ------------------------------------------------------------------------------------- the page itself
+class Lying:
+    """An OCR engine that reads the drawn page well only when it stands upright. The page is marked by one dark corner."""
+    def __init__(self, upright=60, tall=30, noise=3):
+        self.upright, self.tall, self.noise = upright, tall, noise
+
+    def words(self, image):
+        w, h = image.size
+        corner = next((i for i, xy in enumerate(((2, 2), (w - 3, 2), (w - 3, h - 3), (2, h - 3))) if image.getpixel(xy)[0] < 50), 0)
+        def row(n, box): return [Word("word", (10, 10 + 5 * i, 10 + box[0], 10 + 5 * i + box[1]), 95.0, i) for i in range(n)]
+        return row(self.upright, (40, 12)) if corner == 0 else row(self.noise, (40, 12)) if corner == 2 else row(self.tall, (12, 40))
+
+
+def marked():
+    page = Image.new("RGB", (200, 300), "white")
+    page.paste("black", (0, 0, 6, 6))
+    return page
+
+
+@pytest.mark.parametrize("lies", [0, 90, 180, 270])
+def test_a_page_is_turned_upright(lies):
+    page = turned(marked(), lies)
+    turn = turn_needed(page, Lying())
+    assert (lies + turn) % 360 == 0 and turned(page, turn).tobytes() == marked().tobytes()
+    assert page.getpixel(tuple(int(v) for v in turn_back((2, 2, 3, 3), turn, page.size)[:2]))[0] < 50        # the box finds the corner on the page as it came in
+
+
+@pytest.mark.parametrize("engine", [Lying(upright=10), Lying(upright=60, noise=30, tall=30), Lying(0, 0, 0)])
+def test_an_unclear_page_stays_as_it_is(engine):
+    assert turn_needed(turned(marked(), 180), engine) == 0
+
+
+# ------------------------------------------------------------------------------------- receipts
+def receipt(text):
+    segs = segments_from_transcript(text)
+    return [(name, sorted(map(int, set().union(*(cord_amounts(m.text) for m in row))))) for name, row in receipts._rows(segs) if name]
+
+
+@pytest.mark.parametrize("text, rows", [
+    ("<b>TOTAL</b> 27,300", [("total", [27300])]),
+    ("SUB TOTAL\n\n33,000\n\nGRAND TOTAL\n\n33,000\n\nCASH IDR\n\n100,000", [("subtotal", [33000]), ("total", [33000]), ("cash_paid", [100000])]),
+    ("Pay Cash 102,000 Change : 60,000", [("cash_paid", [102000]), ("change", [60000])]),
+    ("TOTAL 57,636\nTAX 10.00 % 5,764\nGRAND TOTAL 63,400", [("subtotal", [57636]), ("tax", [5764]), ("total", [63400])]),
+    ("DISC ITEM\nAMOUNT -5,700\nTOTAL 54,950", [("total", [54950])]),
+    ("ITEMS : 3 41,000\nTotal item 3\nTotal 41,000", [("subtotal", [3, 41000]), ("total", [41000])]),
+    ("P. Rest 10 % 3,546\nPBI 10 % 19,215\nGrandTotal 211,365\nDIBAYAR 220,000", [("tax", [3546]), ("tax", [19215]), ("total", [211365]), ("cash_paid", [220000])])])
+def test_rows_of_a_receipt(text, rows):
+    assert receipt(text) == rows
+
+
+def test_rounding_and_a_discount_above_the_subtotal_belong_to_the_sum():
+    v = dict.fromkeys(("subtotal", "discount", "service_charge", "tax", "total", "cash_paid", "change", "card_paid"))
+    a = v | dict(subtotal=Decimal(145458), tax=Decimal(14546), total=Decimal(160000))
+    between = receipts._between(segments_from_transcript("ITEMS :6 145,458\nVAT 10% 14,546\nRounding -4\nTotal 160,000"))
+    assert between == (-4, False) and receipts.rules(a, *between)[0][1] and receipts.proofs(a, set(), None, *between)[0] == {"subtotal", "tax", "total"}
+    assert not receipts.proofs(a, set(), None)[0]
+    b = v | dict(subtotal=Decimal(43110), discount=Decimal(8600), total=Decimal(43110))
+    between = receipts._between(segments_from_transcript("PEN 51,710\nDiscount 8,600-\nSUBTOTAL 43,110\nTOTAL 43,110"))
+    assert between == (0, True) and receipts.rules(b, *between)[0][1] and receipts.proofs(b, set(), None, *between)[0] == {"subtotal", "total"}

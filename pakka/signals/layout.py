@@ -87,7 +87,7 @@ def _seg(words: Sequence[Word], run: list[int]) -> Seg:
 
 # ------------------------------------------------------------------------------------- transcript
 _TAG = re.compile(r"<\s*(/?)\s*([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>")
-_BREAKS = {"br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "tr", "hr", "caption"}
+_INLINE = re.compile(r"<\s*/?\s*(b|i|u|s|strong|em|small|big|span|font|mark|sup|sub|del|ins)(\s[^<>]*)?>", re.I)
 
 
 _HALF = re.compile(r"(\(\s*[-+−–]\s*\)|[-+−–]|₹|rs\.?|inr|\s)+", re.I)
@@ -107,7 +107,7 @@ class _Builder:
             ch, step = self.raw[i], 1
             if ch == "&" and (m := re.match(r"&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);", self.raw[i:i + 12])):
                 ch, step = html.unescape(m[0]), len(m[0])
-            if ch != "*" and not (ch == "#" and not text.strip()):
+            if ch not in "*\0" and not (ch == "#" and not text.strip()):
                 text += ch
                 src += [i] * len(ch)
             i += step
@@ -181,6 +181,7 @@ class _Builder:
 
 def segments_from_transcript(raw: str) -> list[Seg]:
     """Lines and table cells of an OCR transcript that may mix plain text, HTML tables and Markdown tables."""
+    raw = _INLINE.sub(lambda m: "\0" * len(m[0]), raw)     # "<b>TOTAL</b> 27,300" is one line
     b, pos = _Builder(raw), 0
     for m in _TAG.finditer(raw):
         b.lines(pos, m.start())

@@ -50,6 +50,7 @@ from .signals.party import link, other_firm, seller_name
 from .signals.normalise import FIELD_TYPE, look_alike, normalise, same
 from .signals.quality import clarity
 from .signals.suggest import suggest
+from .signals.upright import turn_back, turn_needed, turned
 from .signals.witness import Witness
 from .trust import Facts, FieldRow, Policy, View, default_policy, prove
 from .types import GST_FIELDS, DocResult, Generation, MissingGeneration, Reader, RuleOutcome
@@ -63,6 +64,7 @@ REFERENCE_DATE = date(2026, 12, 31)     # fixed, so that the benchmark gives the
 class Config:
     """Fixed choices. `doubt_*` decide which fields get a crop re-read, so changing them changes which calls are made."""
     crop: bool = True               # look again at doubtful fields
+    turn: bool = True               # turn a page upright first when it clearly lies on its side or upside down
     adopt_crop: bool = True         # let a crop re-read that matches Read B replace Read A
     defend: bool = True             # act on instruction-like text (switch off only to measure the defence)
     doubt_belief: float = 0.95      # weakest token below this probability
@@ -133,6 +135,8 @@ class Pipeline:
     def examine(self, image: Image, doc_id: str = "document", cluster: str | None = None) -> DocRows:
         """All readings and raw signals. Decides nothing and knows no truth."""
         page = image.convert("RGB")
+        turn = turn_needed(page, self.witnesses[0]) if self.config.turn and self.witnesses else 0
+        page = turned(page, turn)
         a, b = ask_all(self.reader, [([page], READ_A, READ_A_TOKENS), ([page], READ_B, READ_B_TOKENS)])
         sheet = _Sheet(self, page, a, b)
         rows = [sheet.first_look(name, doc_id, cluster) for name in GST_FIELDS]
@@ -142,6 +146,10 @@ class Pipeline:
             crops = ask_all(self.reader, [([sheet.crop(r.name)], crop_question(r.name), CROP_TOKENS) for r in todo])
             replies = {r.name: g for r, g in zip(todo, crops)}
         sheet.second_look(rows, replies)
+        if turn:                                        # the person sees the page as it came in, so the boxes go back there
+            sheet.flags.append(f"page_turned_{turn}")
+            for r in rows:
+                r.box = turn_back(r.box, turn, image.size) if r.box else None
         used = [a, b, *replies.values()]
         return DocRows(doc_id, rows, sheet.flags, len(used), sum(g.prompt_tokens + len(g.tokens) for g in used),
                        sum(g.seconds for g in used))

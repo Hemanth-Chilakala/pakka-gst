@@ -31,18 +31,46 @@ from .prompts import RECEIPT_A, RECEIPT_B_TOKENS, RECEIPT_TOKENS, RECEIPT_WORDS,
 OWN, UNLABELLED, OTHER = 1.0, 0.6, 0.3
 # English and Indonesian words, most specific first: a row is named by the first pattern that matches.
 LABELS = [(k, re.compile(p, re.I)) for k, p in (
-    ("subtotal", r"\bsub\s*-?\s*(total|ttl)|\bsubtotal"), ("change", r"\bchange\b|\bkembali(an)?\b|\bchg\b"),
+    ("subtotal", r"\bsub\s*-?\s*(total|ttl|tl)\b|\bsubtotal"), ("change", r"\bchanged?\b|\bkembali(an)?\b|\bchg\b"),
     ("discount", r"\bdisc|\bdiskon|\bpotongan\b|\bpromo|\bvoucher\b"), ("service_charge", r"\bserv|\bsvc\b|\blayanan\b"),
-    ("tax", r"\btax\b|\bppn\b|\bpb\s?-?1\b|\bpajak\b|\bvat\b"),
+    ("tax", r"\btax\b|\bppn\b|\bpb\s?-?[1il]\b|\bp\.?\s?rest(o|oran)?\b|\bpajak\b|\bvat\b"),
     ("card_paid", r"\bcard\b|\bdebit|\bcredit|\bkredit\b|\bvisa\b|\bmaster|\bedc\b|\bbca\b|\bmandiri\b"),
-    ("cash_paid", r"\bcash\b|\btunai\b|\bbayar\b|\bpaid\b|\bpayment\b"), ("total", r"\btotal\b|\bttl\b|\bjumlah\b|\bamount\b"))]
+    ("cash_paid", r"\bcash\b|\btunai\b|\b(di|pem)?bayar(an)?\b|\bpaid\b|\bpayment\b"), ("total", r"(\b|grand)total\b|\bttl\b|\bjumlah\b|\bamount\b"))]
 
 
 COUNT = re.compile(r"\b(items?|qty|pcs|quantity|barang)\b", re.I)            # "Total item 3" is not an amount of money
 
 
+ITEMS_SUM = re.compile(r"^\W*items?\s*:?\s*\d{1,3}\s+(rp\.?\s*)?\d[\d.,]*\W*$", re.I)      # "ITEMS : 3  42,000" is what the items cost together
+ROUNDING = re.compile(r"\bround|\bpembulatan\b", re.I)
+BARE = re.compile(r"[\s\W]*((rp|idr)\b\.?\s*)?-?[\d.,\s]*\d[\d.,\s]*(\s*(idr|,-))?[\s\W]*", re.I)
+
+
 def _name(text: str) -> str | None:
+    if ITEMS_SUM.match(text):
+        return "subtotal"
     return None if COUNT.search(text) else next((k for k, p in LABELS if p.search(text)), None)
+
+
+def _part(s: Seg, a: int, b: int) -> Seg:
+    return Seg(s.text[a:b], s.span_box(a, b), s.src[a:b], s.words, s.table)
+
+
+def _pairs(members: list[Seg]) -> list[list[Seg]]:
+    """One printed line may hold two labels with their amounts: "Pay Cash 102,000   Change : 60,000"."""
+    out: list[list[Seg]] = [[]]
+    for s in members:
+        cuts = [0]
+        for a in sorted({m.start() for _, p in LABELS for m in p.finditer(s.text)}):
+            head = s.text[cuts[-1]:a]
+            if _name(head) and cord_amounts(head) and cord_amounts(s.text[a:]):
+                cuts.append(a)
+        for a, b in zip(cuts, [*cuts[1:], len(s.text)]):
+            here = " ".join(m.text for m in out[-1])
+            if _name(s.text[a:b]) and _name(here) and cord_amounts(here) and cord_amounts(s.text[a:b]):
+                out.append([])
+            out[-1].append(_part(s, a, b) if len(cuts) > 1 else s)
+    return out
 
 
 def _rows(segs: list[Seg]) -> list[tuple[str | None, list[Seg]]]:
@@ -53,8 +81,28 @@ def _rows(segs: list[Seg]) -> list[tuple[str | None, list[Seg]]]:
             continue
         row = [j for j, o in enumerate(segs) if j not in used and (j == i or same_row(s.box, o.box))]
         used |= set(row)
-        members = [segs[j] for j in row]
-        out.append((_name(" ".join(m.text for m in members)), members))
+        for members in _pairs([segs[j] for j in row]):
+            text = " ".join(m.text for m in members)
+            # A transcript of narrow paper may write the label on one line and its amount alone on the next.
+            if out and s.words is None and s.table is None and BARE.fullmatch(text) and out[-1][0] and not cord_amounts(" ".join(m.text for m in out[-1][1])):
+                out[-1] = (out[-1][0], out[-1][1] + members)
+                continue
+            out.append((_name(text), members))
+    return _totals(out)
+
+
+def _totals(rows: list[tuple[str | None, list[Seg]]]) -> list[tuple[str | None, list[Seg]]]:
+    """Which row is the total? "TOTAL" above "TAX" and "GRAND TOTAL" is the subtotal, and "AMOUNT" below an item is no total when a total is printed."""
+    texts = [" ".join(m.text for m in row) for _, row in rows]
+    totals = [i for i, (name, _) in enumerate(rows) if name == "total"]
+    grand = [i for i in totals if re.search(r"\bgrand", texts[i], re.I)]
+    named = [i for i in totals if re.search(r"total|\bttl\b|\bjumlah\b", texts[i], re.I)]
+    out = list(rows)
+    for i in totals:
+        if named and i not in named:
+            out[i] = (None, rows[i][1])
+        elif len(grand) == 1 and i < grand[0] and not any(name == "subtotal" for name, _ in rows):
+            out[i] = ("subtotal", rows[i][1])
     return out
 
 
@@ -78,15 +126,28 @@ def look(field: str, value: Decimal, segs: list[Seg], sure: float = 0.0) -> tupl
     return best, rivals, where
 
 
-def rules(v: dict[str, Decimal | None]) -> list[tuple[tuple[str, ...], bool]]:
-    """Sums that must hold when all their parts are printed: (fields, holds)."""
+def _between(segs: list[Seg]) -> tuple[Decimal, bool]:
+    """(the printed rounding with its sign, whether every discount stands above the subtotal and so is already taken off there)."""
+    rounding, places = Decimal(0), {}
+    for i, (name, row) in enumerate(_rows(segs)):
+        text = " ".join(m.text for m in row)
+        if name is None and ROUNDING.search(text) and len(found := cord_amounts(text)) == 1:
+            rounding = next(iter(found)) * (-1 if re.search(r"[-−–]\s*(rp\.?\s*)?\d|\(\s*\d", text) else 1)
+        if name in ("discount", "subtotal"):
+            places.setdefault(name, []).append(i)
+    return rounding, bool(places.get("discount") and places.get("subtotal")) and max(places["discount"]) < min(places["subtotal"])
+
+
+def rules(v: dict[str, Decimal | None], rounding: Decimal = Decimal(0), taken: bool = False) -> list[tuple[tuple[str, ...], bool]]:
+    """Sums that must hold when all their parts are printed: (fields, holds). `rounding`, `taken`: see _between."""
     out, zero = [], Decimal(0)
     if v["cash_paid"] is not None and v["total"] is not None and v["change"] is not None and v["card_paid"] is None:
         out.append((("cash_paid", "total", "change"), v["cash_paid"] - v["total"] == v["change"]))
     if v["subtotal"] is not None and v["total"] is not None:
-        parts = ("discount", "service_charge", "tax")
-        want = v["subtotal"] - (v["discount"] or zero) + (v["service_charge"] or zero) + (v["tax"] or zero)
-        inclusive = v["subtotal"] - (v["discount"] or zero) == v["total"]       # tax already inside the prices
+        parts = ("service_charge", "tax") if taken else ("discount", "service_charge", "tax")
+        off = zero if taken else abs(v["discount"] or zero)
+        want = v["subtotal"] - off + (v["service_charge"] or zero) + (v["tax"] or zero) + rounding
+        inclusive = v["subtotal"] - off + rounding == v["total"]       # tax already inside the prices
         used = tuple(p for p in parts if v[p] is not None and not (inclusive and p != "discount"))
         out.append((("subtotal", "total", *used), inclusive or abs(want - v["total"]) <= 1))
     return out
@@ -112,15 +173,15 @@ def _items(segs: list[Seg]) -> Decimal | None:
     return None
 
 
-def proofs(v: dict[str, Decimal | None], shown: set[str], items: Decimal | None) -> tuple[set[str], set[str]]:
+def proofs(v: dict[str, Decimal | None], shown: set[str], items: Decimal | None, rounding: Decimal = Decimal(0), taken: bool = False) -> tuple[set[str], set[str]]:
     """(fields that a printed sum explains exactly, fields for which the receipt prints a whole sum)."""
     zero, proven, checkable = Decimal(0), set(), set()
     printed = shown | {k for k, x in v.items() if x is not None}
     left_out = {k for k in shown if v[k] is None}
     if {"subtotal", "total"} <= printed:
-        used = {"subtotal", "total"} | (printed & set(PARTS))
+        used = {"subtotal", "total"} | (printed & set(PARTS)) - ({"discount"} if taken else set())
         checkable |= used
-        if not left_out & used and v["subtotal"] + (v["tax"] or zero) + (v["service_charge"] or zero) - (v["discount"] or zero) == v["total"]:
+        if not left_out & used and v["subtotal"] + (v["tax"] or zero) + (v["service_charge"] or zero) + rounding - (zero if taken else abs(v["discount"] or zero)) == v["total"]:
             proven |= used
     if (used := {"cash_paid", "change", "total"}) <= printed and "card_paid" not in printed:
         checkable |= used
@@ -163,8 +224,9 @@ class Receipts:
         values = {n: s.value if s and not is_abstention(s.value) else None for n, s in spans.items()}
 
         amounts = {k: _one(x) for k, x in values.items()}
-        checks = rules(amounts)
-        proven, checkable = proofs(amounts, _shown(text_segs) | _shown(page_segs or [], self.config.witness_sure), _items(text_segs))
+        between = _between(text_segs)
+        checks = rules(amounts, *between)
+        proven, checkable = proofs(amounts, _shown(text_segs) | _shown(page_segs or [], self.config.witness_sure), _items(text_segs), *between)
 
         def view(n: str, value: str) -> tuple[View, Seg | None, str | None]:
             amount = _one(value)
