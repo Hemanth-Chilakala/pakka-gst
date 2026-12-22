@@ -38,6 +38,7 @@ _LESS = re.compile(r"\bless\b|\bminus\b|\(\s*[-−–]\s*\)|घटा", re.I)
 _LABEL_WORDS = re.compile(r"\b(add|less|plus|minus|output|input|rs|inr|rupees?|amt|amount|value|total|net|tax|taxes|gst|sum|bill|invoice|charges?|fees?|exp|expenses?|cost|on|of|the|after|before|all|and|or|to|be|in"
                           r"|figures?|payable|incl(uding|usive)?|excl(uding|usive)?|adj(ustments?)?|rounding|rounded|off|for|this|current|local|special|trade|cash|other|courier|paise|a|b|c|d|e|i|ii|iii|iv|v)\b"
                           r"|जोड़े?ं?|घटाएं|घटाएँ|राशि|रकम|कर|कुल|रुपये|रुपए|योग|मूल्य|देय|शुल्क|और|एवं|व|का|की|के", re.I)
+_TURNS = re.compile(r"घटा|छूट|वापस|वापिस|पिछल|पुरान|अग्रिम|बकाया|बाकी|शेष|जमा|नामे|ब्याज|जुर्माना|रिफंड|कटौती|रद्द", re.I)
 _UNIT = re.compile(r"\s*(days?|hrs?|hours?|months?|years?|pcs|nos?|units?|kgs?|gms?|ltrs?|box(es)?|bags?|items?|pages?|packages?|pkgs?|cartons?|copies|km|mtrs?|दिन)\b", re.I)
 _CONDITION = re.compile(r"\b(cheque|interest|late|delay\w*|overdue|penalty|within|if|minimum|p\.?a\.?|per\s+(day|annum|month)|warranty|jurisdiction)\b|^\W*\d{1,2}[.)]\s*\D", re.I)
 _OWED = re.compile(r"\bbalance\b|\bdue\b|payable|शेष|बाकी|बकाया", re.I)
@@ -64,11 +65,16 @@ def _place(f) -> tuple[float, float, int]:
 
 
 def label_rest(text: str) -> str:
-    """What is left of a label once every known word is taken away. Empty means that the label is understood completely."""
-    text = re.sub(_RATE, " ", text)
+    """What is left of a label once every known word is taken away. Empty means that the label is understood completely.
+
+    Many bills print a label twice, in English and in Hindi, and the Hindi half is often misread: "Rounded Off | गठड ऑफ". When the
+    English half is a complete label, the other half may stay unread, unless it holds a word that would change the direction."""
+    text = whole = re.sub(_RATE, " ", text)
     for _, a, b in reversed(classify(text, AMOUNT_KEYS)):
         text = text[:a] + " " + text[b:]
     text = _LABEL_WORDS.sub(" ", text)
+    if classify(re.sub(r"[^\x00-\u024f]", " ", whole), AMOUNT_KEYS) and not re.search(r"[A-Za-z$€£¥]|\[", text) and not _TURNS.search(whole):
+        return ""
     return " ".join(re.findall(r"[^\W\d_][^\s]*|\[[^\]]*\]|[$€£¥]", text))
 
 
@@ -118,6 +124,22 @@ def _number_line(f: Figure) -> bool:
     return bool(classify(f.label, NUMBER_KEYS) or CONTACT.search(f.label) or _FURNITURE.match(f.text) or address_like(re.sub(r"\d", "", f.label)))
 
 
+def _split_row(f: Figure, segs: Sequence[Seg]) -> bool:
+    """"5% | 28,509.89 | 1,425.50 | 1,425.50" below "GST % | Taxable Value | IGST | Total GST": one rate of a tax summary, also when the
+    transcript wrote the summary and the block of amounts as one table."""
+    if f.seg.table is None:
+        return False
+    mine = [s for s in segs if s.table == f.seg.table]
+    def row(y): return sorted((s for s in mine if s.box[1] == y), key=lambda s: s.box[0])
+    def rated(cells): return len(cells) >= 3 and bool(re.fullmatch(r"\s*(" + _RATE + r"|\d{4,8})\s*", cells[0].text)) and all(re.fullmatch(r"[\d.,\s₹\-]+", c.text) for c in cells[1:])
+    if not rated(row(f.seg.box[1])):
+        return False
+    for y in sorted({s.box[1] for s in mine if s.box[1] < f.seg.box[1]}, reverse=True):
+        if not rated(head := row(y)):
+            return len(head) >= 3 and bool(re.search(r"%|\brate\b|hsn|sac|दर|एचएसएन", head[0].text, re.I)) and all(classify(c.text, AMOUNT_KEYS) for c in head[1:])
+    return False
+
+
 def _summary(f: Figure, every: Sequence[Figure]) -> bool:
     """One row of a table that splits the amounts by rate or HSN code, or one line of goods."""
     if f.seg.table is None:
@@ -126,10 +148,11 @@ def _summary(f: Figure, every: Sequence[Figure]) -> bool:
     return len(row) >= 3 or len(row) == 2 and "%" in " ".join(g.text for g in row)
 
 
-def reconcile(values: Mapping[str, str | None], segs: Sequence[Seg], reverse_charge: bool = False) -> str | None:
+def reconcile(values: Mapping[str, str | None], segs: Sequence[Seg], reverse_charge: bool = False, besides: str | None = None) -> str | None:
     """The first amount line of the block that is not understood or does not fit into the sum, or None.
 
-    `values` are the amounts of the first reading; their places in this reading mark the block."""
+    `values` are the amounts of the first reading; their places in this reading mark the block. The figure
+    at the label of the tax `besides` may differ: that tax is in dispute, and the sum is made with the value of the first reading."""
     known = {n: parse_amount(values.get(n)) for n in ("taxable_value", *TAXES, "total")}
     spots = {n: [s for s in evidence(n, values.get(n), segs).spots if s.score == OWN] if values.get(n) else [] for n in ("taxable_value", "total")}
     if known["total"] is None or not spots["total"]:
@@ -154,6 +177,8 @@ def reconcile(values: Mapping[str, str | None], segs: Sequence[Seg], reverse_cha
         sums, taken = {known["taxable_value"]}, []
         bare = [n for n in TAXES if known[n] and not any(f.key == n for f in inside)]      # taxes whose label stands a line higher or lower
         for f in inside:
+            if _split_row(f, segs):
+                continue
             if f.value in seen and f.key not in ("round_off", "charge", "discount", "cess") and not in_column(f):
                 continue
             if not in_column(f) and (_summary(f, every) or _number_line(f)):
@@ -168,6 +193,9 @@ def reconcile(values: Mapping[str, str | None], segs: Sequence[Seg], reverse_cha
             if f.key in TAXES:
                 if _LESS.search(f.label):
                     return f.text
+                if f.key == besides:
+                    sums = {s + (known[besides] or _ZERO) for s in sums}
+                    continue
                 if f.value != (known[f.key] or _ZERO) or f.signs != (1,):
                     if f.value != (known[f.key] or _ZERO) or -1 in f.signs and f.value:
                         return f.text
@@ -310,6 +338,22 @@ def misread(spot, value: str, printed: Sequence[str]) -> bool:
     if re.search(r"[.,]\s?\d\d\D*$", value) and not re.search(r"[.,]\s?\d\d$", run.rstrip(" .,")):
         return True
     return n in printed or n != ours and len(n) == len(ours) and _alike(n, ours) or len(n) >= 3 and (ours.endswith(n) or ours.startswith(n))
+
+
+def no_figure(spot, value: str) -> bool:
+    """What the OCR engine shows here is no whole amount, but a piece of one or letters that it took for digits.
+
+        38,  2,36,          no amount ends with a comma
+        25  83              "2.5%", or the end of a broken figure, where our amount is longer and has paise
+        33,724, 25          our own figure, broken by a space and misread: its last piece is no second amount
+        (1651)  (565)       "(IGST)" and "(SGST)", on a bill that prints paise"""
+    run = next((m[0] for m in _RUN.finditer(spot.seg.text) if m.start() < spot.span[1] and m.end() > spot.span[0]), spot.text).strip()
+    paise = bool(re.search(r"[.,]\s?\d\d\D*$", value))
+    if " " in run and _alike(re.sub(r"\D", "", run), re.sub(r"\D", "", value)):
+        return True
+    if run.endswith(",") and len(re.sub(r"\D", "", value)) >= 4:
+        return True
+    return paise and bool(re.fullmatch(r"\d{1,2}", run) and len(_digits(value)) > 4 or re.fullmatch(r"[0156]?65[17]?", run))
 
 
 def numbers(segs: Sequence[Seg]) -> frozenset[str]:

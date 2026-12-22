@@ -90,6 +90,9 @@ _TAG = re.compile(r"<\s*(/?)\s*([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>")
 _BREAKS = {"br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "tr", "hr", "caption"}
 
 
+_HALF = re.compile(r"(\(\s*[-+−–]\s*\)|[-+−–]|₹|rs\.?|inr|\s)+", re.I)
+
+
 class _Builder:
     def __init__(self, raw: str):
         self.raw, self.segs = raw, []
@@ -114,6 +117,10 @@ class _Builder:
             return
         if self.cell:
             y = self.cell["y"]
+            last = self.segs[-1] if y > self.y else None
+            if last and _HALF.fullmatch(last.text) and re.match(r"\W*\d", text):       # "(-)" on one line of the cell, its figure on the next
+                self.segs[-1] = Seg(f"{last.text} {text}", last.box, [*last.src, -1, *src], table=self.tables)
+                return
             self.cell["y"] = y + 1
             self.table["bottom"] = max(self.table["bottom"], y + 1)
             self.segs.append(Seg(text, (self.cell["x0"], y, self.cell["x1"], y + 1), src, table=self.tables))

@@ -38,7 +38,7 @@ from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, 
 from .rules import blame, blocked, parse_amount, parse_amount_words, passes, run_rules, state_in
 from .rules.parse import ascii_digits
 from .signals.closed import SURE, around, page_says
-from .signals.block import contradictions, misread, numbers, pulled_apart, rate_against, reconcile
+from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
@@ -194,6 +194,11 @@ class _Sheet:
         self.values = {n: v.value if v and not is_abstention(v.value) else None for n, v in self.spans.items()}
         self.touched = touched(self.injected, self.values) if self.injected else frozenset()       # fields that an instruction line could change
         self.rules = run_rules(self.values, self.context, self.cfg.today)
+        self.first = dict(self.values)
+        self.odd = self.odd_ones() if self.complete else {}       # amounts that only the first reading has
+        if self.odd:
+            self.values.update(self.odd)
+            self.rules = run_rules(self.values, self.context, self.cfg.today)
         self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
         self.found: dict[tuple[str, str | None], tuple[Evidence, Evidence | None]] = {}
         self.blocks: dict[tuple, str | None] = {}
@@ -208,6 +213,34 @@ class _Sheet:
     @cached_property
     def gray(self) -> Image:
         return self.page.convert("L")
+
+    def odd_ones(self) -> dict[str, str | None]:
+        """{field: what Read B shows there} for the amounts of the first reading that break the bill, when the bill closes without them.
+
+        Read A likes to put the round-off or the whole tax into an IGST that the bill does not have, or the old balance into the
+        total. Such a value is held, always. But the other amounts must not fall with it when the bill as Read B shows it closes:
+        every rule holds, every line of the block is understood, and the sum is exact. Then they are judged by that sum. When the OCR engine finds
+        the value of the first reading at that label, the page itself does not add up, and nothing here is settled."""
+        def closes(values) -> bool:
+            rules = run_rules(values, self.context, self.cfg.today)
+            return not blocked(rules).keys() & set(AMOUNT_FIELDS) and any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in rules) \
+                and reconcile(values, self.text_segs, bool(self.context and self.context.reverse_charge)) is None
+
+        if not blocked(self.rules).keys() & set(AMOUNT_FIELDS):
+            return {}
+        other: dict[str, list[str | None]] = {}
+        for n in AMOUNT_FIELDS:
+            e = evidence(n, self.values[n], self.text_segs)
+            shown = {r.norm: r.text for r in e.rivals}
+            if e.score < OWN and (shown or self.values[n] is not None and n in ("cgst", "sgst", "igst")):
+                if self.values[n] is not None and self.page_segs is not None and evidence(n, self.values[n], self.page_segs).score == OWN:
+                    return {}
+                other[n] = list(shown.values()) or [None]
+        single = [{n: text} for n, texts in other.items() for text in texts]
+        for ways in (single, [dict(zip(other, pick)) for pick in product(*other.values())] if 2 <= len(other) <= 4 else []):
+            if fit := [w for w in ways if closes({**self.values, **w})]:
+                return fit[0] if len(fit) == 1 else {}
+        return {}
 
     @cached_property
     def left_out(self) -> tuple[str, ...]:
@@ -247,12 +280,23 @@ class _Sheet:
         """The first amount line of the bill that is not understood, does not fit the sum, or that only the OCR engine saw."""
         amounts = tuple(self.values[n] for n in AMOUNT_FIELDS)
         if amounts not in self.blocks:
-            rest = reconcile(self.values, self.text_segs, bool(self.context and self.context.reverse_charge)) if self.complete else None
+            rest = reconcile(self.values, self.text_segs, bool(self.context and self.context.reverse_charge), self.slipped) if self.complete else None
             if rest is None and self.complete and self.page_segs is not None:
                 rest = contradictions(self.values, self.text_segs, self.page_segs, self.cfg.line_sure) \
                     or rate_against(self.values, self.text_segs, self.page_segs, self.cfg.line_sure)
             self.blocks[amounts] = rest
         return self.blocks[amounts]
+
+    @cached_property
+    def slipped(self) -> str | None:
+        """The one tax whose figure Read B shows with a digit missing or misread, while the bill closes with the first reading.
+
+        That tax is held, because the readings disagree. The line itself is understood, so the other amounts need not fall with it."""
+        apart = [n for n in ("cgst", "sgst", "igst") if self.values[n] and self.find(n, self.values[n])[0].conflict]
+        if len(apart) != 1 or blocked(self.rules).keys() & set(AMOUNT_FIELDS) or not passes(self.rules, apart[0]):
+            return None
+        rivals = self.find(apart[0], self.values[apart[0]])[0].rivals
+        return apart[0] if all(misread(r, self.values[apart[0]], ()) for r in rivals) else None
 
     @cached_property
     def numbers(self) -> frozenset[str]:
@@ -266,6 +310,8 @@ class _Sheet:
             if (v := self.values[n]) is not None:
                 in_text, on_page = self.find(n, v)
                 other = self.sure_others(n, v, on_page) if on_page else []
+                if n == self.slipped and on_page and on_page.spot and not other:      # the rest of the bill and the page itself say which digit is right
+                    out.add(n)
                 if (in_text.score == OWN or on_page and on_page.score == OWN and not in_text.spot) and not in_text.rivals \
                         and around(n, v, in_text.spots, self.text_segs) is None and all(s is on_page.slip or misread(s, v, self.numbers) for s in other):
                     out.add(n)
@@ -324,6 +370,8 @@ class _Sheet:
             blocks["agreement"] = ["We could not tell whether this GSTIN belongs to the supplier or the buyer."]
         if on_page and (why := self.witness_veto(name, value, in_text, on_page)):
             blocks["evidence"] = [why]
+        if name in self.odd and value == self.first[name]:
+            view.blocks.setdefault("rules", ["The other amounts of the bill add up only without this value."])
         if name in self.touched:
             hit = evidence(name, value, self.injected).spot is not None and in_text.spot is None
             blocks["injection"] = ["This value appears only in a line that gives instructions to software." if hit else
@@ -420,10 +468,12 @@ class _Sheet:
         else:
             others = [r for r in on_page.rivals if r.conf >= self.cfg.witness_sure and not _fragment(name, value, r.text)
                       and not (FIELD_TYPE[name] == "amount" and pulled_apart(r, value))]
+        if FIELD_TYPE[name] == "amount":
+            others = [r for r in others if not no_figure(r, value)]
         return ([on_page.slip] if on_page.slip else []) + others
 
     def first_look(self, name: str, doc_id: str, cluster: str | None) -> FieldRow:
-        span, value = self.spans[name], self.values[name]
+        span, value = self.spans[name], self.first[name]
         view, in_text, on_page = self.view(name, value, self.rules)
         row = FieldRow(doc_id, name, FIELD_TYPE[name], view, view, cluster=cluster, read_a=span.value if span else None,
                        read_b=_other_reading(in_text), competing=_competing(name, in_text, on_page))
@@ -473,12 +523,12 @@ class _Sheet:
         Then the page is fine and only that reading is wrong. Any other broken rule may be printed that way."""
         if not self.cfg.adopt_crop or self.page_segs is None or not self.seen(name, crop):
             return False
-        broken = {r.rule for r in self.rules if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
+        broken = {r.rule for r in run_rules(self.first, self.context, self.cfg.today) if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
         text = evidence(name, crop, self.text_segs)
         if broken and not (broken == {f"{name}:format"} and text.score == OWN and not text.rivals and self.complete):
             return False
         page = evidence(name, crop, self.page_segs)
-        if not _printed(name, crop, self.page_segs) or _printed(name, self.values[name], self.page_segs):
+        if not _printed(name, crop, self.page_segs) or _printed(name, self.first[name], self.page_segs):
             return False
         return (page.score == OWN and not page.rivals and page.slip is None
                 and name not in blocked(run_rules({**self.values, name: crop}, self.context, self.cfg.today)))
@@ -508,7 +558,7 @@ class _Sheet:
             if r.before.value is None:
                 continue
             changed = r.name in tokens
-            view, in_text, on_page = self.view(r.name, final[r.name], rules, tokens.get(r.name))
+            view, in_text, on_page = self.view(r.name, final[r.name] if changed else self.first[r.name], rules, tokens.get(r.name))
             r.after = view
             if r.name not in replies:
                 continue

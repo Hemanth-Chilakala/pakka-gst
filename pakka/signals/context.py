@@ -111,10 +111,27 @@ def _sum_row(segs: Sequence[Seg], items: list[tuple[Decimal, Seg]]) -> bool:
     return len(_figures(text)) < 3 or len(items) > 2 and value == sum(v for v, _ in items[:-1])
 
 
+def _stacked(segs: Sequence[Seg], bases: set[Decimal]) -> tuple[Decimal, ...]:
+    """Item lines of a narrow receipt that the transcript wrote one figure per line: quantity, price, amount.
+
+    Three figures in a row belong together when the amount is quantity times price, or less by a discount. Such a guess counts only
+    when these amounts add up to the printed taxable value exactly."""
+    column = [None if s.table is not None or not re.fullmatch(r"\s*(₹|rs\.?)?\s*\d[\d,]*(\.\d+)?\s*", s.text, re.I) else parse_amount(s.text) for s in segs]
+    out, i = [], 0
+    while i + 2 < len(column):
+        q, p, a = column[i:i + 3]
+        if q and p and a and q * p * Decimal("0.7") <= a <= q * p + Decimal("0.01"):
+            out.append(a)
+            i += 3
+        else:
+            i += 1
+    return tuple(out) if len(out) >= 2 and sum(out) in bases else ()
+
+
 def rule_context(segs: Sequence[Seg]) -> RuleContext:
     lines: dict[tuple, list[tuple[Decimal, Seg]]] = {}
     found: dict[tuple, tuple[str, Decimal, bool, tuple, bool]] = {}      # adjustments, each printed charge once
-    columns, rates, base_at = set(), set(), None
+    columns, rates, base_at, bases = set(), set(), None, set()
     unread, used = [], set()                            # charges without an amount beside them; labels that have one
     for seg in segs:
         for m in AMOUNT.finditer(seg.text):
@@ -129,6 +146,8 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
                 if not hit or hit[0] not in ("amount", "taxable"):
                     continue
                 key = hit[0]
+            if strong and key == "taxable":
+                bases.add(value)
             if strong and key == "taxable" and base_at is None:
                 base_at = seg.box[1], seg.box[0]
             if strong and hit:
@@ -178,6 +197,8 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
         if all(r is not None for r in each):
             by_rate, complete = tuple((v, r) for (v, _), r in zip(items, each)), True
         rates |= {r for r in each if r is not None}
+    if not amounts:
+        amounts = _stacked(segs, bases)
     kinds = {k for k, *_ in found.values()}
     return RuleContext(
         line_amounts=amounts, line_rates=line_rates, by_rate=by_rate, printed_rates=tuple(sorted(rates)), lines_taxable=named, rates_complete=complete,

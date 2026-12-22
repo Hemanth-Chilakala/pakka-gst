@@ -133,7 +133,7 @@ def starts_new(text: str, kind: str) -> bool:
     if kind == "state" and re.match(r"\W*(state\s*)?(code|कोड)\b", t, re.I):
         return False
     if kind == "amount":                              # figures below figures are normal; a sign, unit or currency alone is not
-        return not (_CURRENCIES.match(t) or re.fullmatch(r"\W*((?i:cr|dr|credit|debit|lakhs?|lacs?|crores?|thousands?|millions?)|[A-Z]{3})?\W*", t))
+        return not (_CURRENCIES.match(t) or re.fullmatch(r"\W*((?i:cr|dr|credit|debit|lakhs?|lacs?|crores?|thousands?|millions?)|(?!GST|TAX|HSN|SAC|QTY)[A-Z]{3})?\W*", t))
     if kind == "gstin":                               # its length and check digit say where it ends; only a remark could follow
         return not re.match(r"\s*([(\[/\-–—]|[a-z]{3})", t)
     if kind == "date" and re.fullmatch(_TIME, t, re.I):

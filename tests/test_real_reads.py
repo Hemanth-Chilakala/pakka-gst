@@ -5,6 +5,8 @@ import pytest
 
 from pakka.rules import run_rules
 from pakka.signals.context import rule_context
+from pakka.signals.block import label_rest, no_figure, reconcile
+from pakka.signals.evidence import find_spots
 from pakka.signals.injection import instruction_like, touched
 from pakka.signals.layout import finished_part, segments_from_transcript
 from pakka.types import GST_FIELDS, RuleOutcome, Status
@@ -153,3 +155,80 @@ def test_the_state_in_an_address_is_no_place_of_supply():
     a = dict(place_of_supply="Maharashtra (27)")
     assert look(a, head + "Place of Supply: Maharashtra (27)", head)["place_of_supply"].status is Status.REVIEW
     assert look(a, head + "Place of Supply: Maharashtra (27)")["place_of_supply"].status is Status.ACCEPT
+
+
+# ------------------------------------------------------------------------------------- the block of amounts
+HEADER = f"Asha Traders\nGSTIN: {S}\n"
+SUMS = dict(taxable_value="1,000.00", cgst="90.00", sgst="90.00", total="1,180.00")
+BLOCK = "Taxable Value 1,000.00\nCGST @ 9% 90.00\nSGST @ 9% 90.00\nGrand Total 1,180.00"
+
+
+def accepted(a, b, ocr=None, **k):
+    f = look(a, b, ocr, **k)
+    return {n for n, x in f.items() if x.status is Status.ACCEPT}
+
+
+@pytest.mark.parametrize("label", ["CGST @ 9% / केटीय कर (CGST)", "किराया कर (CGST) Total CGST @ 9%", "Add: CGST जीएसटीआईएन @ 9%"])
+def test_a_misread_hindi_half_of_a_label_beside_its_english_half(label):
+    assert accepted(SUMS, BLOCK.replace("CGST @ 9%", label, 1)) == set(SUMS)
+
+
+@pytest.mark.parametrize("label, rest", [("Rounded Off | गठड ऑफ", ""), ("गठड ऑफ", "गठड ऑफ"), ("CGST वापसी", "पसी"), ("CGST फोओ refund", "फोओ refund"), ("Freight शेष ऑफ", "शेष ऑफ")])
+def test_an_unknown_label_stays_unknown(label, rest):
+    assert bool(label_rest(label)) == bool(rest)
+
+
+@pytest.mark.parametrize("wrong, shown", [
+    (dict(igst="180.00"), BLOCK), (dict(igst="180.00"), BLOCK.replace("Grand", "IGST 0.00\nGrand")),                       # the whole tax as IGST
+    (dict(total="1,480.00"), BLOCK + "\nPrevious Balance 300.00\nTotal Payable incl. Old Balance 1,480.00"),                # the old balance in the total
+    (dict(igst="180.00", total="1,480.00"), BLOCK + "\nPrevious Balance 300.00\nTotal Payable incl. Old Balance 1,480.00"),
+])
+def test_a_wrong_amount_of_the_first_reading_falls_alone(wrong, shown):
+    assert accepted(SUMS | wrong, shown) == set(SUMS) - set(wrong)
+
+
+def test_the_others_fall_too_when_the_page_agrees_with_the_first_reading():
+    """Read B may correct a wrong print. Then the bill on the page does not add up."""
+    assert not accepted(SUMS | dict(total="1,190.00"), BLOCK, BLOCK.replace("1,180.00", "1,190.00"))
+
+
+def test_the_others_fall_too_when_no_reading_adds_up():
+    assert not accepted(SUMS | dict(igst="180.00", total="1,480.00"), BLOCK.replace("1,180.00", "1,182.00"))
+
+
+def test_a_digit_lost_in_the_second_reading_holds_that_tax_only():
+    page = BLOCK.replace("90.00", "5,977.81").replace("1,180.00", "78,375.77").replace("1,000.00", "66,420.15")
+    a = dict(taxable_value="66,420.15", cgst="5,977.81", sgst="5,977.81", total="78,375.77")
+    assert accepted(a, page) == set(a)
+    assert accepted(a, page.replace("5,977.81", "977.81", 1), page) == set(a) - {"cgst"}
+    assert not accepted(a, page.replace("5,977.81", "410.20", 1), page)                                         # another figure is no lost digit
+
+
+def test_a_tax_summary_inside_the_block_of_amounts():
+    rows = [("Taxable Value", "1,000.00"), ("GST %", "Taxable Value", "CGST", "SGST"), ("5%", "400.00", "10.00", "10.00"), ("18%", "600.00", "54.00", "54.00"),
+            ("CGST", "64.00"), ("SGST", "64.00"), ("Grand Total", "1,128.00")]
+    values = dict(taxable_value="1,000.00", cgst="64.00", sgst="64.00", total="1,128.00")
+    assert reconcile(values, segments_from_transcript(table(*rows))) is None
+    rows[2] = ("Rebate", "400.00", "10.00", "10.00")
+    assert reconcile(values, segments_from_transcript(table(*rows))) is not None
+
+
+def test_a_sign_on_the_line_above_its_figure():
+    s = [x.text for x in segments_from_transcript(table(("Discount", "(-)\n2,087.00"), ("Total", "Rs.\n1,68,047/-"), ("Taxable Value\n51,404.66", "-\nnone")))]
+    assert s == ["Discount", "(-) 2,087.00", "Total", "Rs. 1,68,047/-", "Taxable Value", "51,404.66", "-", "none"]
+
+
+STACKED = "\n".join(["Pen", "9608", "10", "40.00", "400.00", "Ink", "3215", "4", "160.00", "600.00", "Taxable Value", "{}", "CGST", "64.00", "SGST", "64.00"])
+
+
+@pytest.mark.parametrize("base, lines", [("1,000.00", (400, 600)), ("1,010.00", ())])
+def test_items_written_one_figure_per_line_count_when_they_give_the_taxable_value(base, lines):
+    assert rule_context(segments_from_transcript(STACKED.format(base))).line_amounts == tuple(map(Decimal, lines))
+
+
+@pytest.mark.parametrize("seen, ours, piece", [
+    ("CGST (1651) 90.00", "90.00", True), ("SGST (565)", "90.00", True), ("Total 38, 268,03", "38,268.03", True), ("Total 38,", "38,268.03", True), ("Total 33,724, 25", "1,33,724.25", True),
+    ("CGST 25", "4,883.03", True), ("Total 1651.00", "90.00", False), ("Total 1651", "1000", False), ("Total 38,269.03", "38,268.03", False), ("Total 250", "4,883.03", False)])
+def test_pieces_of_figures_are_no_second_amount(seen, ours, piece):
+    spots = [*find_spots("cgst", S1 := segments_from_transcript(seen)), *find_spots("total", S1)]
+    assert spots and all(no_figure(s, ours) == piece for s in spots if s.text not in ("90.00",))
