@@ -15,6 +15,7 @@ from pakka.signals.evidence import find_spots
 from pakka.signals.injection import instruction_like, touched
 from pakka.signals.layout import Word, finished_part, segments_from_transcript
 from pakka.signals.normalise import look_alike
+from pakka.signals.party import other_firm
 from pakka.signals.upright import turn_back, turn_needed, turned
 from pakka.types import GST_FIELDS, RuleOutcome, Status
 
@@ -349,3 +350,10 @@ def test_rounding_and_a_discount_above_the_subtotal_belong_to_the_sum():
     b = v | dict(subtotal=Decimal(43110), discount=Decimal(8600), total=Decimal(43110))
     between = receipts._between(segments_from_transcript("PEN 51,710\nDiscount 8,600-\nSUBTOTAL 43,110\nTOTAL 43,110"))
     assert between == (0, True) and receipts.rules(b, *between)[0][1] and receipts.proofs(b, set(), None, *between)[0] == {"subtotal", "total"}
+
+
+# ------------------------------------------------------------------------------------- the seller's name
+@pytest.mark.parametrize("printed, found", [(S, False), (S[:4] + "Q" + S[5:], False), (S[:4] + S[5:], False), (S[:4] + "Q" + S[5:8] + "77" + S[10:], True)])
+def test_the_same_gstin_misread_is_no_second_firm(printed, found):
+    segs = segments_from_transcript(f"Asha Traders\nGSTIN: {printed}\nBill To\nKumar Stores\nGSTIN: {B}")
+    assert bool(other_firm("Asha Traders", S, B, segs)) == found

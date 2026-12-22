@@ -41,7 +41,7 @@ _PATTERNS = {
     "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*((number|num|no|n०|id)\b\.?|#)|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
                   r"|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?",
     "other_no": r"(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
-                r"|reference|ref|vehicle|truck|a/?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
+                r"|reference|ref|vehicle|truck|a[/l|1]?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
                 r"|(delivery\s*)?challan|डिलीवरी\s*चालान|d\.?\s?c\.?\s*no\b\.?|order\s*ref\w*\.?|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
     "invoice_date": r"(tax\s*)?(invoice|inv|bill|document|doc|memo)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
