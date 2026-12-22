@@ -127,8 +127,8 @@ def only_fit(name: str, docs: dict, pages) -> None:
                              "not prove that it came first. Freeze the plan before anything else is collected.")
 
 
-def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], systems: dict[str, dict]) -> dict:
-    """`frames`: the fit split of each set. `systems`: set -> system -> what `systems.propose` returned."""
+def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], decided: dict[str, dict]) -> dict:
+    """`frames`: the fit split of each set. `decided`: what `run.plan` made of them."""
     if path.exists():
         raise IntegrityError(f"{config.show(path)} exists: a plan is frozen once. If it must be replaced before the calibrate split is opened, "
                              "delete it yourself and commit that, so that the history shows it.")
@@ -136,7 +136,7 @@ def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], syste
             "commit": made_from, "frozen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tier": tier,
             "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, "challenge"] if "gst" in frames else frames),
             "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), "model_revisions": f.cost["_revisions"],
-                         "systems": systems[n]} for n, f in frames.items()}}
+                         **decided[n]} for n, f in frames.items()}}
     text = json.dumps(plan, indent=1, ensure_ascii=False, allow_nan=False)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
     return plan
@@ -172,7 +172,7 @@ def check(plan: dict, tier: str) -> list[str]:
 
 
 def check_fit(plan: dict, name: str, f: Frame) -> dict[str, dict]:
-    """The fit data behind the plan is the fit data here. Returns the frozen systems of this set."""
+    """The fit data behind the plan is the fit data here. Returns this set's part of the plan."""
     if name not in plan["sets"]:
         raise IntegrityError(f"{name}: the frozen plan has no part for this set")
     was = plan["sets"][name]
@@ -180,7 +180,7 @@ def check_fit(plan: dict, name: str, f: Frame) -> dict[str, dict]:
         _stop(plan, [f"the fit data of {name}"])
     if extra := set(f.cost["_revisions"]) - set(was["model_revisions"]):
         _stop(plan, [f"the model revision behind {name}: {', '.join(sorted(extra))}"])
-    return was["systems"]
+    return was
 
 
 def compare(name: str, frozen: dict | None, now: dict | None) -> None:
@@ -188,6 +188,8 @@ def compare(name: str, frozen: dict | None, now: dict | None) -> None:
     def differs(a, b) -> bool:
         if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
             return len(a) != len(b) or any(map(differs, a, b))
+        if isinstance(a, dict) and isinstance(b, dict):
+            return a.keys() != b.keys() or any(differs(a[k], b[k]) for k in a)
         if isinstance(a, float) or isinstance(b, float):
             return a is None or b is None or not abs(a - b) <= TOLERANCE
         return a != b

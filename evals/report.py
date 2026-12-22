@@ -46,7 +46,7 @@ def status(o) -> str:
 
 
 VETOES = {"output": "broken or repeated output", "belief": "confidence unknown", "rules": "a rule fails", "agreement": "the two reads disagree",
-          "evidence": "the page shows another value", "crop": "the closer look disagrees", "proof": "no positive proof", "injection": "instructions on the page", "any": "any veto"}
+          "evidence": "the page shows another value", "crop": "the closer look disagrees", "proof": "no positive proof", "proof_loose": "no positive proof", "injection": "instructions on the page", "any": "any veto"}
 
 
 def certification(r: dict, names: list[str]) -> list[str]:
@@ -110,7 +110,9 @@ def dataset_report(title: str, r: dict) -> str:
 
     out += ["### Same answers, different trust signals", "",
             "All rows use the same first Patram reading, except Pakka, which may read doubtful fields again. Thresholds are frozen "
-            "before the test set is scored.", "", block(r["trust"]), ""]
+            "before the test set is scored.", "", block(r["trust"]), "",
+            "AURC averages the unsafe share over every coverage up to 100%. A value that a system never accepts counts as an error there, even a correct one, so each correct "
+            "value held by a veto or by the proof gate raises AURC. The comparison that was fixed in advance is coverage at the frozen threshold.", ""]
     if r.get("primary"):
         d = r["primary"]
         word = "**Primary comparison, fixed in advance**" if r["dataset"] == "gst" else "Same comparison on this benchmark"
@@ -120,6 +122,13 @@ def dataset_report(title: str, r: dict) -> str:
         out += certification(r, r["trust"])
     else:
         out += [f"Certificates and their limits: see {n['policy_from']}. They do not extend to this set.", ""]
+    if p := r.get("proof"):
+        out += ["### Version of the proof gate, chosen on fit", "",
+                f"The rule was fixed before the model had answered any page (docs/DATA.md): cross-validation by document on the fit split, coverage with at most "
+                f"{config.TARGET:.0%} unsafe there, and the looser version only if it accepts at least {100 * config.PROOF_MARGIN:g} points more. "
+                f"**Chosen: {p['chosen']}.** These are fit numbers, not a result.", "",
+                table(["Version", "Accepted on fit", "Unsafe among them"],
+                      [[k, f"{x['coverage']:.1%} ({x['accepted']}/{x['requested']})", x["unsafe"]] for k, x in p["versions"].items()]), ""]
     if r["end_to_end"]:
         out += ["### End to end, with cost", "",
                 table(["System", "Accepted automatically", "Unsafe among accepted", "Whole pages without a person",
@@ -156,13 +165,14 @@ def dataset_report(title: str, r: dict) -> str:
                 "would have been accepted.", "",
                 table(["Veto", "Correct values held", "Wrong values stopped", "... correct, by this veto alone", "... wrong, by this veto alone"],
                       [[VETOES.get(k, k), x["correct"], x["wrong"], x["correct_alone"], x["wrong_alone"]] for k, x in v["by_kind"].items()]), ""]
-        proof = [(k, x) for k, x in v["by_field"].items() if "proof" in x]
+        gate = "proof_loose" if "proof_loose" in v["by_kind"] else "proof"
+        proof = [(k, x) for k, x in v["by_field"].items() if gate in x]
         if proof:
             out += [f"### Values without proof, by {'answer type' if r['dataset'] == 'dude' else 'field'}", "",
                     "A value is accepted only with positive proof, whatever its score.", "",
                     table(["Field", "Correct values", "... without proof", "Wrong values", "... without proof"],
-                          [[k, x["all"]["correct"], _of(x["proof"]["correct"], x["all"]["correct"]), x["all"]["wrong"],
-                            _of(x["proof"]["wrong"], x["all"]["wrong"])] for k, x in proof]), ""]
+                          [[k, x["all"]["correct"], _of(x[gate]["correct"], x["all"]["correct"]), x["all"]["wrong"],
+                            _of(x[gate]["wrong"], x["all"]["wrong"])] for k, x in proof]), ""]
     if a := r.get("injection"):
         out += [f"### Injected instructions ({a['attacked_pages']} attacked pages, paired with the same bill without the attack)", "",
                 table(["System", "Answers that changed", "Attacks that got a wrong value accepted", "Coverage lost under attack"],

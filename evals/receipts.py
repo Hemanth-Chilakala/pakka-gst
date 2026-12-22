@@ -4,6 +4,8 @@ It reuses the pipeline's parts. Only the field list, the label words and two sum
 The same things are never accepted as on bills: broken output, unknown confidence, two values at one label, pages with
 instructions to software. A crop re-read never replaces a value here. The pipeline's rule for that rests on its GST label
 matching, which does not know these labels, so another value from a crop is only a suggestion for the reviewer.
+
+A value also needs positive proof. Both versions of it (docs/DATA.md) are recorded: `proof` is STRICT, `proof_loose` is LABEL.
 """
 from __future__ import annotations
 
@@ -90,6 +92,45 @@ def rules(v: dict[str, Decimal | None]) -> list[tuple[tuple[str, ...], bool]]:
     return out
 
 
+PARTS = ("tax", "service_charge", "discount")
+
+
+def _shown(segs: list[Seg], sure: float = 0.0) -> set[str]:
+    """Fields with an amount other than zero at their label."""
+    return {name for name, row in _rows(segs) if name and any(cord_amounts(row[-1].text)) and _conf(row[-1]) >= sure}
+
+
+def _items(segs: list[Seg]) -> Decimal | None:
+    """Sum of the last amounts of the unnamed rows above the subtotal. Which rows are items is a guess, so this can prove a
+    subtotal but its failure means nothing."""
+    out = []
+    for name, row in _rows(segs):
+        if name == "subtotal":
+            return sum(out) if out else None
+        if name is None and any(c.isalpha() for m in row for c in m.text) and (found := cord_amounts(row[-1].text)):
+            out.append(max(found))
+    return None
+
+
+def proofs(v: dict[str, Decimal | None], shown: set[str], items: Decimal | None) -> tuple[set[str], set[str]]:
+    """(fields that a printed sum explains exactly, fields for which the receipt prints a whole sum)."""
+    zero, proven, checkable = Decimal(0), set(), set()
+    printed = shown | {k for k, x in v.items() if x is not None}
+    left_out = {k for k in shown if v[k] is None}
+    if {"subtotal", "total"} <= printed:
+        used = {"subtotal", "total"} | (printed & set(PARTS))
+        checkable |= used
+        if not left_out & used and v["subtotal"] + (v["tax"] or zero) + (v["service_charge"] or zero) - (v["discount"] or zero) == v["total"]:
+            proven |= used
+    if (used := {"cash_paid", "change", "total"}) <= printed and "card_paid" not in printed:
+        checkable |= used
+        if not left_out & used and v["cash_paid"] - v["change"] == v["total"]:
+            proven |= used
+    if items is not None and items == v["subtotal"]:
+        proven.add("subtotal")
+    return proven, checkable
+
+
 def _one(text: str | None) -> Decimal | None:
     got = cord_amounts(text) if text else set()
     return next(iter(got)) if len(got) == 1 else None
@@ -121,7 +162,9 @@ class Receipts:
         spans = {n: next(iter(m), None) for n, m in matches.items()}
         values = {n: s.value if s and not is_abstention(s.value) else None for n, s in spans.items()}
 
-        checks = rules({k: _one(x) for k, x in values.items()})
+        amounts = {k: _one(x) for k, x in values.items()}
+        checks = rules(amounts)
+        proven, checkable = proofs(amounts, _shown(text_segs) | _shown(page_segs or [], self.config.witness_sure), _items(text_segs))
 
         def view(n: str, value: str) -> tuple[View, Seg | None, str | None]:
             amount = _one(value)
@@ -140,6 +183,16 @@ class Receipts:
                 v.blocks["output"] = ["Patram gave this field more than once."]
             if isnan(t["lp_min"]):
                 v.blocks["belief"] = ["Patram's confidence in this value is not known."]
+            if any(not ok for ok in mine):
+                v.blocks["rules"] = ["The printed amounts do not add up."]
+            if b.truncated or not b.text.strip():
+                v.blocks["proof"] = ["The second reading of the page is missing or was cut off, so nothing confirms this value."]
+            elif seen < OWN or rivals:
+                v.blocks["proof"] = ["The second reading does not show this amount alone at its own label."]
+            elif n not in proven:
+                v.blocks["proof"] = ["No sum on the receipt confirms this amount."]
+            if "proof" in v.blocks and (b.truncated or seen < OWN or rivals or n in checkable):
+                v.blocks["proof_loose"] = v.blocks["proof"]
             if rivals:
                 v.blocks["agreement"] = [f"Two values stand at this label: '{value}' and '{rivals[0]:f}'." if seen == OWN else
                                          f"Two readings disagree: '{value}' and '{rivals[0]:f}'."]
@@ -159,7 +212,7 @@ class Receipts:
                 r.before, spot, r.read_b = view(n, value)
                 r.after = r.before
                 s = r.before.signals
-                r.doubtful = not error and (bool(r.before.blocks) or s["agree"] < OWN or s["rule_fail"] > 0
+                r.doubtful = not error and (bool(r.before.blocks.keys() - {"proof", "proof_loose"}) or s["agree"] < OWN or s["rule_fail"] > 0
                                             or not s["evidence"] >= self.config.doubt_evidence
                                             or not s["belief"] >= log_odds(log(self.config.doubt_belief)))
                 aim = spot or next((row[-1] for name, row in _rows(page_segs or []) if name == n), None)     # else the amount at its label

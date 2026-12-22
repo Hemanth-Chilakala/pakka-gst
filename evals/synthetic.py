@@ -1,6 +1,8 @@
 """Made-up pages and pipeline output with a known structure, used only by tests and `evaluate.py --quick`."""
 from __future__ import annotations
 
+import zlib
+
 import numpy as np
 
 from pakka.trust import FieldRow, View
@@ -10,8 +12,9 @@ from .truth import Page
 K = 8
 
 
-def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float = 1.0) -> tuple[list[Page], dict[str, dict]]:
-    """A field is misread with probability `error`. `useful` scales how much the signals know about it (0 = noise)."""
+def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float = 1.0, proof: bool = True) -> tuple[list[Page], dict[str, dict]]:
+    """A field is misread with probability `error`. `useful` scales how much the signals know about it (0 = noise).
+    `proof`: some values, mostly wrong ones, lack proof."""
     rng, pages, evidence = np.random.default_rng(seed), [], {}
     base = np.log((1 - error) / error)
     for role, n in zip(("fit", "calibrate", "test"), docs):
@@ -35,6 +38,8 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
                        "rivals": 0.0, "crop_same": 0.0, "crop_diff": 0.0, "crop_changed": 0.0, "clarity": float(np.clip(.6 - .2 * hard + rng.normal(0, .1), 0, 1))}
                 sig["lp_mean"], sig["lp_margin"] = -float(np.log1p(np.exp(-sig["belief"] - 1))), max(0.0, sig["belief"] + rng.normal(0, 1))
                 blocks = {"output": ["broken"]} if broken else {} if agree else {"agreement": ["reads differ"]}
+                lack = zlib.crc32(f"{doc}/{name}".encode()) % 20              # both versions of the proof gate; no random draw, so all else stays the same
+                blocks |= {k: ["nothing confirms it"] for k, n in (("proof", 2 if good else 12), ("proof_loose", 0 if good else 8)) if proof and lack < n}
                 before = View(value, sig, blocks)
                 final = crop if doubt else value
                 after = View(final, sig | ({"crop_same": float(crop == value), "crop_diff": float(crop != value),

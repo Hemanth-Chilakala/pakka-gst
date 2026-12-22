@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 import evaluate
 from eval_fake import FakeModel, schema_answer
 from evals import collect, config, evidence, protocol, truth
-from evals.receipts import Receipts, look, rules
+from evals.receipts import Receipts, look, proofs, rules
 from evals.truth import IntegrityError, Page
 from pakka.reader import JobQueue, ReplayReader
 from pakka.reader.cache import Cache, dumps
@@ -217,6 +217,7 @@ def test_a_plan_is_made_once_and_from_fit_alone(site, capsys, monkeypatch):
     plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
     ours = plan["sets"]["cord"]["systems"]["ours"]
     assert {"weights", "thresholds", "bets", "candidates", "signals", "vetoes"} <= set(ours) and len(ours["bets"]) == len(ours["thresholds"])
+    assert plan["sets"]["cord"]["proof"]["chosen"] in ("STRICT", "LABEL") and set(plan["sets"]["cord"]["proof"]["versions"]) == {"STRICT", "LABEL"}
     assert plan["prompts"]["read_a"] and plan["code"]["pakka/trust/model.py"] and plan["splits"]["cord"] and plan["settings"]["target"] == .02
 
 
@@ -378,15 +379,15 @@ def test_receipt_label_and_rules():
     assert [ok for _, ok in rules(v | {"subtotal": D("55,000")})][1]      # tax inside the prices
 
 
-def receipt_rows(reply, total="55,000", token_lp=-.01, extra=()):
+def receipt_rows(reply, total="55,000", token_lp=-.01, extra=(), lines=LINES, gold=GOLD):
     """One receipt with a doubtful total, and what the crop re-read answers."""
     from pakka.types import Generation, Token
 
-    lines = LINES + list(extra)
+    lines = [*lines, *extra]
 
     class Reader:
         def generate(self, images, prompt, **kw):
-            text = (json.dumps({k: (total if k == "total" else (v or [None])[0]) for k, v in GOLD.items()}) if prompt.startswith("Extract these")
+            text = (json.dumps({k: (total if k == "total" and k in gold else (gold.get(k) or [None])[0]) for k in GOLD}) if prompt.startswith("Extract these")
                     else "<table>" + "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in lines) + "</table>" if prompt.startswith("Extract all text")
                     else reply)
             lp = token_lp if prompt.startswith("Extract these") else -.01
@@ -397,6 +398,40 @@ def receipt_rows(reply, total="55,000", token_lp=-.01, extra=()):
             return [Word(w, (10 + 150 * j, 10 + 20 * i, 100 + 150 * j, 25 + 20 * i), 95.0, 10 * i + j) for i, row in enumerate(lines) for j, w in enumerate(row)]
 
     return {r.name: r for r in Receipts(Reader(), Words()).examine(receipt(0), "d").rows}
+
+
+def test_which_receipt_amounts_a_sum_proves():
+    from decimal import Decimal
+
+    none = dict.fromkeys(GOLD)
+    v = none | {k: Decimal(x) for k, x in dict(subtotal=50, tax=5, total=55, cash_paid=60, change=5).items()}
+    whole, first, last = {"subtotal", "tax", "total", "cash_paid", "change"}, {"subtotal", "tax", "total"}, {"cash_paid", "change", "total"}
+    assert proofs(v, set(), None) == (whole, whole)
+    assert proofs(v | {"tax": Decimal(4)}, set(), None) == (last, whole)                    # off by one is no proof
+    assert proofs(v | {"tax": Decimal(4)}, set(), Decimal(50)) == (last | {"subtotal"}, whole)       # the items add up to it
+    assert proofs(v, {"discount"}, None) == (last, whole | {"discount"})                    # a printed discount that the first read left out
+    assert proofs(v | {"card_paid": Decimal(9)}, set(), None) == (first, first)             # paid in two ways: cash - change is not the total
+    assert proofs(none | {"total": Decimal(55), "cash_paid": Decimal(55)}, set(), None) == (set(), set())        # nothing to check it with
+    assert proofs(none | {"total": Decimal(55), "cash_paid": Decimal(60)}, {"change"}, None) == (set(), last)
+
+
+def test_both_versions_of_the_proof_on_a_receipt():
+    good = receipt_rows("55,000")
+    assert all(not r.after.blocks for r in good.values() if r.after.value)
+    lone = receipt_rows("55,000", lines=[("TOTAL", "55,000")], gold={"total": ["55,000"]})["total"].after.blocks
+    assert set(lone) == {"proof"} and "No sum" in lone["proof"][0]                          # LABEL accepts what cannot be checked
+    off = receipt_rows("55,000", lines=[("SUBTOTAL", "50,000"), ("TAX", "9,000"), ("TOTAL", "55,000")],
+                       gold={"subtotal": ["50,000"], "tax": ["9,000"], "total": ["55,000"]})["total"].after.blocks
+    assert {"rules", "proof", "proof_loose"} <= set(off)                                    # a contradiction blocks both
+    unseen = receipt_rows("55,000", lines=[("AMOUNT DUE", "55,000"), ("TAX", "9,000")], gold={"tax": ["55,000"]})["tax"].after.blocks
+    assert {"proof", "proof_loose"} <= set(unseen)                                          # not at its own label
+    items = receipt_rows("55,000", lines=[("NASI GORENG", "30,000"), ("ES TEH", "20,000"), ("SUBTOTAL", "50,000")], gold={"subtotal": ["50,000"]})
+    assert not items["subtotal"].after.blocks
+
+
+def test_missing_proof_alone_asks_for_no_crop():
+    lone = receipt_rows("55,000", lines=[("TOTAL", "55,000")], gold={"total": ["55,000"]})["total"]
+    assert lone.before.blocks["proof"] and not lone.doubtful and lone.read_crop is None
 
 
 def test_a_crop_never_replaces_a_receipt_value():

@@ -7,15 +7,16 @@ End to end: different ways of asking, with their extra calls shown.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import numpy as np
 
 from pakka.trust import SYSTEMS, Plan, Policy, System, TrustModel, certify, fit, freeze, plan_thresholds, without
-from pakka.trust.model import answered, cluster_of, vetoes
+from pakka.trust.model import answered, cluster_of, out_of_fold, vetoes
 
 from . import config, protocol
 from .frame import Frame, Output
+from .truth import IntegrityError
 
 PRIMARY_BASELINE, OURS = "token_rules", "ours"
 TRUST = ("token", "agreement", "rules", "token_rules", "token_rules_min", "ours_no_crop", "ours")
@@ -42,6 +43,35 @@ def has_signals(system: System, f: Frame) -> bool:
             seen.setdefault(name, set()).add(round(x, 6) if (x := getattr(r, system.stage).signals.get(name)) == x
                                              and x is not None else None)
     return any(len(v) > 1 for v in seen.values())
+
+
+def gated(system: System, gate: str) -> System:
+    """The same system with the chosen version of the proof gate. Systems without a proof gate stay as they are."""
+    return replace(system, blocks=tuple(gate if b == "proof" else b for b in system.blocks))
+
+
+def choose_proof(f_fit: Frame, target: float = config.TARGET) -> dict | None:
+    """Which version of the proof gate this set uses, by the rule in docs/DATA.md. None where there is no choice."""
+    if f_fit.dataset not in config.PROOF:
+        return None
+    strict, loose = config.PROOF[f_fit.dataset]
+    system = SYSTEMS[OURS]
+    rows = [r for r in f_fit.rows if answered(r, system)]
+    if not any("proof" in r.after.blocks for r in rows):
+        raise IntegrityError(f"{f_fit.dataset}: the stored signals say nothing about proof. Collect them again with the current code.")
+    score = np.round(out_of_fold(system, rows, fit(rows, system).ridge), 6)       # the gate is a veto, so both versions share the weights
+    unsafe, out = np.array([not r.safe for r in rows], bool), {}
+    for name, gate in ((strict, "proof"), (loose, "proof_loose")):
+        free = np.array([not vetoes(r, gated(system, gate)) for r in rows], bool)
+        n = bad = 0
+        for t in np.unique(score[free]):                                         # loosest first
+            on = free & (score >= t)
+            if unsafe[on].sum() <= target * on.sum() + 1e-9:
+                n, bad = int(on.sum()), int(unsafe[on].sum())
+                break
+        out[name] = {"gate": gate, "accepted": n, "unsafe": bad, "requested": len(f_fit), "coverage": n / len(f_fit)}
+    better = out[loose]["coverage"] - out[strict]["coverage"] >= config.PROOF_MARGIN - 1e-9
+    return {"versions": out, "chosen": loose if better else strict, "gate": "proof_loose" if better else "proof"}
 
 
 def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict | None:
@@ -75,8 +105,8 @@ def apply(policy: Policy, f: Frame) -> Output:
                   policy.certified, policy.note, ("page", "crop") if system.stage == "after" else ("page",), policy)
 
 
-def wanted(names=TRUST, ablations: bool = True) -> list[System]:
-    return [SYSTEMS[n] for n in names] + ([without(g) for g in ABLATIONS] if ablations else [])
+def wanted(names=TRUST, ablations: bool = True, gate: str = "proof") -> list[System]:
+    return [gated(s, gate) for s in [SYSTEMS[n] for n in names] + ([without(g) for g in ABLATIONS] if ablations else [])]
 
 
 def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame], frozen: dict[str, dict | None] | None = None) -> list[Output] | None:

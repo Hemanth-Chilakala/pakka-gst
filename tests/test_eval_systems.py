@@ -17,7 +17,7 @@ def frames(**kw):
 
 @pytest.fixture(scope="module")
 def run():
-    f = frames(docs=(150, 500, 300))
+    f = frames(docs=(150, 500, 300), proof=False)             # how well the signals rank, without the proof gate
     s = Scorer(f["test"], 400)
     outs = trust_systems(f, ablations=False) | {"all": accept_everything(f["test"])}
     return f, s, outs, {n: s.score(o) for n, o in outs.items()}
@@ -32,6 +32,15 @@ def test_more_information_gives_more_coverage_at_the_same_risk(run):
     d = difference(r[OURS], r[PRIMARY_BASELINE], "coverage")
     assert 0 < d.lo < d.value < d.hi
     assert set(outs) == {*TRUST, "all"}
+
+
+def test_aurc_charges_a_gate_for_the_correct_values_it_holds(run):
+    """As the report says: stopping wrong values does not raise it, holding correct ones does."""
+    _, s, outs, r = run
+    o = outs[OURS]
+    score = lambda keep: s.score(Output("gated", o.offered & keep, o.accept & keep, o.abstain, o.right, o.safe, o.p))[0]["aurc"].value
+    some = np.arange(len(o.p)) % 10 == 0
+    assert score(o.safe) <= r[OURS][0]["aurc"].value < score(~(some & o.safe))
 
 
 def test_bad_systems_score_badly(run):
@@ -92,7 +101,7 @@ def test_no_errors_gives_an_upper_bound_not_zero():
 
 def test_policy_does_not_depend_on_test(run):
     f, _, outs, _ = run
-    other = frames(docs=(150, 500, 20))
+    other = frames(docs=(150, 500, 20), proof=False)
     again = trust_systems({**f, "test": other["test"]}, names=(OURS,), ablations=False)[OURS]
     assert again.threshold == outs[OURS].threshold and again.policy.model.weights == outs[OURS].policy.model.weights
 
@@ -143,6 +152,39 @@ def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_publi
     assert strict(saved)["certificate"]["trials"][0]["log_evidence"] is None and strict(saved)["model"]["weights"] == outs[OURS].policy.model.weights
     again = Policy.load(saved)
     assert again.certificate.trials[0].log_evidence == -np.inf and (again.model.score(f["test"].rows) == outs[OURS].policy.model.score(f["test"].rows)).all()
+
+
+def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule(monkeypatch):
+    """The looser version wins only with 2 points more; it is recorded, used by every variant of Pakka and by no baseline."""
+    from evals import run as scoring
+    from evals.systems import choose_proof, wanted
+    from evals.truth import IntegrityError
+    from pakka.trust import System
+
+    s = SYSTEMS[OURS]
+    monkeypatch.setitem(SYSTEMS, OURS, System(s.name, s.features, (*[b for b in s.blocks if b != "proof"], "proof"), s.stage))
+    f = frames(docs=(60, 2, 2))["fit"]
+    for r in f.rows:                                          # everything is proven under both versions, except:
+        for v in (r.before, r.after):
+            v.blocks.pop("proof", None), v.blocks.pop("proof_loose", None)
+            if not r.safe:
+                v.blocks["output"] = ["left out of this test"]
+    good = [r for r in f.rows if r.safe and not r.after.blocks]
+    with pytest.raises(IntegrityError, match="say nothing about proof"):
+        choose_proof(f)
+    for n, chosen in ((9, "STRICT"), (10, "LOOSE")):          # 2 points of 480 requested values are 9.6
+        for r in good[:n]:
+            r.after.blocks["proof"] = ["no"]
+        got = choose_proof(f)
+        a, b = (got["versions"][k] for k in ("STRICT", "LOOSE"))
+        assert (b["accepted"] - a["accepted"], a["requested"], got["chosen"]) == (n, 480, chosen)
+        assert a["unsafe"] <= .02 * a["accepted"] and b["unsafe"] <= .02 * b["accepted"]
+    gate = scoring.gate_of(got)
+    assert gate == "proof_loose" and scoring.gate_of(None) == "proof"
+    systems = {x.name: x.blocks for x in wanted(gate=gate)}
+    assert "proof_loose" in systems[OURS] and "proof" not in systems[OURS] and not any(b.startswith("proof") for b in systems[PRIMARY_BASELINE])
+    f.dataset = "gst"
+    assert choose_proof(f) is None
 
 
 def test_values_without_proof_are_counted_per_field(run):
