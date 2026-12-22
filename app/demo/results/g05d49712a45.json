@@ -1,0 +1,376 @@
+{
+  "doc_id": "g05d49712a45",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Shree Vayujyot Facility Services",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        703,
+        592,
+        916,
+        625
+      ],
+      "read_a": "Shree Vayujyot Facility Services",
+      "read_b": "Shree Vayujyot Facility Services",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "37YJLXB5125K2Z1",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        758,
+        658,
+        879,
+        687
+      ],
+      "read_a": "37YJLXB5125K2Z1",
+      "read_b": "37YJLXB5125K2Z1",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "37RDQXA1449T1ZX",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        201,
+        684,
+        332,
+        712
+      ],
+      "read_a": "37RDQXA1449T1ZX",
+      "read_b": "37RDQXA1449T1ZX",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "MN/1764/25-26",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        191,
+        420,
+        302,
+        448
+      ],
+      "read_a": "MN/1764/25-26",
+      "read_b": "MN/1764/25-26",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "28-Dec-25",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        177,
+        479,
+        248,
+        506
+      ],
+      "read_a": "28-Dec-25",
+      "read_b": "28-Dec-25",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "37 - Andhra Pradesh",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        546,
+        458,
+        683,
+        488
+      ],
+      "read_a": "37 - Andhra Pradesh",
+      "read_b": "37 - Andhra Pradesh",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "51227.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        362,
+        1008,
+        423,
+        1033
+      ],
+      "read_a": "51227.00",
+      "read_b": "51227.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "4610.43",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        534,
+        1001,
+        588,
+        1025
+      ],
+      "read_a": "4610.43",
+      "read_b": "4610.43",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": "4610.43",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        698,
+        994,
+        752,
+        1018
+      ],
+      "read_a": "4610.43",
+      "read_b": "4610.43",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "60448.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1191,
+        971,
+        1264,
+        998
+      ],
+      "read_a": "60448.00",
+      "read_b": "60448.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "INR Sixty Thousand Four Hundred Forty Eight Only",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        284,
+        1043,
+        607,
+        1079
+      ],
+      "read_a": "INR Sixty Thousand Four Hundred Forty Eight Only",
+      "read_b": "INR Sixty Thousand Four Hundred Forty Eight Only",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 2,
+  "tokens": 6310,
+  "seconds": 10.2,
+  "simulated": true,
+  "policy": "simulated from smoke ground truth",
+  "meta": {
+    "display_name": "Shree Vayujyot Facility - MN/1764/25-26",
+    "condition": "skew",
+    "family": "einvoice_portal"
+  }
+}

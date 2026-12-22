@@ -1,0 +1,373 @@
+{
+  "doc_id": "g06f761cb809",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Amritpath Motors",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        423,
+        79,
+        808,
+        141
+      ],
+      "read_a": "Amritpath Motors",
+      "read_b": "Amritpath Motors",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "05XXZXA7871Q2ZB",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        142,
+        56,
+        320,
+        81
+      ],
+      "read_a": "05XXZXA7871Q2ZB",
+      "read_b": "05XXZXA7871Q2ZB",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "05JTFXX8206G2Z5",
+      "status": "review",
+      "trust": 0.28,
+      "reasons": [
+        "The buyer's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
+        "A closer look gave '05JTFXX8206G2ZS' instead of '05JTFXX8206G2Z5'."
+      ],
+      "signals": {
+        "clarity": 0.78
+      },
+      "box": [
+        150,
+        340,
+        445,
+        392
+      ],
+      "read_a": "05JTFXX8206G2Z5",
+      "read_b": "05JTFXX8206G2ZS",
+      "read_crop": "05JTFXX8206G2ZS",
+      "status_before_crop": "review",
+      "suggestion": "05JTFXX8206G2ZS",
+      "competing": [],
+      "rules": {
+        "buyer_gstin:format": "pass",
+        "buyer_gstin:state": "pass",
+        "buyer_gstin:checksum": "fail"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "3800",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        152,
+        188,
+        231,
+        238
+      ],
+      "read_a": "3800",
+      "read_b": "3800",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "3/6/25",
+      "status": "review",
+      "trust": 0.74,
+      "reasons": [
+        "Patram was unsure about at least one character in the handwritten date."
+      ],
+      "signals": {
+        "clarity": 0.78
+      },
+      "box": [
+        784,
+        189,
+        893,
+        239
+      ],
+      "read_a": "3/6/25",
+      "read_b": "3/6/25",
+      "read_crop": "3/6/25",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "Uttarakhand (05)",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        856,
+        340,
+        1110,
+        393
+      ],
+      "read_a": "Uttarakhand (05)",
+      "read_b": "Uttarakhand (05)",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "1,14,444.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1015,
+        1064,
+        1178,
+        1115
+      ],
+      "read_a": "1,14,444.00",
+      "read_b": "1,14,444.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "15,073.16",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1051,
+        1108,
+        1176,
+        1158
+      ],
+      "read_a": "15,073.16",
+      "read_b": "15,073.16",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": "15,073.16",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1051,
+        1151,
+        1179,
+        1202
+      ],
+      "read_a": "15,073.16",
+      "read_b": "15,073.16",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "1,44,590/-",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1001,
+        1239,
+        1178,
+        1298
+      ],
+      "read_a": "1,44,590/-",
+      "read_b": "1,44,590/-",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Indian Rupees One Lakh Forty Four Thousand Five Hundred Ninety Only",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        351,
+        986,
+        638,
+        1127
+      ],
+      "read_a": "Indian Rupees One Lakh Forty Four Thousand Five Hundred Ninety Only",
+      "read_b": "Indian Rupees One Lakh Forty Four Thousand Five Hundred Ninety Only",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 4,
+  "tokens": 9680,
+  "seconds": 18.5,
+  "simulated": true,
+  "policy": "simulated from smoke ground truth",
+  "meta": {
+    "display_name": "Amritpath Motors - 3800",
+    "condition": "handwriting",
+    "family": "billbook_ruled"
+  }
+}

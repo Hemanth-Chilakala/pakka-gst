@@ -1,0 +1,363 @@
+{
+  "doc_id": "gfe59f681040",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "New Harisutra Trading Co.",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        436,
+        35,
+        999,
+        90
+      ],
+      "read_a": "New Harisutra Trading Co.",
+      "read_b": "New Harisutra Trading Co.",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "21JYQXL7296F2ZB",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        578,
+        117,
+        748,
+        151
+      ],
+      "read_a": "21JYQXL7296F2ZB",
+      "read_b": "21JYQXL7296F2ZB",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "36TACXC9063W2ZY",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        173,
+        328,
+        342,
+        362
+      ],
+      "read_a": "36TACXC9063W2ZY",
+      "read_b": "36TACXC9063W2ZY",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "GST/26-27/1815",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1193,
+        200,
+        1351,
+        234
+      ],
+      "read_a": "GST/26-27/1815",
+      "read_b": "GST/26-27/1815",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "21/04/26",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1128,
+        232,
+        1221,
+        265
+      ],
+      "read_a": "21/04/26",
+      "read_b": "21/04/26",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "36 - Telangana",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        271,
+        389,
+        430,
+        422
+      ],
+      "read_a": "36 - Telangana",
+      "read_b": "36 - Telangana",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "58,9?7.13",
+      "status": "review",
+      "trust": 0.14,
+      "reasons": [
+        "Part of this value is covered by a stamp or mark on the bill and cannot be read reliably.",
+        "Patram marked part of this value as unclear."
+      ],
+      "signals": {
+        "clarity": 0.78
+      },
+      "box": [
+        1250,
+        841,
+        1354,
+        874
+      ],
+      "read_a": "58,9?7.13",
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": "58,976.66",
+      "competing": [],
+      "rules": {
+        "taxable_value:format": "fail",
+        "parts_sum": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "6,122.34",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1262,
+        872,
+        1354,
+        905
+      ],
+      "read_a": "6,122.34",
+      "read_b": "6,122.34",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "65,099.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1227,
+        933,
+        1355,
+        974
+      ],
+      "read_a": "65,099.00",
+      "read_b": "65,099.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "RS. SIXTY FIVE THOUSAND NINETY NINE ONLY",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        88,
+        754,
+        661,
+        820
+      ],
+      "read_a": "RS. SIXTY FIVE THOUSAND NINETY NINE ONLY",
+      "read_b": "RS. SIXTY FIVE THOUSAND NINETY NINE ONLY",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 3,
+  "tokens": 8120,
+  "seconds": 14.9,
+  "simulated": true,
+  "policy": "simulated from smoke ground truth",
+  "meta": {
+    "display_name": "New Harisutra Trading - GST/26-27/1815",
+    "condition": "occlusion",
+    "family": "dotmatrix_continuous"
+  }
+}

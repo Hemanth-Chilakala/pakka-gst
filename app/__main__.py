@@ -1,0 +1,89 @@
+"""CLI entry point for the Pakka review desk.
+
+Modes:
+    python -m app --demo
+    python -m app --model WEIGHTS [--device cpu|cuda] [--cache cache] [--policy policy.json]
+    python -m app --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache cache]
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+DEFAULT_DEMO_DIR = Path(__file__).resolve().parent / "demo"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="python -m app",
+        description="Run the Pakka GST purchase bill review desk locally (binds to 127.0.0.1 by default).",
+    )
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--demo", action="store_true", help="Run from stored demo results without a model")
+    mode.add_argument("--model", type=Path, help="Path to local Patram 1.5 weights folder")
+    mode.add_argument("--server", type=str, help="URL of a running vLLM Patram server (e.g. http://127.0.0.1:8000)")
+
+    ap.add_argument("--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1)")
+    ap.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
+    ap.add_argument("--demo-dir", type=Path, default=DEFAULT_DEMO_DIR, help="Folder of stored demo bills")
+    ap.add_argument("--load-demo", action="store_true", help="Also preload stored demo bills in live mode")
+    ap.add_argument("--device", default="cpu", help="Device for --model (default: cpu)")
+    ap.add_argument("--dtype", default="bf16", help="Model dtype for --model / --server (default: bf16)")
+    ap.add_argument("--tokenizer", type=Path, default=None, help="Path to tokenizer.json (needed for --server)")
+    ap.add_argument("--server-model", default="patram", help="Model name served by --server (default: patram)")
+    ap.add_argument("--cache", type=Path, default=Path("cache"), help="Cache folder for Patram & witness calls")
+    ap.add_argument("--policy", type=Path, default=None, help="Optional calibrated policy.json path")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    import uvicorn
+
+    from .runner import PipelineRunner
+    from .server import create_app
+
+    if args.demo:
+        app = create_app(mode="demo", demo_dir=args.demo_dir)
+        mode_label = f"demo ({args.demo_dir})"
+    elif args.model:
+        runner = PipelineRunner(
+            model=args.model,
+            device=args.device,
+            dtype=args.dtype,
+            cache_dir=args.cache,
+            policy_path=args.policy,
+        )
+        app = create_app(
+            mode="model",
+            demo_dir=args.demo_dir,
+            load_demo=args.load_demo,
+            runner=runner,
+        )
+        mode_label = f"live model ({args.model}, device={args.device})"
+    else:
+        runner = PipelineRunner(
+            server_url=args.server,
+            tokenizer=args.tokenizer,
+            dtype=args.dtype,
+            server_model=args.server_model,
+            cache_dir=args.cache,
+            policy_path=args.policy,
+        )
+        app = create_app(
+            mode="server",
+            demo_dir=args.demo_dir,
+            load_demo=args.load_demo,
+            runner=runner,
+        )
+        mode_label = f"live server ({args.server})"
+
+    print(f"Pakka Review Desk [{mode_label}] -> http://{args.host}:{args.port} (bills stay on this machine)")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

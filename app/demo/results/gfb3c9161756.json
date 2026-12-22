@@ -1,0 +1,363 @@
+{
+  "doc_id": "gfb3c9161756",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Suryavrat Saree Emporium",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        382,
+        49,
+        917,
+        110
+      ],
+      "read_a": "Suryavrat Saree Emporium",
+      "read_b": "Suryavrat Saree Emporium",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "19UHBXC3414W2ZK",
+      "status": "review",
+      "trust": 0.31,
+      "reasons": [
+        "The supplier's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "clarity": 0.22
+      },
+      "box": [
+        139,
+        180,
+        311,
+        207
+      ],
+      "read_a": "19UHBXC3414W2ZK",
+      "read_b": "19UHBXC3414W2ZX",
+      "read_crop": "19UHBXC3414W2ZX",
+      "status_before_crop": "review",
+      "suggestion": "19UHBXC3414W2ZX",
+      "competing": [],
+      "rules": {
+        "supplier_gstin:format": "pass",
+        "supplier_gstin:state": "pass",
+        "supplier_gstin:checksum": "fail"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "10VPFXZ8132L1ZK",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        145,
+        386,
+        320,
+        418
+      ],
+      "read_a": "10VPFXZ8132L1ZK",
+      "read_b": "10VPFXZ8132L1ZK",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "S5474",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        991,
+        277,
+        1048,
+        308
+      ],
+      "read_a": "S5474",
+      "read_b": "S5474",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "2025-05-28",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        956,
+        303,
+        1061,
+        335
+      ],
+      "read_a": "2025-05-28",
+      "read_b": "2025-05-28",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "Bihar",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        281,
+        464,
+        332,
+        496
+      ],
+      "read_a": "Bihar",
+      "read_b": "Bihar",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "58,607.15",
+      "status": "review",
+      "trust": 0.72,
+      "reasons": [
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "clarity": 0.22
+      },
+      "box": [
+        1053,
+        887,
+        1140,
+        918
+      ],
+      "read_a": "58,607.15",
+      "read_b": "58,607.15",
+      "read_crop": "58,607.15",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "taxable_value:format": "pass",
+        "parts_sum": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "2,930.36",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1062,
+        930,
+        1140,
+        961
+      ],
+      "read_a": "2,930.36",
+      "read_b": "2,930.36",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "61,538.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        1032,
+        1018,
+        1141,
+        1054
+      ],
+      "read_a": "61,538.00",
+      "read_b": "61,538.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Rupees Sixty One Thousand Five Hundred Thirty Eight Only",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        68,
+        884,
+        661,
+        943
+      ],
+      "read_a": "Rupees Sixty One Thousand Five Hundred Thirty Eight Only",
+      "read_b": "Rupees Sixty One Thousand Five Hundred Thirty Eight Only",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 4,
+  "tokens": 9420,
+  "seconds": 16.8,
+  "simulated": true,
+  "policy": "simulated from smoke ground truth",
+  "meta": {
+    "display_name": "Suryavrat Saree Emporium - S5474",
+    "condition": "blur",
+    "family": "letterhead_serif"
+  }
+}

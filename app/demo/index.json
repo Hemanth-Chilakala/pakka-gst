@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "simulated": true,
+  "bills": [
+    {
+      "bill_id": "g036cc3e5731",
+      "doc_id": "g036cc3e5731",
+      "display_name": "Suryakunj Sons Garments - 7356",
+      "result": "results/g036cc3e5731.json",
+      "image": "images/g036cc3e5731.jpg",
+      "width": 1328,
+      "height": 1876,
+      "simulated": true
+    },
+    {
+      "bill_id": "g05d49712a45",
+      "doc_id": "g05d49712a45",
+      "display_name": "25-26",
+      "result": "results/g05d49712a45.json",
+      "image": "images/g05d49712a45.jpg",
+      "width": 1379,
+      "height": 1532,
+      "simulated": true
+    },
+    {
+      "bill_id": "g06f761cb809",
+      "doc_id": "g06f761cb809",
+      "display_name": "Amritpath Motors - 3800",
+      "result": "results/g06f761cb809.json",
+      "image": "images/g06f761cb809.jpg",
+      "width": 1231,
+      "height": 1653,
+      "simulated": true
+    },
+    {
+      "bill_id": "g133bd39e08e",
+      "doc_id": "g133bd39e08e",
+      "display_name": "26-27",
+      "result": "results/g133bd39e08e.json",
+      "image": "images/g133bd39e08e.jpg",
+      "width": 1373,
+      "height": 1936,
+      "simulated": true
+    },
+    {
+      "bill_id": "g25011283013",
+      "doc_id": "g25011283013",
+      "display_name": "4481",
+      "result": "results/g25011283013.json",
+      "image": "images/g25011283013.jpg",
+      "width": 1194,
+      "height": 1165,
+      "simulated": true
+    },
+    {
+      "bill_id": "g4e0e15c9e66",
+      "doc_id": "g4e0e15c9e66",
+      "display_name": "Harisetu Bros Foods - 3546",
+      "result": "results/g4e0e15c9e66.json",
+      "image": "images/g4e0e15c9e66.jpg",
+      "width": 758,
+      "height": 1306,
+      "simulated": true
+    },
+    {
+      "bill_id": "g606da0e8ef8",
+      "doc_id": "g606da0e8ef8",
+      "display_name": "Suryapushp Balaji Electricals - SI26041577",
+      "result": "results/g606da0e8ef8.json",
+      "image": "images/g606da0e8ef8.jpg",
+      "width": 1406,
+      "height": 1771,
+      "simulated": true
+    },
+    {
+      "bill_id": "g8d4ff78185e",
+      "doc_id": "g8d4ff78185e",
+      "display_name": "3226",
+      "result": "results/g8d4ff78185e.json",
+      "image": "images/g8d4ff78185e.jpg",
+      "width": 1253,
+      "height": 1683,
+      "simulated": true
+    },
+    {
+      "bill_id": "ga00b22eb5d5",
+      "doc_id": "ga00b22eb5d5",
+      "display_name": "Kanakpath Consulting LLP - K4399",
+      "result": "results/ga00b22eb5d5.json",
+      "image": "images/ga00b22eb5d5.jpg",
+      "width": 1516,
+      "height": 2135,
+      "simulated": true
+    },
+    {
+      "bill_id": "gc8219551f8b",
+      "doc_id": "gc8219551f8b",
+      "display_name": "4014",
+      "result": "results/gc8219551f8b.json",
+      "image": "images/gc8219551f8b.jpg",
+      "width": 1741,
+      "height": 1166,
+      "simulated": true
+    },
+    {
+      "bill_id": "gfb3c9161756",
+      "doc_id": "gfb3c9161756",
+      "display_name": "Suryavrat Saree Emporium - S5474",
+      "result": "results/gfb3c9161756.json",
+      "image": "images/gfb3c9161756.jpg",
+      "width": 1218,
+      "height": 1717,
+      "simulated": true
+    },
+    {
+      "bill_id": "gfe59f681040",
+      "doc_id": "gfe59f681040",
+      "display_name": "1815",
+      "result": "results/gfe59f681040.json",
+      "image": "images/gfe59f681040.jpg",
+      "width": 1440,
+      "height": 1227,
+      "simulated": true
+    }
+  ]
+}

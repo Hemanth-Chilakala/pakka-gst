@@ -1,0 +1,374 @@
+{
+  "doc_id": "g4e0e15c9e66",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Harisetu Bros Foods",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        215,
+        82,
+        590,
+        139
+      ],
+      "read_a": "Harisetu Bros Foods",
+      "read_b": "Harisetu Bros Foods",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "37RPBXJ8345X1ZX",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        364,
+        227,
+        583,
+        265
+      ],
+      "read_a": "37RPBXJ8345X1ZX",
+      "read_b": "37RPBXJ8345X1ZX",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "37AYKXH9522F1ZT",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        239,
+        467,
+        456,
+        506
+      ],
+      "read_a": "37AYKXH9522F1ZT",
+      "read_b": "37AYKXH9522F1ZT",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "3546",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        246,
+        323,
+        308,
+        355
+      ],
+      "read_a": "3546",
+      "read_b": "3546",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "26-Jul-26",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        188,
+        352,
+        320,
+        387
+      ],
+      "read_a": "26-Jul-26",
+      "read_b": "26-Jul-26",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "Andhra Pradesh, Code: 37",
+      "status": "review",
+      "trust": 0.76,
+      "reasons": [
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "clarity": 0.22
+      },
+      "box": [
+        82,
+        506,
+        653,
+        557
+      ],
+      "read_a": "Andhra Pradesh, Code: 37",
+      "read_b": "Andhra Pradesh, Code: 37",
+      "read_crop": "Andhra Pradesh, Code: 37",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "place_consistent": "pass",
+        "tax_type": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "95,613.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        533,
+        830,
+        666,
+        865
+      ],
+      "read_a": "95,613.00",
+      "read_b": "95,613.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "2,390.33",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        545,
+        861,
+        664,
+        896
+      ],
+      "read_a": "2,390.33",
+      "read_b": "2,390.33",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": "2,390.33",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        544,
+        892,
+        663,
+        927
+      ],
+      "read_a": "2,390.33",
+      "read_b": "2,390.33",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {},
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "1,00,394.00",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        440,
+        965,
+        659,
+        1017
+      ],
+      "read_a": "1,00,394.00",
+      "read_b": "1,00,394.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Indian Rupees One Lakh Three Hundred Ninety Four Only",
+      "status": "accept",
+      "trust": 0.985,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "agree": 1.0,
+        "evidence": 1.0,
+        "rule_pass": 1.0,
+        "clarity": 0.86
+      },
+      "box": [
+        58,
+        1026,
+        611,
+        1096
+      ],
+      "read_a": "Indian Rupees One Lakh Three Hundred Ninety Four Only",
+      "read_b": "Indian Rupees One Lakh Three Hundred Ninety Four Only",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 3,
+  "tokens": 7250,
+  "seconds": 12.1,
+  "simulated": true,
+  "policy": "simulated from smoke ground truth",
+  "meta": {
+    "display_name": "Harisetu Bros Foods - 3546",
+    "condition": "phone",
+    "family": "thermal_80mm"
+  }
+}
