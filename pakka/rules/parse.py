@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -66,6 +67,30 @@ _SCALES = {"thousand": 10**3, "lakh": 10**5, "lac": 10**5, "million": 10**6,
            "crore": 10**7, "billion": 10**9}
 
 
+# Hindi has its own word for every number up to 99. They are turned into English words, so one parser reads both.
+_HINDI = {n: words.split() for n, words in enumerate(
+    "शून्य|एक|दो|तीन|चार|पांच|छह छः छ छे|सात|आठ|नौ|दस|ग्यारह|बारह|तेरह|चौदह|पंद्रह पन्द्रह|सोलह|सत्रह सतरह|अठारह अट्ठारह|उन्नीस|बीस|इक्कीस|बाईस बाइस|"
+    "तेईस तेइस|चौबीस|पच्चीस|छब्बीस|सत्ताईस सत्ताइस|अट्ठाईस अट्ठाइस अठ्ठाईस अठाईस|उनतीस उन्तीस|तीस|इकतीस इकत्तीस|बत्तीस|तैंतीस तेंतीस तैतीस|चौंतीस चौतीस|"
+    "पैंतीस पैतीस|छत्तीस|सैंतीस सैतीस|अड़तीस|उनतालीस उन्तालीस|चालीस|इकतालीस|बयालीस ब्यालीस|तैंतालीस तेंतालीस|चौवालीस चवालीस|पैंतालीस|छियालीस|सैंतालीस|"
+    "अड़तालीस|उनचास उन्चास|पचास|इक्यावन|बावन|तिरपन तिरेपन|चौवन|पचपन|छप्पन|सत्तावन|अट्ठावन अठ्ठावन अठावन|उनसठ|साठ|इकसठ|बासठ|तिरसठ तिरेसठ|चौंसठ चौसठ|"
+    "पैंसठ पैसठ|छियासठ|सड़सठ सरसठ|अड़सठ|उनहत्तर उनहतर|सत्तर|इकहत्तर इकहतर|बहत्तर|तिहत्तर|चौहत्तर|पचहत्तर|छिहत्तर|सतहत्तर|अठहत्तर|उनासी उन्यासी|अस्सी|"
+    "इक्यासी|बयासी|तिरासी|चौरासी|पचासी|छियासी|सत्तासी सतासी|अट्ठासी अठ्ठासी अठासी|नवासी|नब्बे|इक्यानवे इक्यानबे|बानवे बानबे|तिरानवे तिरानबे|चौरानवे चौरानबे|"
+    "पचानवे पंचानवे पचानबे|छियानवे छियानबे|सत्तानवे सत्तानबे|अट्ठानवे अट्ठानबे अठानवे|निन्यानवे निन्यानबे".split("|"))}
+_HINDI_WORDS = {"सौ": "hundred", "हजार": "thousand", "लाख": "lakh", "करोड": "crore", "रुपये": "rupees", "रुपए": "rupees", "रूपये": "rupees",
+                "रुपया": "rupees", "पैसे": "paise", "पैसा": "paise", "मात्र": "only", "केवल": "only", "और": "and", "एवं": "and", "व": "and"}
+
+
+def _plain_hindi(text: str) -> str:
+    """Without the dots below (ड़ and ड) and with one nasal sign (पाँच and पांच), which print and models mix freely."""
+    return re.sub("\u093c", "", unicodedata.normalize("NFD", text)).replace("\u0901", "\u0902")
+
+
+_ONES, _TENS_BACK = {v: k for k, v in _UNITS.items()}, {v: k for k, v in _TENS.items() if k != "fourty"}
+_HINDI_WORDS = {_plain_hindi(k): v for k, v in _HINDI_WORDS.items()} | {
+    _plain_hindi(w): _ONES[n] if n < 20 else (_TENS_BACK[n - n % 10] + (" " + _ONES[n % 10] if n % 10 else ""))
+    for n, words in _HINDI.items() for w in words}
+
+
 def _words_int(words: list[str]) -> int | None:
     total, current, last_scale, seen = 0, 0, None, False
     for w in words:
@@ -99,10 +124,18 @@ def parse_amount_words(text) -> Decimal | None:
     Strict: an unknown word gives None (rule not applicable), never a guess."""
     if not text:
         return None
-    s = str(text).lower().replace("&", " and ")
+    s = re.sub(r"[\u0900-\u0963\u0970-\u097f]+", lambda m: " " + _HINDI_WORDS.get(_plain_hindi(m[0]), "?") + " ", ascii_digits(str(text)).lower())
+    if "?" in s:                                       # a Hindi word that we do not know
+        return None
+    s = s.replace("&", " and ")
     frac = re.search(r"\b(\d{1,2})\s*/\s*100\b", s)
     if frac:
         s = s[:frac.start()] + " " + s[frac.end():]
+    in_figures = re.search(r"\b(\d{1,2})\s*(paise|paisa)\b|\b(paise|paisa)\s*(\d{1,2})\b", s)       # "... and 50 Paise"
+    if in_figures and not frac:
+        s = s[:in_figures.start()] + " " + s[in_figures.end():]
+    if re.search(r"\d", s):                            # any other figure means that this is more than an amount in words
+        return None
     s = re.sub(r"[^a-z ]", " ", s)
     s = re.sub(r"\b(lakhs|lacs)\b", "lakh", s)
     s = re.sub(r"\b(crore|thousand|hundred|million|billion)s\b", r"\1", s)
@@ -138,8 +171,8 @@ def parse_amount_words(text) -> Decimal | None:
         cents = _words_int([w for w in paise if w != "and"])
         if cents is None or cents > 99:
             return None
-    elif frac:
-        cents = int(frac[1])
+    elif frac or in_figures:
+        cents = int(frac[1] if frac else in_figures[1] or in_figures[4])
     return Decimal(whole) + Decimal(cents) / 100
 
 

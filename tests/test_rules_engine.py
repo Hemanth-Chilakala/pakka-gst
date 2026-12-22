@@ -197,7 +197,7 @@ def test_a_composition_bill_that_collects_tax():
 @pytest.mark.parametrize("known", ["parts", "words", "both"])
 def test_one_wrong_digit_in_a_total(known):
     """A real slip of Patram: 76,232.68 read as 70,232.68. Either check alone finds it."""
-    v = dict(taxable_value="64604.00", cgst="5814.34", sgst="5814.34", total="70,232.68",
+    v = dict(taxable_value="64603.96", cgst="5814.36", sgst="5814.36", total="70,232.68",
              amount_in_words="Seventy Six Thousand Two Hundred Thirty Two and Sixty Eight Paise Only")
     if known == "parts":
         v["amount_in_words"] = None

@@ -14,9 +14,10 @@ _PERCENT = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,3})?)\s?%")
 _INCLUSIVE = re.compile(r"\b(inclusive\s+of\s+(all\s+)?(tax|gst)|incl\.?\s*(of\s*)?(tax|gst)|(tax|gst)\s+(is\s+)?included)", re.I)
 _SIGN = {"charge": 1, "cess": 1, "discount": -1}
 _NO = r"\s*[:\-(]*\s*(no|n|nil|n\.?\s?/?a\.?|not\s+applicable)\b"
-_REVERSE = re.compile(r"reverse\s*charge(\s*(basis|mechanism))?(\s*\(?\s*(y(es)?\s*/\s*no?|rcm)\s*\)?)?", re.I)
+_REVERSE = re.compile(r"\brcm\b|reverse\s*charge(\s*(basis|mechanism))?(\s*\(?\s*(y(es)?\s*/\s*no?|rcm)\s*\)?)?", re.I)
 _YES = re.compile(r"\W*(y|yes|applicable|true)\b", re.I)
 _PAYABLE = re.compile(r"(payable|liable|paid|charged?)\b.{0,40}\b(on|under|by|as\s+per)\s+(the\s+)?reverse\s*charge", re.I)
+_REST = r"(\s+(unit|developer|supply|supplies|invoice|dealer|scheme|person|goods|services))*"      # "Supply to SEZ Unit: No"
 _COMPOSITION = re.compile(r"composition\s+(taxable|tax|dealer|scheme|levy)|not\s+(eligible|entitled|authori[sz]ed)\s+to\s+collect\s+(any\s+)?(tax|gst)", re.I)
 _SPECIAL = re.compile(r"\bsez\b|special\s+economic\s+zone|\bexports?\s+(invoice|under|of\s+(goods|services)|suppl\w+|with|without)|suppl\w+\s+(meant\s+)?"
                       r"(for|to)\s+exports?|\b(under|against)\s+(lut|bond)\b|letter\s+of\s+undertaking|deemed\s+exports?", re.I)
@@ -27,7 +28,7 @@ def _stated(rx: re.Pattern, segs: Sequence[Seg]) -> bool:
     """The page says so, and does not answer the point with "No" or "N.A."."""
     for s in segs:
         for m in rx.finditer(s.text):
-            tail = s.text[m.end():]
+            tail = re.sub("^" + _REST, "", s.text[m.end():], flags=re.I)
             if not re.match(_NO, tail if tail.strip(" :-") else _next_cell(segs, s), re.I):
                 return True
     return False
@@ -80,7 +81,7 @@ def _rate(segs: Sequence[Seg], seg: Seg) -> Decimal | None:
 
 def rule_context(segs: Sequence[Seg]) -> RuleContext:
     lines: dict[tuple, list[tuple[Decimal, Seg]]] = {}
-    found: dict[tuple, tuple[str, Decimal, bool, float]] = {}      # adjustments, each printed charge once
+    found: dict[tuple, tuple[str, Decimal, bool, float, bool]] = {}      # adjustments, each printed charge once
     columns, rates, base_at = set(), set(), None
     unread = False
     for seg in segs:
@@ -94,11 +95,12 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
                 base_at = seg.box[1]
             if strong and key in (*_SIGN, "round_off") and value:
                 less = sign < 0 or bool(re.search(r"\bless\b", seg.text, re.I))
+                explicit = bool(re.search(r"\b(add|less)\b|\(\s*[-+]\s*\)", seg.text, re.I)) and key != "round_off"
                 amount = -value if less else value * _SIGN.get(key, 1)
-                bare = key == "round_off" and not less and not re.search(r"\+\s*\)?\s*(₹|Rs\.?)?\s*$", seg.text[:start])
+                bare = key == "round_off" and (sign == 0 or not less) and not re.search(r"\+\s*\)?\s*(₹|Rs\.?)?\s*$", seg.text[:start])
                 # A cess or round-off repeated in a table and a summary is one amount. So is a charge with the same name.
                 name = key if key in ("cess", "round_off") else re.sub(r"\W", "", hit[2]).casefold()
-                found.setdefault((name, value), (key, amount, bare, seg.box[1]))
+                found.setdefault((name, value), (key, amount, bare, seg.box[1], explicit))
             elif not strong and hit and key in _SIGN and value:
                 columns.add(key)
             elif not strong and key in ("taxable", "amount") and hit:
@@ -128,7 +130,7 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
     kinds = {k for k, *_ in found.values()}
     return RuleContext(
         line_amounts=amounts, line_rates=line_rates, printed_rates=tuple(sorted(rates)), lines_taxable=named, rates_complete=complete,
-        adjustments=tuple(Adjustment(v, k, None if base_at is None else y > base_at, bare) for k, v, bare, y in found.values()),
+        adjustments=tuple(Adjustment(v, k, None if base_at is None else y > base_at, bare, add) for k, v, bare, y, add in found.values()),
         unknown_charges=unread or bool(columns & {"charge", "cess"} - kinds), line_discounts="discount" in columns,
         tax_inclusive=any(_INCLUSIVE.search(s.text) for s in segs), nil_rated=any(_NIL.search(s.text) for s in segs),
         reverse_charge=_reverse_charge(segs), composition=_stated(_COMPOSITION, segs), special_supply=_stated(_SPECIAL, segs))

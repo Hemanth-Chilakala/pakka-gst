@@ -44,7 +44,7 @@ from .signals.normalise import FIELD_TYPE, normalise, same
 from .signals.quality import clarity
 from .signals.suggest import suggest
 from .signals.witness import Witness
-from .trust import FieldRow, Policy, View, default_policy
+from .trust import Facts, FieldRow, Policy, View, default_policy, prove
 from .types import GST_FIELDS, DocResult, Generation, MissingGeneration, Reader, RuleOutcome
 
 TOPK = 5
@@ -60,7 +60,12 @@ class Config:
     doubt_belief: float = 0.95      # weakest token below this probability
     doubt_evidence: float = UNLABELLED
     witness_sure: float = 90.0      # OCR confidence at which another value at the label counts as really being there
-    today: date = REFERENCE_DATE    # a later invoice date is in the future; an app should pass the real day
+    today: date = REFERENCE_DATE    # a later invoice date is in the future. Fixed for the benchmark; an app uses `Config.live()`
+
+    @classmethod
+    def live(cls, today: date | None = None, **changes) -> "Config":
+        """For real use: invoice dates are checked against today's date, or the day the app passes."""
+        return cls(today=today or date.today(), **changes)
 
 
 @dataclass
@@ -131,7 +136,7 @@ class _Sheet:
     """Everything known about one page while it is examined."""
 
     def __init__(self, pipe: Pipeline, page: Image, a: Generation, b: Generation):
-        self.cfg, self.page, self.a, self.b = pipe.config, page, a, b
+        self.cfg, self.page, self.a, self.b, self.pipe = pipe.config, page, a, b, pipe
         words = pipe.witness.words(page) if pipe.witness else None
         self.flags: list[str] = []
         self.hide = []
@@ -153,7 +158,8 @@ class _Sheet:
         self.text_segs, self.page_segs = text_segs, page_segs
         if page_segs is None:
             self.flags.append("no_witness")
-        self.context = None if b.truncated else rule_context(text_segs)
+        self.complete = not b.truncated and bool(text_segs)
+        self.context = rule_context(text_segs) if self.complete else None
         if b.truncated:
             self.flags.append("second_read_truncated")
 
@@ -161,27 +167,40 @@ class _Sheet:
         self.error = "truncated" if a.truncated else broken
         if self.error:
             self.flags.append(f"first_read_{self.error}")
+        self.every = bool(self.injected)                # on such a page no label outranks another: every rival counts
         matches = {n: field_matches(found, n) for n in GST_FIELDS}
         self.twice = {n for n, m in matches.items() if len(m) > 1}
         self.spans: dict[str, JsonValue | None] = {n: next(iter(m), None) for n, m in matches.items()}
         self.values = {n: v.value if v and not is_abstention(v.value) else None for n, v in self.spans.items()}
         self.rules = run_rules(self.values, self.context, self.cfg.today)
         self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
+        self.looks: dict[str, list[Seg]] = {}                     # what the OCR engine sees in that enlarged part
 
     # ------------------------------------------------------------------------------------------ first look
     @cached_property
     def page_clarity(self) -> float:
         return clarity(self.page)
 
+    @cached_property
+    def left_out(self) -> tuple[str, ...]:
+        """Taxes that Read B shows and Read A does not. Sums without them explain nothing."""
+        return tuple(n for n in ("cgst", "sgst", "igst") if self.values[n] is None
+                     and any(re.search(r"[1-9]", r.norm) for r in evidence(n, None, self.text_segs).rivals))
+
+    @cached_property
+    def words_shown(self) -> bool:
+        e = evidence("amount_in_words", self.values["amount_in_words"], self.text_segs)
+        return e.score == OWN and not e.rivals
+
     def view(self, name: str, value: str | None, rules, tokens: dict | None = None) -> tuple[View, Evidence, Evidence | None]:
         span, kind = self.spans[name], FIELD_TYPE[name]
-        in_text = evidence(name, value, self.text_segs)
-        on_page = evidence(name, value, self.page_segs) if self.page_segs is not None else None
+        in_text = evidence(name, value, self.text_segs, self.every)
+        on_page = evidence(name, value, self.page_segs, self.every) if self.page_segs is not None else None
         tokens = tokens or (belief(self.a, span.start, span.end) if span else belief(self.a, 0, 0))
         where = next((s.value_box for s in (on_page and on_page.spot, on_page and on_page.near) if s), None)
-        rival = bool(in_text.rivals) or bool(on_page and any(not _noise(name, value, r) for r in on_page.rivals))
+        rival = bool(in_text.rivals) or bool(on_page and _real_rivals(name, value, on_page))
         signals = dict(
-            belief=log_odds(tokens["lp_min"]), agree=0.0 if self.b.truncated else in_text.score,
+            belief=log_odds(tokens["lp_min"]), agree=in_text.score if self.complete else 0.0,
             evidence=on_page.score if on_page else nan,
             rivals=float(rival), rule_pass=float(passes(rules, name)), rule_fail=blame(rules).get(name, 0.0),
             crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(self.page, where) if where else self.page_clarity, **tokens)
@@ -213,14 +232,35 @@ class _Sheet:
             hit = evidence(name, value, self.injected).spot is not None and in_text.spot is None
             blocks["injection"] = ["This value appears only in a line that gives instructions to software." if hit else
                                    "The page has a line that gives instructions to software, so this needs a closer look."]
+        if name not in self.aims:
+            spot = on_page and (on_page.spot or on_page.near)
+            label = label_box(name, self.page_segs) if self.page_segs is not None else None
+            self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
+        shown = self.closer(name, value, on_page) if self.complete and in_text.score == OWN and not in_text.rivals else on_page
+        proof = prove(name, Facts(self.complete, in_text, shown, rules, self.left_out if kind == "amount" else (), self.words_shown))
+        signals["proven"] = float(proof.proven)
+        if not proof.proven:
+            blocks["proof"] = [proof.missing]
         view.notes = _doubts(signals, in_text, on_page, rules, name)
         return view, in_text, on_page
+
+    def closer(self, name: str, value: str, on_page: Evidence | None) -> Evidence | None:
+        """The OCR engine may look once more, at the enlarged part of the page, when it missed a number, date or place there.
+
+        This can only complete a proof. It changes no signal and no veto, and so never decides which crops Patram reads again."""
+        look = getattr(self.pipe.witness, "look", None)
+        if look is None or on_page is None or on_page.spot or _real_rivals(name, value, on_page) or FIELD_TYPE[name] not in ("id", "date", "state"):
+            return on_page
+        if name not in self.looks:
+            self.looks[name] = segments_from_words(look(self.crop(name)) or [])
+        again = evidence(name, value, self.looks[name], self.every)
+        return again if again.spot else on_page
 
     def witness_veto(self, name: str, value: str, in_text: Evidence, on_page: Evidence) -> str | None:
         """What the OCR engine sees that no score may outvote. OCR noise on a value it also reads correctly is not a reason."""
         if on_page.slip:
             return f"The page may show one more digit in front: '{on_page.slip.text}'."
-        rivals = [r for r in on_page.rivals if not _noise(name, value, r)]
+        rivals = _real_rivals(name, value, on_page)
         if on_page.score == OWN and rivals:
             return f"Two values stand at this label: '{value}' and '{rivals[0].text}'."
         if on_page.score < OWN and (sure := [r for r in on_page.rivals if r.conf >= self.cfg.witness_sure
@@ -244,12 +284,10 @@ class _Sheet:
                 view.notes = [f"But another reading shows '{in_text.rivals[0].text}' next to this label."]
             return row
         spot = on_page and (on_page.spot or on_page.near)
-        label = label_box(name, self.page_segs) if self.page_segs is not None else None
         row.box = tuple(int(v) for v in spot.value_box) if spot else None
-        self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
         s = view.signals
         row.doubtful = not self.error and (
-            bool(view.blocks) or s["agree"] < OWN or s["rule_fail"] > 0 or not s["evidence"] >= self.cfg.doubt_evidence
+            bool(view.blocks.keys() - {"proof"}) or s["agree"] < OWN or s["rule_fail"] > 0 or not s["evidence"] >= self.cfg.doubt_evidence
             or not s["belief"] >= log_odds(log(self.cfg.doubt_belief)))
         if "rules" in view.blocks:
             row.suggestion = self.suggestion(name, row)
@@ -282,9 +320,11 @@ class _Sheet:
             return False
         broken = {r.rule for r in self.rules if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
         text = evidence(name, crop, self.text_segs)
-        if broken and not (broken == {f"{name}:format"} and text.score == OWN and not text.rivals and not self.b.truncated):
+        if broken and not (broken == {f"{name}:format"} and text.score == OWN and not text.rivals and self.complete):
             return False
         page = evidence(name, crop, self.page_segs)
+        if not _printed(name, crop, self.page_segs) or _printed(name, self.values[name], self.page_segs):
+            return False
         return (page.score == OWN and not page.rivals and page.slip is None
                 and name not in blocked(run_rules({**self.values, name: crop}, self.context, self.cfg.today)))
 
@@ -345,12 +385,14 @@ class _Sheet:
 
         Injection: every instruction line was painted over in the crop, the second read shows this value at its label, the OCR
         engine finds it outside those lines too, and neither shows another value there.
-        A possible extra digit: a rupee sign is printed there, so the "digit" is explained."""
-        clean = (self.masked and on_page is not None and in_text.score == OWN and on_page.score >= UNLABELLED and not in_text.rivals
-                 and all(_noise(name, view.value, r) for r in on_page.rivals))
+        A possible extra digit: a rupee sign is printed there, so the "digit" is explained, unless OCR shows the sign as well."""
+        clean = (self.masked and self.complete and on_page is not None and in_text.score == OWN and on_page.score >= UNLABELLED
+                 and not in_text.rivals and not on_page.rivals)
         if clean and "injection" in view.blocks and "only in" not in view.blocks["injection"][0]:
             del view.blocks["injection"]
-        if on_page and on_page.slip and all(r.text == on_page.slip.text for r in on_page.rivals) and (_rupee(reply, view.value) or in_text.spot and _rupee(in_text.spot.seg.text, view.value)):
+        slip = on_page and on_page.slip
+        if slip and all(r.text == slip.text for r in on_page.rivals) and not _rupee(slip.seg.text, slip.text) \
+                and (_rupee(reply, view.value) or in_text.spot and _rupee(in_text.spot.seg.text, view.value)):
             view.blocks.pop("evidence", None)
 
 
@@ -368,6 +410,25 @@ def _noise(name: str, value: str | None, spot: Spot) -> bool:
         a, b = normalise(name, value), spot.norm
         return len(a.split(".")[0]) == len(b.split(".")[0]) and a[:1].isdigit() == b[:1].isdigit() and _close(value, spot.text)
     return _close(value, spot.norm)
+
+
+def _real_rivals(name: str, value: str | None, on_page: Evidence) -> list[Spot]:
+    """Other values at this label that are not OCR noise. Only one print can be noise: when the OCR engine reads our value
+    correctly in one place, a different value in a second place is a second print, however similar."""
+    return [r for r in on_page.rivals if on_page.score == OWN or not _noise(name, value, r)]
+
+
+def _printed(name: str, value: str | None, segs: Sequence[Seg]) -> bool:
+    """The OCR engine shows exactly these characters. Only case, spaces and separators are ignored, no look-alike letters."""
+    if FIELD_TYPE[name] == "amount":
+        return any(normalise(name, s.text) == normalise(name, value) for s in find_spots(name, segs))
+    def plain(t): return re.sub(r"[\s\-‐-―/.,:]", "", t).casefold()
+    want = plain(value or "")
+    if not want:
+        return False
+    if name.endswith("gstin"):                          # the whole run of characters, so that a longer GSTIN is not a match
+        return any(re.search(r"(?<![a-z0-9])" + r"[\s\-]*".join(want) + r"(?![a-z0-9])", s.text.casefold()) for s in segs)
+    return any(want in plain(s.text) for s in segs)
 
 
 def _fragment(name: str, value: str, text: str) -> bool:

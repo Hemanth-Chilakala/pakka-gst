@@ -13,6 +13,7 @@ from .layout import Word
 
 CONFIG = "v2-eng+hin-psm3-2200"       # part of the cache name: change it when the settings below change
 LONG_SIDE = 2200
+LOOK = "v1-eng-psm6-1800"             # the same for `look`
 
 
 class Witness(Protocol):
@@ -29,10 +30,18 @@ class TesseractWitness:
         self.dir, self.live = Path(cache_dir) if cache_dir else None, live
 
     def words(self, image: Image.Image) -> list[Word] | None:
-        path = self.dir / f"{image_sha(image)}.{CONFIG}.json" if self.dir else None
+        """All words of a page."""
+        return self._cached(image, CONFIG, LONG_SIDE, "eng+hin", 3)
+
+    def look(self, image: Image.Image) -> list[Word] | None:
+        """The words of an enlarged part of a page, read as one block. Codes and dates that fail on the whole page often work here."""
+        return self._cached(image, LOOK, 1800, "eng", 6)
+
+    def _cached(self, image: Image.Image, config: str, *how) -> list[Word] | None:
+        path = self.dir / f"{image_sha(image)}.{config}.json" if self.dir else None
         if path and path.exists():
             return [Word(t, (a, b, c, d), conf, line) for t, a, b, c, d, conf, line in json.loads(path.read_text(encoding="utf-8"))]
-        words = _tesseract(image) if self.live else None
+        words = _tesseract(image, *how) if self.live else None
         if path and words is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(f".{os.getpid()}.tmp")
@@ -42,18 +51,18 @@ class TesseractWitness:
         return words
 
 
-def _tesseract(image: Image.Image) -> list[Word] | None:
+def _tesseract(image: Image.Image, long_side: int, lang: str, psm: int) -> list[Word] | None:
     try:
         import pytesseract
     except ImportError:
         return None
     os.environ.setdefault("OMP_THREAD_LIMIT", "1")      # many pages at once beat many threads per page
     gray = image.convert("L")
-    scale = max(1.0, LONG_SIDE / max(gray.size))
+    scale = max(1.0, long_side / max(gray.size))
     if scale > 1:
         gray = gray.resize((round(gray.width * scale), round(gray.height * scale)), Image.Resampling.BICUBIC)
     try:
-        d = pytesseract.image_to_data(gray, lang="eng+hin", config="--psm 3", output_type=pytesseract.Output.DICT)
+        d = pytesseract.image_to_data(gray, lang=lang, config=f"--psm {psm}", output_type=pytesseract.Output.DICT)
     except (pytesseract.TesseractNotFoundError, pytesseract.TesseractError):
         return None
     out, lines = [], {}

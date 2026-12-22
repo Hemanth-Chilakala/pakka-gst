@@ -6,10 +6,11 @@ segments to its left, and the column header or heading above it.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Sequence
 
-from .layout import Box, Seg
+from .layout import Box, Seg, union
 
 # label key -> what may be printed. When two overlap, the longer text wins.
 _PATTERNS = {
@@ -27,7 +28,7 @@ _PATTERNS = {
     "round_off": r"round(ed|ing)?[\s\-]*off|rounding|\br\s*/\s*off|राउंड\s*ऑफ|पूर्णांक(न)?",
     "total": r"grand\s*total|total\s*(invoice\s*)?(amount|amt|value|payable|due)?(\s*(after|incl\w*|with)\s*(of\s*)?(tax|gst))?"
              r"|(invoice|bill)\s*(total|value|amount|amt)|(amount|amt)\s*(payable|due)|net\s*(amount|amt|payable|total)"
-             r"|amount\s*after\s*tax|कुल(\s*(राशि|योग))?|महायोग",
+             r"|amount\s*after\s*tax|कुल(\s*(राशि|योग))?|महायोग|(कुल\s*)?(देय|भुगतान\s*योग्य)\s*(राशि|रकम)",
     "not_amount": r"(total\s*)?(qty|quantity|items?|pcs|nos)\b|amount\s*paid|paid|advance|received|balance|previous|opening|saved"
                   r"|savings|mrp|hsn(/sac)?|\bsac\b|(पिछला|कुल|शेष|बाकी)?\s*(बकाया|शेष\s*राशि|बाकी)|अग्रिम|मात्रा",
     "rate": r"\brate\b|\bprice\b|gst\s*%|tax\s*%|\brate\s*%",
@@ -52,21 +53,23 @@ _PATTERNS = {
     "seller": r"seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:|विक्रेता|आपूर्तिकर्ता",
     "buyer": r"buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
              r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|क्रेता|खरीदार|ग्राहक",
-    "consignee": r"consignee|ship(ped)?\s*to|deliver(ed|y)?\s*(to|at|address)",
+    "consignee": r"consignee|ship(ped|ping)?\s*(to|address|details)|dispatch(ed)?\s*to|deliver(ed|y)?\s*(to|at|address)",
+    "billing": r"billing\s*(address|details|name)",
     # "Original for Buyer" says who keeps this sheet, not whose details follow. Longer than "buyer", so it wins.
     "copy_mark": r"(original|duplicate|triplicate|quadruplicate|extra|office|(first|second|third|fourth|1st|2nd|3rd|4th)\s*copy)(\s*copy)?\s*[-:(]*\s*"
                  r"(for|to)?\s*(the\s+)?(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)"
                  r"|(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)('?s)?\s*'?\s*copy"
                  r"|copy\s*(for|to|of)\s*(the\s+)?(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)",
     "addressee": r"^\s*m/s\b\.?",
-    "third_party": r"transporter|e[\s\-]*commerce|agent|broker|job\s*worker",
+    "third_party": r"transporter(\s*(name|details|id))?|transport\s*(details|name|gst\w*|id)|e[\s\-]*commerce(\s*operator)?|agent|broker|job\s*worker"
+                   r"|(warehouse|carrier|courier|logistics|principal|branch|godown)\s*(details|address|name)|dispatch(ed)?\s*from",
 }
 _COMPILED = {k: re.compile(p, re.I) for k, p in _PATTERNS.items()}
 AMOUNT_KEYS = frozenset({"taxable", "subtotal", "cgst", "sgst", "igst", "total_tax", "cess", "charge", "discount",
                          "round_off", "total", "not_amount", "rate", "amount"})
 NUMBER_KEYS = frozenset({"invoice_no", "other_no", "gstin", "invoice_date", "date", "other_date", "place_of_supply"})
 DATE_KEYS = frozenset({"invoice_date", "date", "other_date", "invoice_no", "other_no", "gstin", "place_of_supply"})
-PARTY_KEYS = frozenset({"seller", "buyer", "consignee", "third_party", "addressee"})
+PARTY_KEYS = frozenset({"seller", "buyer", "billing", "consignee", "third_party", "addressee"})
 
 
 @lru_cache(maxsize=20_000)
@@ -160,12 +163,71 @@ def _overlap(a: Box, b: Box) -> float:
     return min(a[2], b[2]) - max(a[0], b[0])
 
 
-def party_of(segs: Sequence[Seg], seg: Seg, start: int, box: Box) -> tuple[str | None, Box | None]:
-    """Whose block is this value in: 'seller', 'buyer', 'consignee', 'third_party' (with the heading's box), or (None, None)."""
-    if hit := left_label(segs, seg, start, box, PARTY_KEYS):
-        return hit[:2]
-    whole = seg.box                                    # "GSTIN: 27..." lines up with its heading as a whole
-    heads = [(box[1] - s.box[3], k, s.span_box(a, b)) for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
-             and (same_column(s.box, whole) or abs(s.box[0] - whole[0]) < 2 * (box[3] - box[1]))
-             for k, a, b in classify(s.text, PARTY_KEYS)[-1:]]
-    return min(heads)[1:] if heads else (None, None)
+@dataclass(frozen=True)
+class Heading:
+    role: str                  # a party key, "mixed" (the buyer and another role in one heading) or "unclear"
+    box: Box
+    seg: Seg
+    span: tuple[int, int]
+
+
+def headings(seg: Seg) -> list[Heading]:
+    """The party headings in one piece of text. "Ship To (Buyer)" is one heading with two roles, "Seller     Buyer" is two."""
+    groups: list[list[tuple[str, int, int]]] = []
+    for hit in classify(seg.text, PARTY_KEYS):
+        if groups and re.fullmatch(r"[ ()/&,:\-]{0,3}(and|or)?[ ()/&,:\-]{0,3}", seg.text[groups[-1][-1][2]:hit[1]], re.I):
+            groups[-1].append(hit)
+        else:
+            groups.append([hit])
+    out = []
+    for g in groups:
+        roles, a, b = {k for k, _, _ in g}, g[0][1], g[-1][2]
+        role = g[0][0] if len(roles) == 1 else "unclear" if "seller" in roles else "mixed" if roles & {"buyer", "billing"} else "consignee"
+        out.append(Heading(role, seg.span_box(a, b), seg, (a, b)))
+    return out
+
+
+def _wide(box: Box) -> bool:
+    """A transcript line outside tables: it has an order from left to right, but no positions."""
+    return box[2] - box[0] >= 50_000
+
+
+def party_of(segs: Sequence[Seg], seg: Seg, start: int, box: Box, order: tuple[int, int] = (0, 1), first: int = 0) -> tuple[str | None, Box | None]:
+    """Whose block is this value in: (role, box of its heading), or (None, None) when no heading stands before or above it.
+
+    `order` is (index, count) of this value among its likes in the same text, `first` where its own text starts: OCR and
+    transcripts often join two columns into one line. With several headings side by side the value has to belong to exactly
+    one of them, by position or by order; otherwise the role is "unclear"."""
+    line = box[3] - box[1]
+    if inline := [h for h in headings(seg) if first <= h.span[0] and h.span[1] <= start]:
+        return inline[-1].role, inline[-1].box
+    own_label = bool(classify(seg.text[first:start], frozenset({"gstin"})))
+    row = [s for s in segs if s is not seg and s.box[2] <= box[0] + 1 and same_row(s.box, box)]
+    if row and not first:                              # "Buyer GSTIN |" in the cell before it, but not a whole block at its left
+        s = max(row, key=lambda s: s.box[2])
+        if (hs := headings(s)) and not re.sub(r"[\W_]|gst\s*in|\bgst\b|\bno\b|\bname\b", "", s.text[hs[-1].span[1]:], flags=re.I) \
+                and (not own_label or box[0] - s.box[2] < 3 * line):
+            return hs[-1].role, hs[-1].box
+    a = seg.span_box(first, max(first + 1, start))
+    unit = union([a, box])                             # "GSTIN: 27..." lines up with its heading as a whole
+    above = [h for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * line for h in headings(s)]
+    while above:
+        low = max(above, key=lambda h: h.box[3])
+        row = sorted((h for h in above if h is low or same_row(h.box, low.box)), key=lambda h: (h.box[0], h.span[0]))
+        above = [h for h in above if h not in row]
+        if len(row) > 1 and _wide(low.box):
+            return (row[order[0]].role, _slot(row[order[0]])) if order[1] == len(row) else ("unclear", low.box)
+        near = [h for h in row if _wide(h.box) or _wide(unit) or same_column(h.box, unit) or abs(h.box[0] - unit[0]) < 2 * line]
+        if len(row) > 1 and near:
+            far = sorted((min(abs(h.box[0] - unit[0]), abs(h.box[0] + h.box[2] - unit[0] - unit[2]) / 2), i) for i, h in enumerate(row))
+            if len({h.role for h in row}) == 1 or far[0][0] < 0.5 * far[1][0]:
+                return row[far[0][1]].role, row[far[0][1]].box
+            return "unclear", low.box
+        if near:
+            return near[0].role, near[0].box
+    return None, None
+
+
+def _slot(h: Heading) -> Box:
+    """Tells two headings in one transcript line apart, since both have the box of the whole line."""
+    return (h.box[0] + h.span[0], h.box[1], h.box[2], h.box[3])

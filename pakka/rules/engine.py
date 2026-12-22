@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable, Mapping
 
 from ..types import RuleOutcome as Outcome
@@ -28,7 +28,7 @@ GST_RATES = tuple(Decimal(r) for r in ("0", "0.1", "0.25", "1", "1.5", "3", "5",
 MAIN_RATES = frozenset(Decimal(r) for r in ("0.25", "1.5", "3", "5", "18"))      # usual before and after the change
 REFORM = date(2025, 9, 22)
 GST_START = date(2017, 7, 1)
-PAISE = Decimal("0.02")
+PAISA, PAISE = Decimal("0.01"), Decimal("0.02")
 RUPEE = Decimal("1.00")
 
 
@@ -41,6 +41,7 @@ class RuleResult:
     hard: bool = True          # a hard FAIL blocks automatic acceptance
     informative: bool = False  # a PASS is real evidence that the characters are right
     unresolved: bool = False   # not proven wrong, but unexplained: a person must look
+    loose: tuple[str, ...] = ()     # fields whose last digits a PASS does not settle, because sums allow for rounding
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class Adjustment:
     kind: str = "charge"            # charge, discount, cess or round_off
     outside: bool | None = None     # printed after the taxable value, so it comes on top; None: cannot tell
     either_sign: bool = False       # a round-off printed without a sign
+    explicit: bool = False          # printed with "Add" or "Less": it certainly belongs in the sum
 
 
 @dataclass(frozen=True)
@@ -201,6 +203,17 @@ def _extras(ev: Evidence | None) -> list[set[Decimal]]:
     return [{x + f for x in o for f in fixed} for o in options]
 
 
+def _halves(v) -> bool:
+    """CGST and SGST are the same to the paisa, or not both there."""
+    c, s = parse_amount(v.get("cgst")), parse_amount(v.get("sgst"))
+    return c == s or c is None or s is None
+
+
+def _loose_rate(v, fields: tuple[str, ...], gap: Decimal) -> tuple[str, ...]:
+    """A rate settles the tax to the paisa when only the rounding of each tax remains. It never settles the paise of the taxable value."""
+    return fields[:1] if gap <= PAISA / 2 * (len(fields) - 1) and _halves(v) else fields
+
+
 def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
     name = "taxable_x_rate"
     base, tax = parse_amount(v.get("taxable_value")), _tax(v)
@@ -208,6 +221,9 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
         return RuleResult(name, Outcome.UNAVAILABLE)
     amount, tax_fields = tax
     fields = ("taxable_value",) + tax_fields
+    if amount == 0 and ev and any(ev.printed_rates) and not (ev.nil_rated or ev.special_supply or ev.composition or ev.reverse_charge):
+        return RuleResult(name, Outcome.NOT_APPLICABLE, fields, f"A tax rate of {max(ev.printed_rates).normalize():f}% is printed, but the tax is zero.",
+                          unresolved=True)
     if amount == 0 or (ev and ev.tax_inclusive):
         return RuleResult(name, Outcome.NOT_APPLICABLE, fields)
     usual, lines = usual_rates(parse_date(v.get("invoice_date"))), ev.line_amounts if ev else ()
@@ -219,7 +235,8 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
         want = sum(a * r / 100 for a, r in zip(lines, ev.line_rates))
         r = _compare(name, fields, amount, want, tight, f"The rates printed on the lines give a tax of {_money(want)}, "
                      f"but the tax shown is {_money(amount)}.")
-        return unusual if r.outcome is Outcome.PASS and not set(ev.line_rates) <= usual | {Decimal(0)} else r
+        loose = () if amount == want.quantize(PAISA, ROUND_HALF_UP) and sum(lines) == base and _halves(v) else fields
+        return unusual if r.outcome is Outcome.PASS and not set(ev.line_rates) <= usual | {Decimal(0)} else replace(r, loose=loose)
 
     if amount > base * max(GST_RATES) / 100 + RUPEE:
         return RuleResult(name, Outcome.FAIL, fields, f"The tax is {amount / base * 100:.0f}% of the taxable value. No GST rate "
@@ -232,7 +249,7 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
         want = min((min(max(amount, low * b / 100), high * b / 100) for b in {base, base + after} if b > 0), key=lambda w: abs(w - amount))
         gap = abs(want - amount)
         if low == high and gap <= tight:
-            return RuleResult(name, Outcome.PASS, fields, informative=True) if low in usual else unusual
+            return RuleResult(name, Outcome.PASS, fields, informative=True, loose=_loose_rate(v, fields, gap)) if low in usual else unusual
         if gap <= tight:
             return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "Several tax rates are mixed on this bill.")
         rates = f"{low.normalize():f}%" if low == high else f"{low.normalize():f}% to {high.normalize():f}%"
@@ -243,9 +260,11 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
         return r
     fits = [r for r in GST_RATES if r and abs(amount - base * r / 100) <= tight]
     if fits:
-        return RuleResult(name, Outcome.PASS, fields, informative=True) if set(fits) & usual else unusual
+        gap = min(abs(amount - base * r / 100) for r in fits)
+        return RuleResult(name, Outcome.PASS, fields, informative=True, loose=_loose_rate(v, fields, gap)) if set(fits) & usual else unusual
+    # Several items can have several rates, and many bills do not print them. One item cannot.
     return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "No single tax rate gives this tax, and no printed rate was read that explains it.",
-                      unresolved=True)
+                      unresolved=len(lines) < 2)
 
 
 def lines_sum(v, ev: Evidence | None) -> RuleResult:
@@ -255,12 +274,12 @@ def lines_sum(v, ev: Evidence | None) -> RuleResult:
         return RuleResult(name, Outcome.UNAVAILABLE, f)
     got, tight = sum(ev.line_amounts), Decimal("0.01") * len(ev.line_amounts)
     if abs(got - base) <= tight:
-        return RuleResult(name, Outcome.PASS, f, informative=True)
+        return RuleResult(name, Outcome.PASS, f, informative=True, loose=() if got == base else f)
     # Between the lines and the taxable value lie the adjustments printed before it.
     free = [a for a in ev.adjustments if a.kind in ("charge", "discount")]
     for part in ([a for a in free if not a.outside], free):
-        if part and abs(got + sum(a.amount for a in part) - base) <= tight:
-            return RuleResult(name, Outcome.PASS, f, informative=True)
+        if part and (gap := abs(got + sum(a.amount for a in part) - base)) <= tight:
+            return RuleResult(name, Outcome.PASS, f, informative=True, loose=f if gap else ())
     total = parse_amount(v.get("total"))
     if ev.tax_inclusive or ev.unknown_charges or ev.line_discounts or not ev.lines_taxable or (total is not None and abs(got - total) < RUPEE):
         return RuleResult(name, Outcome.NOT_APPLICABLE, f, "The line amounts include tax, discount or charges.")
@@ -270,6 +289,9 @@ def lines_sum(v, ev: Evidence | None) -> RuleResult:
 def parts_sum(v, ev: Evidence | None) -> RuleResult:
     name = "parts_sum"
     base, total, tax = parse_amount(v.get("taxable_value")), parse_amount(v.get("total")), _tax(v)
+    untaxed = ev is not None and (ev.composition or ev.special_supply or ev.nil_rated) and not any(ev.printed_rates)
+    if tax is None and untaxed and not any(v.get(k) for k in ("cgst", "sgst", "igst")):
+        tax = Decimal(0), ()                            # the bill says why there is no tax
     if base is None or total is None or tax is None:
         return RuleResult(name, Outcome.UNAVAILABLE)
     amount, tax_fields = tax
@@ -280,12 +302,20 @@ def parts_sum(v, ev: Evidence | None) -> RuleResult:
     if whole and not printed_off:
         tight = Decimal("0.50")
     options = _extras(ev)
-    if min(abs(total - want - x) for x in options[0]) <= tight:
+    def loose(gap: Decimal) -> tuple[str, ...]:
+        """A total rounded to the rupee is settled by the sum, but the paise of its parts are not."""
+        return () if gap == 0 else fields if not whole or printed_off else fields[:-1]
+
+    if (gap := min(abs(total - want - x) for x in options[0])) <= tight:
         if ev and ev.unknown_charges:
             return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "The sum works, but a printed charge was not read.")
-        return RuleResult(name, Outcome.PASS, fields, informative=True)
+        return RuleResult(name, Outcome.PASS, fields, informative=True, loose=loose(gap))
+    if ev and ev.reverse_charge and (gap := min(abs(total - base - x) for x in options[0])) <= tight:
+        return RuleResult(name, Outcome.PASS, ("taxable_value", "total"), "The tax is payable by the buyer (reverse charge), so it is not in the total.",
+                          informative=True, loose=tuple(f for f in loose(gap) if f not in tax_fields))
     if any(abs(total - want - x) <= tight for o in options[1:] for x in o):
-        return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "The sum works only if the printed charges are placed differently.")
+        return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "The sum works only if a printed charge or discount is left out or placed differently.",
+                          unresolved=any(a.explicit and a.outside for a in ev.adjustments))
     if ev and ev.reverse_charge and any(abs(total - base - x) <= tight for o in options for x in o):
         return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "The tax is payable by the buyer (reverse charge), so it is not in the total.")
     message = f"Taxable value plus tax is {_money(want)}, but the total shown is {_money(total)}."
@@ -364,15 +394,12 @@ def run_rules(values: Mapping[str, str | None], evidence: Evidence | None = None
               today: date | None = None) -> list[RuleResult]:
     """`evidence=None` means the second read is missing: sums that need context become unavailable."""
     ev = evidence
-    out = [*gstin_rules("supplier_gstin", values.get("supplier_gstin")),
+    return [*gstin_rules("supplier_gstin", values.get("supplier_gstin")),
            *gstin_rules("buyer_gstin", values.get("buyer_gstin")),
            gstins_differ(values), tax_type(values, ev), composition_tax(values, ev), cgst_equals_sgst(values),
            rate_times_taxable(values, ev), lines_sum(values, ev), parts_sum(values, ev), words_equal_figures(values),
            date_valid(values, today), place_consistent(values), invoice_no_format(values),
            *(amount_format(k, values.get(k)) for k in AMOUNTS)]
-    # An unexplained sum touches several figures. Those that another independent check supports are not the odd ones out.
-    return [replace(r, fields=tuple(f for f in r.fields if not passes(out, f))) if r.unresolved and r.rule in ("parts_sum", "taxable_x_rate")
-            else r for r in out]
 
 
 def passes(results: Iterable[RuleResult], name: str) -> int:

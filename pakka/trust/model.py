@@ -70,7 +70,7 @@ FEATURES = {
     "crop_changed": Feature("crop", 0.0, 1.0, -1),      # the value was replaced after the crop re-read
     "clarity": Feature("quality", 0.0, 1.0, +1),        # sharp, dark strokes at the value
 }
-BLOCK_GROUPS = ("output", "belief", "rules", "agreement", "evidence", "crop", "injection")
+BLOCK_GROUPS = ("output", "belief", "rules", "agreement", "evidence", "crop", "injection", "proof")       # "proof": see proof.py
 
 
 @dataclass(frozen=True)
@@ -261,6 +261,8 @@ class _Counter:
 
 def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, target: float, k: int, bet: float = 1.0) -> float:
     """Log of the product in the module docstring."""
+    if not 0 < bet <= 1:                                # also refuses nan
+        raise ValueError(f"a bet must be above 0 and at most 1, not {bet}")
     if len(accepted) and (accepted.max() > k + 1e-9 or (unsafe > accepted + 1e-9).any()):
         raise ValueError("a bill has more accepted fields than K")
     # The same factor, written so that a fully wrong bill (A = W = K, bet 1) gives exactly zero for every target.
@@ -348,6 +350,8 @@ def certify(model: TrustModel, plan: Plan, rows: Iterable[FieldRow]) -> Certific
     cert = Certificate(plan.target, plan.alpha, len({cluster_of(r) for r in rows}))
     if list(plan.thresholds) != sorted(plan.thresholds, reverse=True):
         raise ValueError("thresholds must go from strict to loose")
+    if plan.bets and len(plan.bets) != len(plan.thresholds):
+        raise ValueError(f"{len(plan.thresholds)} thresholds but {len(plan.bets)} bets")
     for t, bet in zip(plan.thresholds, plan.bets or [1.0] * len(plan.thresholds)):
         a, w = count(t)
         e, need = log_evidence(a, w, plan.target, plan.k, bet), log(1 / plan.alpha)

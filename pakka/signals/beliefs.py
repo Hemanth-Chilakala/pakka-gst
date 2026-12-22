@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from math import exp, isnan, log, nan
+from math import exp, isfinite, isnan, log, nan
 
 from ..types import Generation
 
@@ -114,11 +114,10 @@ def _key(text: str) -> str:
 
 
 def field_matches(values: list[JsonValue], name: str) -> list[JsonValue]:
-    """Every value that could be this field, also when the model grouped or spelled the key a little differently.
+    """The values under this key at the top level of the answer, however the key is spelled ("Invoice No", "invoice_no").
 
-    The key itself at the top level comes first. More than one match is ambiguous: do not trust either."""
-    hits = [v for v in values if _key("_".join(v.path)) == name or (v.path and _key(v.path[-1]) == name)]
-    return sorted(hits, key=lambda v: v.path != (name,))
+    A key inside another object is something else: the total of an item line is not the total of the bill."""
+    return [v for v in values if len(v.path) == 1 and _key(v.path[0]) == name]
 
 
 def field_value(values: list[JsonValue], name: str) -> JsonValue | None:
@@ -169,7 +168,7 @@ def belief(gen: Generation, start: int, end: int) -> dict[str, float]:
 
 def _known(lp) -> bool:
     """A usable log-probability. Tiny positive values are rounding; anything else above zero is not a probability."""
-    return lp is not None and not isnan(lp) and lp <= 1e-3
+    return lp is not None and isfinite(lp) and lp <= 1e-3
 
 
 def log_odds(lp: float) -> float:

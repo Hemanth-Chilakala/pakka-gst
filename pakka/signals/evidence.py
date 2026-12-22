@@ -24,11 +24,12 @@ from typing import Sequence
 
 from ..rules import checksum_ok, format_ok, parse_amount, parse_amount_words, parse_state
 from ..rules.gstin import clean_gstin
-from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, PARTY_KEYS, above_label, classify, left_label, party_of, same_column, same_row, total_rank
+from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, PARTY_KEYS, above_label, classify, headings, left_label, party_of, same_column, same_row, total_rank
 from .layout import Box, Seg, union
 from .normalise import _COMPANY, FIELD_TYPE, normalise
 
 OWN, UNLABELLED, OTHER = 1.0, 0.6, 0.3
+BUYER_ROLES = frozenset({"buyer", "billing", "mixed"})
 PARTIAL = 0.29           # only part of a longer printed name
 
 
@@ -81,20 +82,34 @@ _NUMBER_WORD = re.compile(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|
                           r"|(twen|thir|for|four|fif|six|seven|eigh|nine)ty|hundred|thousand|lakhs?|lacs?|crores?|million|zero)\b", re.I)
 
 
-def signed(text: str, m: re.Match) -> tuple[int, int, int]:
-    """(start, end, sign) of an AMOUNT match with its minus or brackets: "-1000", "(1000)", "(-) 1000".
+_MARK = r"(?P<cur>₹|रु\.?|\bRs\.?|\bINR|[$€£¥]|\b(?:USD|EUR|GBP|AED)\b)?"
+_BEFORE = re.compile(r"(?P<open>\(\s*)?(?P<dash>\(\s*[-−–]\s*\)|[-−–])?(?P<gap>\s*)" + _MARK + r"\s*(?P<late>[-−–])?(?P<gap2>\s*)$", re.I)
+_FOREIGN = re.compile(r"[$€£¥]|USD|EUR|GBP|AED", re.I)
+_FOREIGN_AFTER = re.compile(r"\s*([$€£¥]|(?:USD|EUR|GBP|AED)\b)", re.I)
 
-    ":-" and a dash with a space on each side are separators, as in "Total :- 1,180.00"."""
+
+def signed(text: str, m: re.Match) -> tuple[int, int, int]:
+    """(start, end, sign) of an AMOUNT match with its minus, brackets and foreign currency: "-1000", "(1000)", "(-) 1000".
+
+    ":-" is a separator, as in "Total :- 1,180.00". The sign is 0 when a dash with a space behind it could be a minus or a
+    separator ("Total - 1000"): such an amount is not readable for certain."""
     a, b = m.span(1)
-    before, after = text[:a], text[b:]
-    if (p := re.search(r"\(\s*" + _CURRENCY + "$", before, re.I)) and (q := re.match(r"\s*(/-)?\s*\)", after)):
-        return p.start(), b + q.end(), -1
-    if p := re.search(r"\(\s*[-−]\s*\)\s*" + _CURRENCY + "$", before, re.I):
-        return p.start(), b, -1
-    p = re.search(r"[-−–](?:₹|Rs\.?|INR)?$|[-−–](?:₹|Rs\.?|INR)\s$", before, re.I)
-    if p and not re.search(r"[:\w]$", re.sub(r"(₹|Rs\.?|INR)\s*$", "", before[:p.start()], flags=re.I)):
-        return p.start(), b, -1
-    return a, b, 1
+    p = _BEFORE.search(text[:a])
+    if (c := _FOREIGN_AFTER.match(text[b:])):
+        b += c.end()
+    start = p.start("cur") if p["cur"] and _FOREIGN.fullmatch(p["cur"]) else a
+    if p["open"] and (q := re.match(r"\s*(/-)?\s*\)", text[b:])):
+        return p.start("open"), b + q.end(), -1
+    which = "late" if p["late"] else "dash"
+    if not p[which]:
+        return start, b, 1
+    at, space = p.start(which), p["gap2" if p["late"] else "gap"]
+    if p[which].startswith("("):
+        return at, b, -1
+    before = text[:at].rstrip() if p["late"] else text[:at]
+    if before.endswith(":") or before[-1:].isalnum() and not p["late"]:      # ":-", or a dash inside a word
+        return start, b, 1
+    return min(at, start), b, 0 if space else -1
 
 
 _TO_DIGIT = str.maketrans("OQDILZSGB", "000112568")
@@ -136,10 +151,13 @@ def amount_label(segs, seg, a, box):
     return lk, left, True
 
 
-def find_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
+def find_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[Spot]:
+    """Places where a value of this field's kind is printed. `every`: labels of the same kind do not outrank each other."""
     kind = FIELD_TYPE.get(field, "text")
     if kind == "amount":
-        return _amount_spots(field, segs)
+        return _amount_spots(field, segs, every)
+    if kind == "name":
+        return _seller_names(segs) if field == "supplier_name" else []
     if kind == "words":
         return _word_spots(segs)
     if kind == "state":
@@ -149,7 +167,10 @@ def find_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
     rx = {"gstin": _GSTIN, "date": _DATE, "id": _ID}[kind]
     out = []
     for seg in segs:
-        for m in rx.finditer(seg.text.upper() if kind == "gstin" else _dashes(seg.text) if kind == "id" else seg.text):
+        matches = list(rx.finditer(seg.text.upper() if kind == "gstin" else _dashes(seg.text) if kind == "id" else seg.text))
+        if kind == "gstin":
+            matches = [m for m in matches if _gstin_like(clean_gstin(m[0]))]
+        for nth, m in enumerate(matches):
             a, b = _whole_id(seg.text, *m.span()) if kind == "id" else m.span()
             text = seg.text[a:b]
             norm = normalise(field, text)
@@ -159,7 +180,7 @@ def find_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
                     continue
             box = seg.span_box(a, b)
             if kind == "gstin":
-                label, lab_box = party_of(segs, seg, a, box)
+                label, lab_box = party_of(segs, seg, a, box, (nth, len(matches)), matches[nth - 1].end() if nth else 0)
                 score = UNLABELLED                     # settled below, for both parties together
             else:
                 keys = DATE_KEYS if kind == "date" else NUMBER_KEYS
@@ -170,10 +191,10 @@ def find_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
                 score = OWN if label in own else OTHER if label else UNLABELLED
             out.append(Spot(text, norm, score, label, union([box, lab_box]) if lab_box else box, box, seg, (a, b), lab_box))
     if kind == "gstin":
-        _settle_parties(field, out)
+        _settle_parties(field, out, segs)
         return out
     _keep_nearest(out)
-    if kind == "date":
+    if kind == "date" and not every:
         _settle_bare_dates(out, segs)
     return out
 
@@ -188,7 +209,11 @@ def _whole_id(text: str, a: int, b: int) -> tuple[int, int]:
     if m := re.search(r"(?:^|[:.#\-])\s*([A-Z]{1,8})\s+$", text[:a]):
         if not classify(text[m.start(1):b], NUMBER_KEYS):
             a = m.start(1)
-    if m := re.match(r"\s*/\s*\w[\w/\-]*", text[b:]):
+    if m := re.search(r"[A-Za-z0-9]{1,8}(\s*[/\-]\s*[A-Za-z0-9]{1,8})*\s*[/\-]\s*$", _dashes(text)[:a]):       # "AB - 001"
+        hits = classify(text[:a], NUMBER_KEYS)
+        if (not hits or hits[-1][2] <= m.start()) and not re.search(r"\w$", text[:m.start()]):
+            a = m.start()
+    if m := re.match(r"\s*/\s*\w[\w/\-]*|\s-\s\w*\d[\w/\-]*|\s+(or|and|&)\s+\w*\d[\w/\-]*", _dashes(text)[b:], re.I):
         b += m.end()
     return a, b
 
@@ -228,14 +253,17 @@ def _settle_bare_dates(spots: list[Spot], segs: Sequence[Seg]) -> None:
             s.score = UNLABELLED
 
 
-def _settle_parties(field: str, spots: list[Spot]) -> None:
-    """Whose GSTIN is it? Decided for both parties together, from headings only, never from the order on the page.
+def _settle_parties(field: str, spots: list[Spot], segs: Sequence[Seg]) -> None:
+    """Whose GSTIN is it? Decided for all GSTINs of the page together. The role is given only if there is exactly one way.
 
-    A heading names the GSTIN nearest to it. A GSTIN without a heading is the supplier's in two cases: it is the only one
-    on the page, or the buyer's is named and it is the only one left. Otherwise the roles stay open."""
+    A heading names the GSTIN nearest to it. The buyer is the one GSTIN that stands under "Buyer", "Bill to" or "Billing
+    address". The supplier is the one GSTIN under a heading of its own or, as on most bills, in the letterhead: in the upper
+    part of the page with no heading above it. Transporter, consignee and shipping blocks are roles of their own, and
+    whatever is left over is never given to the supplier just because it is left over."""
+    never_headed = {id(s) for s in spots if not s.label}
     named: dict[tuple, list[Spot]] = {}
     for s in spots:
-        if s.label_box and _entity(s, spots) is not None:
+        if s.label_box and s.label != "unclear" and _entity(s, spots) is not None:
             named.setdefault((s.label, s.label_box), []).append(s)
     for group in named.values():
         group.sort(key=lambda s: (_gap(s.label_box, s.value_box), s.value_box[1], s.value_box[0], s.span[0]))
@@ -245,28 +273,37 @@ def _settle_parties(field: str, spots: list[Spot]) -> None:
                 s.box = s.value_box
     # "M/s" usually opens the customer's address, but some suppliers put it before their own name. It names the buyer only
     # when nothing else does and another GSTIN without a heading stands above it.
-    explicit = any(s.label == "buyer" for s in spots)
+    explicit = any(s.label in BUYER_ROLES for s in spots)
     tops = [s.box[1] for s in spots if not s.label and _entity(s, spots) is not None]
     for s in spots:
         if s.label == "addressee":
-            s.label = "buyer" if not explicit and tops and min(tops) < s.box[1] else None
+            above = tops and min(tops) < s.box[1]
+            s.label = "buyer" if not explicit and above else None
+            if not above:
+                never_headed.add(id(s))
     roles: dict[str, set] = {}
-    loose = {_entity(s, spots) for s in spots if not s.label}
+    top, bottom = min((s.box[1] for s in segs), default=0), max((s.box[3] for s in segs), default=1)
     for s in spots:
         if (who := _entity(s, spots)) is not None:
-            roles.setdefault(who, set()).update([s.label] if s.label else [])
-    bare = [w for w, r in roles.items() if w in loose and not r & {"seller", "buyer"}]
-    buyers, sellers = ([w for w, r in roles.items() if k in r] for k in ("buyer", "seller"))
-    if len(bare) == 1 and not sellers and (buyers or len(roles) == 1):
-        roles[bare[0]] = {"seller"}
-    own = "seller" if field.startswith("supplier") else "buyer"
+            head = id(s) in never_headed and (segs[0].words is None or s.box[1] < top + 0.5 * (bottom - top))
+            roles.setdefault(who, set()).add(s.label or ("letterhead" if head else "open"))
+    buyers = [w for w, r in roles.items() if r & BUYER_ROLES]
+    sellers = [w for w, r in roles.items() if "seller" in r]
+    sellers = sellers or [w for w, r in roles.items() if "letterhead" in r and not r & BUYER_ROLES]
+    # A GSTIN between two headings could be either party's. One without a heading could still be the supplier's.
+    unclear = any(r <= {"unclear", "open"} and "unclear" in r for r in roles.values())
+    loose = any(r <= {"letterhead", "open"} for w, r in roles.items() if w not in sellers)
+    role_of: dict[str, str] = {}
+    if len(sellers) == 1 and sellers[0] not in buyers and not unclear and not loose:
+        role_of[sellers[0]] = "seller"
+    if len(buyers) == 1 and buyers[0] not in sellers and not unclear:
+        role_of[buyers[0]] = "buyer"
+    own, other = ("seller", "buyer") if field.startswith("supplier") else ("buyer", "seller")
     for s in spots:
-        r = roles.get(_entity(s, spots), set())
-        # Named as both parties somewhere on the page: open.
-        s.score = OWN if own in r and not {"seller", "buyer"} <= r else UNLABELLED if not r or {"seller", "buyer"} <= r else OTHER
-        if own == "buyer" and r == {"consignee"}:
-            s.score = UNLABELLED
-        s.label = s.label or (next(iter(sorted(r))) if r else "none")
+        who = _entity(s, spots)
+        r, role = roles.get(who, {"open"}), role_of.get(who)
+        s.score = OWN if role == own else OTHER if role == other or r <= {"third_party", "consignee"} else UNLABELLED
+        s.label = role or s.label or "none"
 
 
 def _entity(s: Spot, spots: list[Spot]) -> str | None:
@@ -281,9 +318,10 @@ _OLD_DEBT = re.compile(r"previous|opening|balance|advance|\bold\b|बकाय�
 _DUE = re.compile(r"payable|due", re.I)
 
 
-def _amount_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
+def _amount_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[Spot]:
     own = {"taxable_value": "taxable"}.get(field, field)
     out, rank, due = [], {}, {}
+    credit = any(re.search(r"credit\s*note", s.text, re.I) for s in segs)
     for seg in segs:
         for m in AMOUNT.finditer(seg.text):
             a, b, sign = signed(seg.text, m)
@@ -295,7 +333,12 @@ def _amount_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
             if label == "rate":
                 continue
             score = (OWN if strong else UNLABELLED) if label == own else UNLABELLED if label in (None, "amount") else OTHER
-            spot = Spot(seg.text[a:b], normalise(field, str(sign * value)), score, label,
+            if sign == 0 and seg.words is not None:   # OCR sees many stray dashes; only on a credit note they matter
+                sign = -1 if credit else 1
+            foreign = _FOREIGN.search(seg.text[a:b])
+            # A sign that cannot be told, or another currency, equals no plain amount.
+            norm = f"{foreign[0].upper()} {value}" if foreign else f"? {value}" if sign == 0 else normalise(field, str(sign * value))
+            spot = Spot(seg.text[a:b], norm, score, label,
                         union([box, hit[1]]) if hit else box, box, seg, (a, b))
             rank[id(spot)], due[id(spot)] = (total_rank(hit[2]), hit[2]) if hit and label == "total" else (0, "")
             out.append(spot)
@@ -303,7 +346,7 @@ def _amount_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
         for s in out:                                  # "Sub total" is the taxable value when no other label says so
             if s.label == "subtotal":
                 s.score = OWN
-    if field == "total":                               # "Grand Total" beats "Total payable", which beats a bare "Total"
+    if field == "total" and not every:                 # "Grand Total" beats "Total payable", which beats a bare "Total"
         if any(k == "not_amount" and _OLD_DEBT.search(s.text) for s in segs for k, _, _ in classify(s.text, AMOUNT_KEYS)):
             for s in out:                              # with an old balance on the bill, "Total due" is not this bill's total
                 if s.label == "total" and rank[id(s)] == 2 and _DUE.search(due[id(s)]):
@@ -402,11 +445,68 @@ _LEGAL = {"pvt", "ltd", "llp", "inc", "co", "corp", "bros", "plc", "opc", "huf"}
 _BEFORE_NAME = {"for", "from", "by", "s", "to", "name", "messrs"}      # "For Asha Traders", "M/s Asha Traders", "Sold by Asha Traders"
 
 
+_TITLE = frozenset("tax invoice bill of supply cash credit debit memo note retail original duplicate triplicate copy for recipient buyer transporter "
+                   "supplier gst estimate quotation proforma pro forma challan delivery receipt voucher statement sales order e way eway computer "
+                   "generated कर बीजक चालान बिल इनवॉइस टैक्स मूल प्रति रसीद नकद".split())
+
+
+def is_title(text: str) -> bool:
+    """"TAX INVOICE", "Bill of Supply (Original for Recipient)": the kind of document, never a name."""
+    words = re.findall(r"[\w\u0900-\u097f]+", text.casefold())
+    return bool(words) and all(w in _TITLE for w in words)
+
+
+_SIGNS = re.compile(r"auth|sign|propr|partner|manager|director|हस्ताक्षर", re.I)
+
+
+def _signs_for(segs: Sequence[Seg], seg: Seg, start: int, box: Box) -> bool:
+    """"For Asha Traders", with the signature below it: whoever signs the bill is the supplier."""
+    if not re.search(r"^\W*for\b\W*(m/s\.?\s*)?$", seg.text[:start], re.I):
+        return False
+    line = box[3] - box[1]
+    return any(_SIGNS.search(s.text) and not classify(s.text, PARTY_KEYS) and -line < s.box[1] - box[3] < 8 * line for s in segs if s is not seg)
+
+
+def _seller_names(segs: Sequence[Seg]) -> list[Spot]:
+    """The text at every "Supplier:" or "Sold by" heading."""
+    out = []
+    for seg in segs:
+        heads = headings(seg)
+        for n, h in enumerate(heads):
+            if h.role != "seller":
+                continue
+            stop = heads[n + 1].span[0] if n + 1 < len(heads) else len(seg.text)
+            at, b, where = h.span[1], stop, seg
+            if not re.search(r"\w", seg.text[at:b]) and len(heads) == 1:
+                below = [s for s in segs if s is not seg and same_column(s.box, h.box) and 0 <= s.box[1] - h.box[3] + 0.4 * (h.box[3] - h.box[1])
+                         < 1.5 * (h.box[3] - h.box[1])]
+                if not below:
+                    continue
+                where = min(below, key=lambda s: (s.box[1], s.box[0]))
+                at, b = 0, len(where.text)
+            text = re.split(r"[,|(;]", where.text[at:b].strip(" :-.|/)"))[0].strip()
+            if sum(c.isalpha() for c in text) >= 3 and not classify(text, NUMBER_KEYS) and not re.search(r"\d{3}", text) and not is_title(text):
+                box = where.span_box(at, b)
+                out.append(Spot(text, normalise("supplier_name", text), OWN, "seller", box, box, where, (at, b), h.box))
+    return out
+
+
+def _in_letterhead(segs: Sequence[Seg], box: Box) -> bool:
+    """The text stands above the supplier's own GSTIN, with no other party's heading between the two."""
+    for g in find_spots("supplier_gstin", segs):
+        if g.score == OWN and box[1] <= g.value_box[3]:
+            between = [h for s in segs for h in headings(s) if h.role not in ("seller", "addressee") and box[1] <= h.box[1] < g.value_box[1]
+                       and (same_column(h.box, box) or same_column(h.box, g.value_box))]
+            if not between:
+                return True
+    return False
+
+
 def _name_spots(want: str, text: str, following: str = "") -> list[tuple[int, int, bool]]:
     """(start, end, whole) for each place where the name's words stand in the text, in order.
 
     Whole means that nothing beside it belongs to the name: the line ends there, or a comma, bracket or label does."""
-    tokens = [(_COMPANY.get(w := unicodedata.normalize("NFKC", m[0]).casefold(), w), *m.span()) for m in re.finditer(r"[^\W_]+|&", text)]
+    tokens = [(_COMPANY.get(w := unicodedata.normalize("NFKC", m[0]).casefold(), w), *m.span()) for m in re.finditer(r"(?:[^\W_]|[\u0900-\u0963])+|&", text)]
     goal, out = want.split(), []
     for i in range(len(tokens) - len(goal) + 1):
         if [t[0] for t in tokens[i:i + len(goal)]] != goal:
@@ -488,10 +588,10 @@ def _text_spot(field, segs, seg, text, a, b, box=None) -> Spot:
     box = box or seg.span_box(a, b)
     kind = FIELD_TYPE.get(field, "text")
     if kind == "name":
-        label, _ = party_of(segs, seg, a, box)
-        top, bottom = min(s.box[1] for s in segs), max(s.box[3] for s in segs)
-        head = box[1] - top < 0.35 * (bottom - top)
-        score = OWN if label == "seller" or (label is None and head) else UNLABELLED if label is None else OTHER
+        label = "seller" if _signs_for(segs, seg, a, box) else party_of(segs, seg, a, box)[0]
+        if label in (None, "addressee"):
+            label = "seller" if _in_letterhead(segs, box) else None
+        score = OWN if label == "seller" else UNLABELLED if label in (None, "unclear") else OTHER
         return Spot(text[a:b], normalise(field, text[a:b]), score, label, box, box, seg, (a, b))
     if kind == "id":
         reach = 2.5 * (box[3] - box[1]) if seg.words is not None else 3
@@ -516,12 +616,16 @@ def _similar(field: str, want: str, spots: Sequence[Spot], segs: Sequence[Seg]) 
     return best, where
 
 
-def evidence(field: str, value: str | None, segs: Sequence[Seg]) -> Evidence:
-    """Where one source shows `value`, how well the label fits, and which other values compete with it."""
-    spots = find_spots(field, segs)
+def evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool = False) -> Evidence:
+    """Where one source shows `value`, how well the label fits, and which other values compete with it.
+
+    `every`: count each value at a label of this kind as a competitor, also at a label that another one outranks."""
+    spots = find_spots(field, segs, every)
     want = normalise(field, value) if value else ""
     mine = [s for s in spots if want and s.norm == want]
     kind = FIELD_TYPE.get(field, "text")
+    if kind == "name" and value and is_title(value):
+        return Evidence(0.0)
     if want and kind in ("id", "name", "text"):
         found = find_text(field, value, segs)
         if kind == "id":                               # "001" inside a printed "INV 001" is another number
@@ -549,6 +653,8 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg]) -> Evidence:
         return s is not slip and any(m.seg is s.seg and m.span[0] < s.span[1] and s.span[0] < m.span[1] for m in mine)
 
     rest = [s for s in spots if s.norm and s.norm != want and not overlaps(s)]
+    if kind == "name":                                 # "Asha Traders Pune" is no other name, and OCR garbles large print
+        rest = [s for s in rest if f" {want} " not in f" {s.norm} " and SequenceMatcher(None, s.norm, want, autojunk=False).ratio() < 0.8]
     rivals = tuple(s for s in rest if s.score == OWN and _plausible(kind, s))
     if mine and field in ("taxable_value", "cgst", "sgst", "igst") and len(rivals) > 1 \
             and want in {normalise(field, str(sum(Decimal(n) for n in ns))) for ns in ([s.norm for s in rivals], {s.norm for s in rivals})}:
@@ -569,10 +675,10 @@ def _plausible(kind: str, s: Spot) -> bool:
     if kind == "gstin":
         return s.seg.words is None or format_ok(s.norm)
     if kind == "id":
-        return len(s.norm) >= 3
+        return s.seg.words is None or s.conf >= 60
     if kind == "amount":
         figure = re.sub(r"^\D+|\D+$", "", s.text)
-        return bool(re.fullmatch(r"[0-9]{1,3}(,[0-9]{2,3})*(\.[0-9]+)?|[0-9]+(\.[0-9]+)?", figure)) and (s.seg.words is None or len(figure) >= 4)
+        return bool(re.fullmatch(r"[0-9]{1,3}(,[0-9]{2,3})*(\.[0-9]+)?|[0-9]+(\.[0-9]+)?", figure)) and (s.seg.words is None or len(figure) >= 4 or s.conf >= 60)
     return True
 
 

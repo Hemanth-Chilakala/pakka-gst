@@ -179,7 +179,7 @@ def test_a_gstin_of_the_wrong_length_is_replaced_only_with_every_other_reader_ag
 
 # ------------------------------------------------------------------------------- one wrong digit in a total
 WORDS = "Seventy Six Thousand Two Hundred Thirty Two Rupees and Sixty Eight Paise Only"
-PARTS = dict(taxable_value="64,604.00", cgst="5,814.34", sgst="5,814.34")
+PARTS = dict(taxable_value="64,603.96", cgst="5,814.36", sgst="5,814.36")
 
 
 @pytest.mark.parametrize("known", ["parts words page", "words page", "parts page", "parts words", "parts", "words", "page"])
@@ -189,7 +189,7 @@ def test_a_wrong_digit_is_caught_by_any_one_of_three(known):
     head = []
     if "parts" in known:
         a |= PARTS
-        head = [f"Taxable Value {PARTS['taxable_value']}", "CGST @ 9% 5,814.34", "SGST @ 9% 5,814.34"]
+        head = [f"Taxable Value {PARTS['taxable_value']}", "CGST @ 9% 5,814.36", "SGST @ 9% 5,814.36"]
     if "words" in known:
         a["amount_in_words"] = WORDS
         head.append("Amount in words: " + WORDS)
