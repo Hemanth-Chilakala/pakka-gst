@@ -122,3 +122,16 @@ def test_compare_counts_fields_that_differ(tmp_path):
     got = compare(Cache(tmp_path / "a.jsonl"), Cache(tmp_path / "b.jsonl"))
     assert (got["fields"], got["fields_different"]) == (2, 1)
     assert got["field_differences"][0] | {"key": ""} == {"key": "", "field": "/x", "reference": "1,000", "other": "1,008"}
+
+
+def test_unwritten_cache_memory_is_never_nan(monkeypatch):
+    """Padding is masked, but NaN passes through a mask. On a GPU, new memory holds whatever was there before."""
+    torch = pytest.importorskip("torch")
+    empty = torch.empty
+    monkeypatch.setattr(torch, "empty", lambda *a, **k: empty(*a, **k).fill_(float("nan")))
+    cache = local.SlotCache(2, 8, 3, 2, 4, torch.float32, ["cpu"] * 3)
+    engine = object.__new__(local.LocalEngine)
+    engine.batch, engine.total = 4, 24
+    engine._shape(cache, [], 0, 12)
+    assert (cache.slots, cache.columns) == (2, 12)
+    assert all(torch.isfinite(t).all() and t.shape == (2, 2, 12, 4) for t in (*cache.k, *cache.v))

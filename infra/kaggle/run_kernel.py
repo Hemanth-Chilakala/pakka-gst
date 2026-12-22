@@ -206,19 +206,22 @@ def step_and_note(step: dict, what: str) -> dict:
     return r
 
 
-def to_the_end(step: dict, what: str) -> None:
+def to_the_end(step: dict, what: str) -> bool:
+    """True when every answer is there. A crash is followed by a new start as long as the last one brought answers."""
     wanted, before = len((jobs / f"{what}.txt").read_text().split()), -1
     while (n := answers(OUT / what / label(step))) < wanted and n > before and hours_used() < SETTINGS["hours"]:
         before = n
         if step_and_note(step, what)["exit"] == 0:
             break
+    return answers(OUT / what / label(step)) >= wanted
 
 
 chosen = steps[0] if not SETTINGS["check"] else None
 tried = []
 for step in steps if SETTINGS["check"] else []:
     tried.append(step)
-    clean = step_and_note(step, "check")["exit"] == 0
+    # vLLM counts only if it gets through without a crash; the portable runner may start again
+    clean = step_and_note(step, "check")["exit"] == 0 if step["engine"] == "vllm" else to_the_end(step, "check")
     if judge(step) and clean:
         chosen = step
         break

@@ -42,9 +42,11 @@ class SlotCache:
     is_compileable = False
 
     def __init__(self, slots: int, columns: int, layers: int, heads: int, dim: int, dtype, devices: Sequence):
+        # Zeros, not torch.empty: the padding of a shorter row is masked out, but a NaN left there by whatever used the
+        # memory before survives the mask (NaN - inf is NaN) and reaches the answer.
         shape = (slots, heads, columns, dim)
-        self.k = [torch.empty(shape, dtype=dtype, device=d) for d in devices]
-        self.v = [torch.empty(shape, dtype=dtype, device=d) for d in devices]
+        self.k = [torch.zeros(shape, dtype=dtype, device=d) for d in devices]
+        self.v = [torch.zeros(shape, dtype=dtype, device=d) for d in devices]
         self.columns, self.slots, self.lo, self.cursor, self.layers = columns, slots, 0, 0, layers
 
     def update(self, k, v, layer_idx, cache_kwargs=None):
@@ -185,7 +187,7 @@ class LocalEngine:
     def _pick(self, rows: list[_Row], logits: torch.Tensor) -> None:
         logp = torch.log_softmax(logits.float(), -1)
         if not torch.isfinite(logp).all():
-            raise FloatingPointError(f"non-finite logits in {self.dtype_name}; this dtype overflows on this device")
+            raise FloatingPointError(f"non-finite logits in {self.dtype_name}: an overflow, or unwritten memory in the cache")
         top = logp.topk(max(r.req.topk for r in rows), -1)
         for row, ids, lps in zip(rows, top.indices.tolist(), top.values.tolist()):
             row.ids.append(ids[0])
@@ -317,7 +319,7 @@ class LocalEngine:
         slots = cache.slots if columns == cache.columns else self._slots(columns)
         for tensors in (cache.k, cache.v):
             for layer, old in enumerate(tensors):  # one layer at a time, so there are never two whole caches
-                dst = old if columns == cache.columns else torch.empty(
+                dst = old if columns == cache.columns else torch.zeros(
                     (slots, old.shape[1], columns, old.shape[3]), dtype=old.dtype, device=old.device)
                 for i, r in enumerate(rows):
                     dst[i, :, cursor - r.length:cursor] = old[i, :, cache.cursor - r.length:cache.cursor].clone()
