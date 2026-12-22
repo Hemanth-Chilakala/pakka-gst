@@ -21,7 +21,7 @@ ABLATIONS = ("belief", "agreement", "evidence", "rules", "crop", "quality")
 LABELS = {
     "accept_all": "Accept everything", "native": "Patram's own abstention", "token": "Token probability",
     "agreement": "Agreement of two reads", "rules": "Rules only", "token_rules": "Token probability + rules",
-    "ours_no_crop": "Pakka without crop re-read", "ours": "Pakka", "tesseract": "Tesseract + field rules (not Patram)",
+    "ours_no_crop": "Pakka without crop re-read", "ours": "Pakka", "ours_open": "Pakka without its defence", "tesseract": "Tesseract + field rules (not Patram)",
     **{f"ours_without_{g}": f"Pakka without {t}" for g, t in
        (("belief", "token beliefs"), ("agreement", "second read"), ("evidence", "label evidence"), ("rules", "rules"),
         ("crop", "crop re-read (refitted)"), ("quality", "image quality"))},
@@ -29,9 +29,11 @@ LABELS = {
 
 
 def has_signals(system: System, f: Frame) -> bool:
-    """False when none of its signals ever differs on this benchmark (for example GST rules on DUDE)."""
+    """False when none of its signals ever differs between answers on this benchmark (for example GST rules on DUDE)."""
     seen: dict[str, set] = {}
     for r in f.rows:
+        if not answered(r, system):
+            continue
         for name in system.features:
             seen.setdefault(name, set()).add(round(x, 6) if (x := getattr(r, system.stage).signals.get(name)) == x
                                              and x is not None else None)
@@ -39,22 +41,12 @@ def has_signals(system: System, f: Frame) -> bool:
 
 
 def learn(system: System, f_fit: Frame, f_cal: Frame, target: float = config.TARGET) -> tuple[Policy, object]:
-    """The one recipe for every system. If nothing certifies, all systems alike use the loosest planned threshold with at
-    most `target` unsafe accepts on `calibrate`; that is a point estimate and is reported as not certified."""
+    """The one recipe for every system. If nothing certifies, `freeze` gives all systems alike the loosest candidate with
+    at most `target` unsafe accepts on `calibrate`; that is a point estimate and is reported as not certified."""
     model = fit(f_fit.rows, system)
     plan = plan_thresholds(model, f_fit.rows, target=target, k=f_fit.k)
     cert = certify(model, plan, f_cal.rows)
     policy = freeze(model, plan, cert, f_cal.rows)
-    if not cert.passed:
-        score = model.score(f_cal.rows)
-        free = np.array([answered(r, system) and not vetoes(r, system) for r in f_cal.rows], bool)
-        unsafe = np.array([not (r.safe if system.stage == "after" else r.safe_before) for r in f_cal.rows], bool)
-        for t in sorted(plan.thresholds):
-            a = free & (score >= t)
-            if a.any() and (a & unsafe).sum() <= target * a.sum():
-                policy.threshold = t
-                break
-        policy.note = "empirical, not certified" if policy.threshold is not None else "no threshold meets the target"
     return policy, cert
 
 

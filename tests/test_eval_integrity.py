@@ -21,7 +21,12 @@ GOLD = {"subtotal": ["50,000"], "discount": [], "service_charge": [], "tax": ["5
 
 
 class Witness:
+    def __init__(self, folder):
+        self.dir = folder
+
     def words(self, image):
+        self.dir.mkdir(exist_ok=True)
+        (self.dir / f"{collect.image_sha(image)}.{collect.WITNESS}.json").write_text("[]")
         return [Word(w, (10 + 150 * j, 10 + 30 * i, 100 + 150 * j, 30 + 30 * i), 95.0, 10 * i + j)
                 for i, row in enumerate(LINES) for j, w in enumerate(row)]
 
@@ -61,7 +66,7 @@ def released(tmp_path_factory):
         reader, docs = ReplayReader(cache, jobs=root / "jobs"), []
         for p in pages:
             try:
-                docs.append(collect.one("cord", images[p.doc_id], p, reader, Witness()))
+                docs.append(collect.one("cord", images[p.doc_id], p, reader, Witness(cache / "witness")))
             except collect.MissingGeneration:
                 pass
         if len(docs) == len(pages):
@@ -122,6 +127,48 @@ def test_edited_answer_stops(site, capsys):
     assert run(site) == 1 and "does not match its own key" in capsys.readouterr().err
 
 
+def test_missing_or_changed_ocr_words_stop(site, capsys, monkeypatch):
+    path = sorted((config.CACHE / "witness").iterdir())[0]
+    path.write_text("[1]")
+    assert run(site) == 1 and "not the ones the evidence was made from" in capsys.readouterr().err
+    path.unlink()
+    assert run(site) == 1 and "missing in cache/witness" in capsys.readouterr().err
+    monkeypatch.setattr(config, "WITHHELD", ("cord",))       # as for DUDE: the hash is released, the words are not
+    evidence.verify("cord", site[1], evidence.read(config.EVIDENCE / "cord.jsonl.gz"), Cache(config.CACHE))
+
+
+def test_long_page_text_is_not_released_for_a_withheld_set(site, monkeypatch):
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    docs["test-1"]["rows"][0]["read_b"] = "word " * 300
+    evidence.verify("cord", site[1], docs, Cache(config.CACHE))
+    monkeypatch.setattr(config, "WITHHELD", ("cord",))
+    with pytest.raises(IntegrityError, match="long text"):
+        evidence.verify("cord", site[1], docs, Cache(config.CACHE))
+
+
+def test_a_gst_split_is_used_only_when_its_author_marked_it_final(tmp_path, monkeypatch):
+    from bench.gst.generate import set_hash
+
+    row = {"id": "a", "sha256": "x", "fields": {}, "planted": [], "attack": None}
+    (tmp_path / "fit.jsonl").write_text(json.dumps(row) + "\n")
+    monkeypatch.setattr(truth, "gst_folder", lambda d="gst": tmp_path)
+    monkeypatch.setenv("PAKKA_GST", str(tmp_path))
+    with pytest.raises(IntegrityError, match="not final yet"):
+        truth.check_final("fit")
+    (tmp_path / "fit.FROZEN").write_text(set_hash([row]) + "  2026-12-22\n")
+    truth.check_final("fit")
+    (tmp_path / "fit.jsonl").write_text(json.dumps(row | {"sha256": "y"}) + "\n")
+    with pytest.raises(IntegrityError, match="not the split marked"):
+        truth.check_final("fit")
+
+
+def test_nothing_from_an_unfrozen_test_set_is_queued(site):
+    config.FROZEN.unlink()
+    with pytest.raises(IntegrityError, match="not frozen"):
+        collect.collect(["cord"], "S", ("test",), config.CACHE, site[0] / "jobs")
+    assert not (site[0] / "jobs").exists()
+
+
 def test_changed_test_set_stops(site, capsys, monkeypatch):
     monkeypatch.setattr(truth, "test_hash", lambda d: "abd")
     assert run(site) == 1 and "test set changed" in capsys.readouterr().err
@@ -177,3 +224,20 @@ def test_receipt_label_and_rules():
     assert [ok for _, ok in rules(v)] == [True, True]
     assert [ok for _, ok in rules(v | {"total": D("56,000")})] == [False, False]
     assert [ok for _, ok in rules(v | {"subtotal": D("55,000")})][1]      # tax inside the prices
+
+
+def test_challenge_set_reads_the_other_authors_format(monkeypatch, tmp_path):
+    field = lambda v, **kw: {"printed": v, "canonical": v, "present": v is not None, "readable": True, "planted_mistake": False} | kw
+    bill = {"doc_id": "CH-1", "image": "a.jpg", "category": "planted_mistake", "fields": {
+        "total": field("1,180.00", planted_mistake=True), "igst": field(None), "invoice_no": field("A/1", readable=False), "cgst": field("90.00")}}
+    (tmp_path / "manifest.json").write_text(json.dumps({"bills": [bill]}))
+    (tmp_path / "a.jpg").write_bytes(b"one")
+    monkeypatch.setattr(config, "CHALLENGE", tmp_path)
+    monkeypatch.delenv("PAKKA_CHALLENGE", raising=False)
+    (page,) = truth.load("challenge", "S")
+    assert {n: (f["present"], f["legible"], f["valid"]) for n, f in page.fields.items()} == {
+        "total": (True, True, False), "igst": (False, True, True), "invoice_no": (True, False, True), "cgst": (True, True, True)}
+    assert truth.right("challenge", "total", page.fields["total"], "1180") and not truth.right("challenge", "igst", page.fields["igst"], "0")
+    before = truth.test_hash("challenge")
+    (tmp_path / "a.jpg").write_bytes(b"two")
+    assert truth.test_hash("challenge") != before

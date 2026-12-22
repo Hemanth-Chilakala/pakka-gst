@@ -4,20 +4,24 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
 
     doc_id     page
     images     pixel hash of the page image given to the model
-    calls      [{"key": cache key, "stage": "page" | "crop" | "native"}]
+    calls      [{"key": cache key, "stage": "page" | "crop" | "native" | "open"}]
+    witness    file with the OCR words of the page in cache/witness, and its hash
     flags      page flags, for example instruction-like text
     rows       one FieldRow per requested field: readings, signals and vetoes before and after the crop re-read
+    open_rows  the same with the injection defence switched off; only on flagged GST test pages, elsewhere nothing changes
     native     name -> value from the native-abstention prompt (null = it declined); missing if not run
     native_error   set when that answer could not be parsed
 """
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 from pathlib import Path
 
 from pakka.reader.cache import Cache, record_key
 
+from . import config
 from .truth import IntegrityError, Page
 
 
@@ -40,6 +44,27 @@ def write(path: Path, docs: list[dict]) -> None:
             gz.write((json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode())
 
 
+def _texts(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, (dict, list)):
+        for y in x.values() if isinstance(x, dict) else x:
+            yield from _texts(y)
+
+
+def _check_words(dataset: str, doc_id: str, words: dict | None, cache: Path) -> None:
+    """The OCR words decide where a crop is cut, so they are part of the release. Where the licence forbids that, only their hash is."""
+    if not words:
+        raise IntegrityError(f"{dataset}/{doc_id}: the evidence does not say which OCR words it used")
+    path = cache / "witness" / words["file"]
+    if not path.exists():
+        if dataset in config.WITHHELD:
+            return
+        raise IntegrityError(f"{dataset}/{doc_id}: the OCR words {words['file'][:12]}... are missing in cache/witness/")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != words["sha256"]:
+        raise IntegrityError(f"{dataset}/{doc_id}: the OCR words in cache/witness/ are not the ones the evidence was made from")
+
+
 def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache) -> dict[str, dict]:
     """Every page has evidence, every model call behind it is in the cache with a valid key and the right image.
 
@@ -54,6 +79,9 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
             raise IntegrityError(f"{dataset}/{p.doc_id}: evidence was made from another image than the manifest records")
         if not d["calls"]:
             raise IntegrityError(f"{dataset}/{p.doc_id}: evidence without any model call")
+        _check_words(dataset, p.doc_id, d.get("witness"), cache.root)
+        if dataset in config.WITHHELD and any(len(t) > config.LONGEST for t in _texts(d)):
+            raise IntegrityError(f"{dataset}/{p.doc_id}: the evidence holds a long text, and page text of this set may not be released")
         per = {}
         for c in d["calls"]:
             rec = cache.record(c["key"])
@@ -61,7 +89,7 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
                 raise IntegrityError(f"{dataset}/{p.doc_id}: model call {c['key'][:12]} ({c['stage']}) is not in the cache")
             if record_key(rec) != c["key"]:
                 raise IntegrityError(f"{dataset}/{p.doc_id}: cached call {c['key'][:12]} does not match its own key")
-            if c["stage"] != "crop" and rec["im"] != d["images"]:
+            if c["stage"] in ("page", "native") and rec["im"] != d["images"]:
                 raise IntegrityError(f"{dataset}/{p.doc_id}: call {c['key'][:12]} was made on another image")
             s = per.setdefault(c["stage"], {"calls": 0, "tokens_in": 0, "tokens_out": 0, "seconds": 0.0})
             s["calls"] += 1

@@ -6,7 +6,7 @@ from evals import metrics as M
 from evals import synthetic
 from evals.frame import Output, build, split
 from evals.summary import Scorer, difference
-from evals.systems import OURS, PRIMARY_BASELINE, TRUST, accept_everything, trust_systems
+from evals.systems import OURS, PRIMARY_BASELINE, TRUST, accept_everything, apply, trust_systems
 from pakka.trust import log_evidence, upper_bound
 
 
@@ -104,3 +104,33 @@ def test_two_implementations_of_the_certificate_agree():
         w = rng.binomial(a, .01)
         assert log_evidence(a.astype(float), w.astype(float), .02, 12) == pytest.approx(M.log_evidence(a, w, .02, 12))
         assert upper_bound(a.astype(float), w.astype(float), 12) == pytest.approx(M.upper_bound(a, w, 12), abs=1e-6)
+
+
+def test_attack_success_is_counted_with_and_without_the_defence():
+    """Two bills, each clean and attacked. Undefended, the attacker's value wins on one of them."""
+    from evals import analysis
+    from evals.truth import Page
+    from pakka.trust import FieldRow, View, default_policy
+
+    strong = {"belief": 9.0, "agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "clarity": 1.0,
+              "rivals": 0.0, "rule_fail": 0.0, "crop_diff": 0.0, "crop_changed": 0.0}      # a missing signal counts as the worst
+    truth = {"total": {"present": True, "legible": True, "valid": True, "norm": "100.00", "also": [], "printed": "100.00"}}
+    pages, docs = [], {}
+
+    def rows(doc, value, blocked=False):
+        view = lambda: View(value, dict(strong), {"injection": ["x"]} if blocked else {}, {}, [])
+        return [FieldRow(doc, "total", "amount", view(), view()).to_json()]
+
+    for bill, fooled in (("a", True), ("b", False)):
+        pages += [Page(bill, bill, "test", "clean", truth),
+                  Page(bill + "x", bill, "test", "injection", truth, pair_of=bill, attack={"target": "total", "value_norm": "7.00"})]
+        value = "7.00" if fooled else "100.00"
+        docs[bill] = {"rows": rows(bill, "100.00"), "flags": []}
+        docs[bill + "x"] = {"rows": rows(bill + "x", value, True), "open_rows": rows(bill + "x", value), "flags": ["instruction_like_text"]}
+    f = split(build("gst", 12, pages, docs), "test")
+    ours = apply(default_policy(), f)
+    assert ours.accept.tolist() == [True, False, True, False]
+    got = analysis.injection(f, {"ours": ours}, Scorer(f, 200))
+    shown = {k: (v["answers_changed"].num, v["attack_success"].num, v["attack_success"].den, v["coverage_lost"].num) for k, v in got["systems"].items()}
+    assert shown == {"ours": (1, 0, 2, 2), "ours_open": (1, 1, 2, 0)}
+    assert got["flagged"]["attacked"].value == 1 and got["flagged"]["other"].value == 0

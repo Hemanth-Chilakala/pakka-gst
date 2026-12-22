@@ -7,11 +7,13 @@
     python -m evals.collect --tier S --roles fit calibrate       # everything except the test set
     python -m evals.collect --check                      # recompute the released evidence and compare
 
-Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE (default ~/data/gst, ~/data/challenge).
+Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE (default ~/data/gst, bench/challenge).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import os
 import sys
@@ -20,13 +22,13 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
 
-from pakka.pipeline import Pipeline, ask_all
+from pakka.pipeline import Config, Pipeline, ask_all
 from pakka.prompts import QA_TOKENS
 from pakka.qa import QA
 from pakka.reader import MissingGeneration, ReplayReader
 from pakka.reader.keys import image_sha
 from pakka.signals.beliefs import field_value, is_abstention, json_values
-from pakka.signals.witness import TesseractWitness
+from pakka.signals.witness import CONFIG as WITNESS, TesseractWitness
 
 from . import config, evidence, truth
 from .prompts import GST_NATIVE, GST_TOKENS, RECEIPT_NATIVE, RECEIPT_TOKENS, RECEIPT_WORDS, qa_native
@@ -65,6 +67,13 @@ def _native(reader: Recorder, dataset: str, page, truth_page) -> dict:
     return out
 
 
+def _words_used(witness, sha: str) -> dict:
+    path = Path(witness.dir) / f"{sha}.{WITNESS}.json"
+    if not path.exists():
+        raise truth.IntegrityError("no OCR words for a page: install Tesseract with the eng and hin data, or fetch cache/witness")
+    return {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def one(dataset: str, page, truth_page, reader, witness) -> dict:
     """Evidence for one page. Raises MissingGeneration when an answer is not cached yet (it is then queued)."""
     page = page.convert("RGB")
@@ -88,16 +97,20 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
             pipe = Receipts(rec, witness) if dataset == "cord" else Pipeline(rec, witness)
             got = pipe.examine(page, truth_page.doc_id, truth_page.group)
             rows, flags = got.rows, got.flags
+            if dataset == "gst" and truth_page.role == "test" and "instruction_like_text" in flags:
+                rec.stage = "open"                   # the same page with the injection defence switched off
+                undefended = Pipeline(rec, witness, config=Config(defend=False)).examine(page, truth_page.doc_id, truth_page.group)
+                native["open_rows"] = [r.to_json() for r in undefended.rows]
     except MissingGeneration as e:
         missing = e
     if truth_page.role == "test":
         try:
-            native = _native(rec, dataset, page, truth_page)
+            native |= _native(rec, dataset, page, truth_page)
         except MissingGeneration as e:
             missing = missing or e
     if missing:
         raise missing
-    return {"doc_id": truth_page.doc_id, "images": [sha], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
+    return {"doc_id": truth_page.doc_id, "images": [sha], "witness": _words_used(witness, sha), "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
             "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **native}
 
 
@@ -110,8 +123,13 @@ def image_of(dataset: str, p):
         return dude.render(dude.pdf_path(p.doc_id, "val" if p.role == "test" else "train"))
     if dataset == "cord":
         return Image.open(cord_png(p.doc_id))
-    root = Path(os.environ.get(f"PAKKA_{dataset.upper()}", f"~/data/{dataset}")).expanduser()
-    return Image.open(root / _gst_paths(dataset)[p.doc_id])
+    if dataset not in _FILES:
+        _FILES[dataset] = truth.gst_images(dataset)
+    path, sha = _FILES[dataset][p.doc_id]
+    data = path.read_bytes()
+    if sha and hashlib.sha256(data).hexdigest() != sha:
+        raise truth.IntegrityError(f"{dataset}/{p.doc_id}: {path} is not the file in the manifest. Generate the set again.")
+    return Image.open(io.BytesIO(data))
 
 
 def cord_png(doc_id: str) -> Path:
@@ -130,14 +148,7 @@ def unpack_cord(ids: set[str]) -> None:
         im.save(cord_png(doc_id), compress_level=1)
 
 
-_PATHS: dict[str, dict[str, str]] = {}
-
-
-def _gst_paths(dataset: str) -> dict[str, str]:
-    if dataset not in _PATHS:
-        _PATHS[dataset] = {r["id"]: r["image"] for f in truth.gst_folder(dataset).glob("*.jsonl")
-                           for r in map(json.loads, f.read_text(encoding="utf-8").splitlines())}
-    return _PATHS[dataset]
+_FILES: dict[str, dict] = {}
 
 
 # ------------------------------------------------------------------------------------------------ all pages
@@ -158,7 +169,11 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
     """One pass. Returns {set: (pages done, pages waiting for the model)}; writes evidence for sets that are complete."""
     out = {}
     for name in names:
-        pages = [p for p in truth.load(name, tier) if p.role in roles]
+        if "test" in roles:
+            truth.check_frozen(name)                 # no test item reaches the model before its set is final
+        for role in roles if name == "gst" else ():
+            truth.check_final(role)
+        pages = truth.load(name, tier, roles)
         if name == "cord":
             unpack_cord({p.doc_id for p in pages})
         with ProcessPoolExecutor(workers) as pool:

@@ -1,16 +1,19 @@
 """Results as Markdown. The same text is printed and written to results/, so the README can only quote what was printed."""
 from __future__ import annotations
 
+from . import config
 from .summary import Stat
 from .systems import LABELS, OURS, PRIMARY_BASELINE
 
 
 def pct(s: Stat, digits: int = 1, counts: bool = False) -> str:
     if s is None or s.value is None:
-        return "undefined (0 accepted)" if s is not None and s.den == 0 else "n/a"
+        return "n/a" if s is None else "undefined (0 accepted)" if "accepted" in s.how else "none" if s.den == 0 and s.how == "bootstrap" else "n/a"
     out = f"{100 * s.value:.{digits}f}%"
     if s.lo is not None:
         out += f" [{100 * s.lo:.{digits}f}, {100 * s.hi:.{digits}f}]"
+    elif s.den and s.how == "bootstrap":
+        out += " [too few]"
     if counts and s.den is not None:
         out += f" ({s.num:g}/{s.den:g})"
     return out
@@ -48,6 +51,10 @@ def dataset_report(title: str, r: dict) -> str:
     if n.get("policy_from"):
         out += [f"The policy was frozen on {n['policy_from']}; nothing was fitted here.", ""]
 
+    if r["dataset"] in config.WITHHELD:
+        out += ["Recomputed from the released answers and signals. Page images and OCR words are not released, because most source pages have no "
+                "recorded licence; deriving the signals again needs the source PDFs (docs/DATA.md).", ""]
+
     def block(names):
         return table(["System", "Accepted automatically", "Unsafe among accepted", "Upper bound", "Useful coverage", "Sent to a person",
                       "Said not present", "AURC", "Threshold"],
@@ -77,7 +84,7 @@ def dataset_report(title: str, r: dict) -> str:
                   [[LABELS.get(k, k), pct(s["correct_abstentions"], counts=True), pct(s["false_abstentions"], counts=True),
                     pct(s["silent_error_rate"], counts=True), num(s["ece"]) if outs[k].certified is not None else "n/a"]
                    for k, s in st.items() if k in r["trust"] + r["end_to_end"]]), "",
-            "Correct abstentions never count as accepted answers.", "",
+            "Correct abstentions never count as accepted answers. \"[too few]\" means too few documents for an interval.", "",
             "### Picked on the test curve (descriptive, not achievable in advance)", "",
             table(["System", "Best coverage with at most 2% unsafe", "Best coverage with at most 1% unsafe"],
                   [[LABELS.get(k, k), pct(st[k]["oracle_coverage_at_2%"]), pct(st[k]["oracle_coverage_at_1%"])] for k in r["trust"] if k in st]), ""]
@@ -88,7 +95,7 @@ def dataset_report(title: str, r: dict) -> str:
                         num(st[k]["aurc"]), num(d["aurc"])] for k, d in r["ablations"].items()]), ""]
     if c := r.get("crop"):
         out += ["### Crop re-read", "",
-                f"{c['doubtful']} of {c['fields']} fields were in doubt and {c['read_again']} were read again. "
+                f"{c['doubtful']} of {c['fields']} fields were in doubt; the closer look gave a value for {c['read_again']} of them. "
                 f"Wrong to right: {c['wrong_to_right']}. Right to wrong: {c['right_to_wrong']}. Wrong to another wrong value: "
                 f"{c['wrong_to_other_wrong']}. Net accuracy on printed fields: {100 * c['accuracy_recovered']:+.1f} points. "
                 f"Newly accepted: {c['newly_accepted_safe']} safe, {c['newly_accepted_unsafe']} unsafe; no longer accepted: "
@@ -122,7 +129,7 @@ def dataset_report(title: str, r: dict) -> str:
     if r["failures"]:
         out += [f"### Errors that got through ({len(r['failures'])} shown)", "",
                 table(["Page", "Field", "Condition", "Accepted", "Truth", "Trust", "Why"],
-                      [[str(x["doc"])[:12], str(x["field"])[-12:], x["condition"], _cell(x["accepted"]), _cell(x["printed"]),
+                      [[str(x["doc"])[:12], x["field"] if len(x["field"]) < 20 else x["field"][-12:], x["condition"], _cell(x["accepted"]), _cell(x["printed"]),
                         f"{x['trust']:.3f}", x["why"]] for x in r["failures"][:12]]), ""]
     return "\n".join(out)
 

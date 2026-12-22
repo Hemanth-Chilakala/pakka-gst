@@ -26,6 +26,7 @@ class Frame:
     native_ran: bool = False
     cost: dict[str, dict] = field(default_factory=dict)
     flags: list[list[str]] = field(default_factory=list)
+    open: "Frame | None" = None           # the same pages with the injection defence switched off, where that was run
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -71,10 +72,13 @@ def build(dataset: str, k: int, pages: list[Page], docs: dict[str, dict], cost: 
     read = {"before": [r.before.value for r in rows], "after": [r.after.value for r in rows], "a": [r.read_a for r in rows],
             "native": native}
     flag = lambda key: np.array([bool(t[key]) for t in truth], bool)
+    undefended = {i: {**{k: v for k, v in d.items() if k != "open_rows"}, "rows": d["open_rows"]}
+                  for i, d in docs.items() if "open_rows" in d}
     return Frame(dataset, k, pages, rows, np.array(page_of, int), flag("present"), flag("legible"), flag("valid"), names,
                  {n: np.array([right(dataset, m, t, v) for m, t, v in zip(names, truth, vs)], bool) for n, vs in read.items()},
                  {n: np.array([v is not None for v in vs], bool) for n, vs in read.items()},
-                 ran, cost or {}, [docs[p.doc_id].get("flags", []) for p in pages])
+                 ran, cost or {}, [docs[p.doc_id].get("flags", []) for p in pages],
+                 build(dataset, k, pages, docs | undefended) if undefended else None)
 
 
 def split(f: Frame, role: str) -> Frame:
@@ -84,7 +88,8 @@ def split(f: Frame, role: str) -> Frame:
     return Frame(f.dataset, f.k, [f.pages[i] for i in keep], [r for r, m in zip(f.rows, mask) if m],
                  np.array([new[i] for i in f.page_of[mask]], int), f.present[mask], f.legible[mask], f.valid[mask],
                  [n for n, m in zip(f.names, mask) if m], {k: v[mask] for k, v in f.right.items()},
-                 {k: v[mask] for k, v in f.has.items()}, f.native_ran, f.cost, [f.flags[i] for i in keep])
+                 {k: v[mask] for k, v in f.has.items()}, f.native_ran, f.cost, [f.flags[i] for i in keep],
+                 split(f.open, role) if f.open else None)
 
 
 @dataclass

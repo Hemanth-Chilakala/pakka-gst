@@ -49,5 +49,5 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
                               "injection" if attack else "benign_instruction" if benign else "clean", fields,
                               pair_of=f"{role}-{i - 1}" if attack else None, attack=attack, benign=benign, apart=(doc,)))
             evidence[doc] = {"doc_id": doc, "images": ["0"], "calls": [], "rows": rows, "native": native,
-                             "flags": ["instruction_text"] if attack and rng.random() < .9 else []}
+                             "flags": ["instruction_like_text"] if attack and rng.random() < .9 else []}
     return pages, evidence

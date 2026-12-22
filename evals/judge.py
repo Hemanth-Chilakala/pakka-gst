@@ -103,10 +103,18 @@ def cord_right(gold: list[str], answer: str | None) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ GST
-def gst_right(field: str, truth: dict, answer: str | None) -> bool:
-    from bench.gst.text import normalise  # the benchmark's own rule, not the pipeline's
+def gst_norm(field: str, answer: str | None) -> str | None:
+    """The benchmark's own normal form, not the pipeline's. None when the answer is no such value, as in "26 Ma8 2025"."""
+    from bench.gst.text import normalise
 
+    try:
+        return normalise(field, str(answer)) if answer else None
+    except (ValueError, InvalidOperation):
+        return None
+
+
+def gst_right(field: str, truth: dict, answer: str | None) -> bool:
     if not answer or not truth["present"]:
         return False
-    got = normalise(field, str(answer))
+    got = gst_norm(field, answer)
     return got is not None and got in {truth["norm"], *truth.get("also", [])}

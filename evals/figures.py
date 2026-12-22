@@ -47,44 +47,50 @@ def _head(fig, title: str, sub: str) -> None:
 
 def risk_coverage(f: Frame, outs: dict[str, Output], names: list[str], path: Path) -> None:
     """Right is less work for people, down is fewer wrong values. Dots are the thresholds frozen in advance."""
-    from matplotlib.ticker import PercentFormatter
+    from matplotlib.ticker import MaxNLocator, PercentFormatter
 
-    fig, ax = _axes(10, 6.2)
-    fig.subplots_adjust(left=.085, right=.97, top=.84, bottom=.12)
-    curves = {}
+    fig, ax = _axes(10, 6.6)
+    fig.subplots_adjust(left=.085, right=.97, top=.70, bottom=.115)
+    main, curves, dots = [OURS, PRIMARY_BASELINE], {}, {}
     for n in names:
         o = outs[n]
         cov, risk, _ = M.curve(np.nan_to_num(o.p), ~o.safe, o.offered)
         keep = cov * len(f) >= 20                # fewer than 20 accepted values make a meaningless rate
         curves[n] = (cov[keep], risk[keep])
-    everything = float((~outs[names[0]].safe & outs[names[0]].offered).sum() / max(outs[names[0]].offered.sum(), 1))
-    top = min(1.0, max(.06, 1.25 * max([everything, *[r.max() for _, r in curves.values() if len(r)]])))
+        if n in main and o.accept.any():
+            dots[n] = (o.accept.mean(), (o.accept & ~o.safe).sum() / o.accept.sum())
+    highest = max([r.max() for _, r in curves.values() if len(r)], default=0)
+    top = min(1.0, max(.06, 1.08 * min(highest, .25), *[1.3 * y for _, y in dots.values()]))   # the target must stay visible
     ax.axhspan(0, config.TARGET, color="#e9f1fc", lw=0)
     ax.axhline(config.TARGET, color=INK, lw=1.2, ls=(0, (5, 4)))
-    ax.text(.004, config.TARGET + top * .012, "target: at most 2% wrong", fontsize=12, va="bottom")
-    main = [OURS, PRIMARY_BASELINE]
-    for n in sorted(curves, key=lambda n: n in main):
-        cov, risk = curves[n]
-        if not len(cov):
-            continue
-        ax.plot(cov, risk, color=COLOUR.get(n, GREY), lw=3 if n == OURS else 2.4 if n in main else 1.3,
-                label=LABELS[n] if n in main else None, zorder=4 if n == OURS else 3 if n in main else 2, solid_capstyle="round")
-        o = outs[n]
-        if n in main and o.accept.any():
-            x, y = o.accept.mean(), (o.accept & ~o.safe).sum() / o.accept.sum()
-            ax.plot(x, y, "o", ms=12, color=COLOUR[n], mec=SURFACE, mew=2, zorder=6, clip_on=False)
-            above = n == PRIMARY_BASELINE or y < top * .08
-            ax.annotate(f"{x:.0%} accepted\n{y:.1%} wrong", (x, y), (0, 16 if above else -16), textcoords="offset points",
-                        ha="center", va="bottom" if above else "top", fontsize=12, zorder=7,
-                        bbox=dict(boxstyle="round,pad=.25", fc=SURFACE, ec="none", alpha=.85))
-    if any(n not in main for n in curves):
-        ax.plot([], [], color=GREY, lw=1.3, label="Single signals: " + ", ".join(LABELS[n].lower() for n in names if n not in main))
-    ax.set(xlim=(0, 1), ylim=(0, top), xlabel="Share of values accepted without a person", ylabel="Wrong among the accepted")
+    ax.text(.996, config.TARGET + top * .012, "target: at most 2% wrong", fontsize=12, va="bottom", ha="right")
+    for n, (cov, risk) in curves.items():
+        rank = 4 if n == OURS else 3 if n in main else 2
+        ax.plot(cov, risk, color=COLOUR.get(n, GREY), lw=3 if n == OURS else 2.4 if n in main else 1.3, zorder=rank,
+                solid_capstyle="round")
+    for n, (x, y) in dots.items():
+        ax.plot(x, y, "o", ms=13, color=COLOUR[n], mec=SURFACE, mew=2, zorder=8 if n == OURS else 7, clip_on=False)
+    ax.set(xlim=(0, 1), ylim=(0, top), xlabel="Share of values accepted without a person (further right is better)", ylabel="Wrong among the accepted")
     ax.xaxis.set_major_formatter(PercentFormatter(1)), ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.yaxis.set_major_locator(MaxNLocator(6, steps=[1, 2, 5, 10]))
+    ax.tick_params(axis="y", pad=8)
     ax.grid(axis="y", color=GRID, lw=.8)
-    ax.legend(loc="upper left", frameon=False, fontsize=12, bbox_to_anchor=(0, 1.0))
-    _head(fig, "How much can be accepted, and how much of it is wrong", f"{config.TITLES[f.dataset]}. Lower and further right is better. "
-          "Dots: thresholds fixed before the test.")
+    _head(fig, "How much can be accepted, and how much of it is wrong", f"{config.TITLES[f.dataset]}. Wrong means misread, unreadable or misprinted.")
+    # The key sits above the plot and carries the numbers, so nothing covers a curve.
+    key = fig.add_axes((0, 0, 1, 1), frameon=False, xlim=(0, 1), ylim=(0, 1), xticks=[], yticks=[])
+    for n, y in zip(main, (.835, .79)):
+        if n not in outs:
+            continue
+        o = outs[n]
+        key.plot([.03, .07], [y, y], color=COLOUR[n], lw=3, solid_capstyle="round")
+        key.plot(.05, y, "o", ms=11, color=COLOUR[n], mec=SURFACE, mew=1.5)
+        key.text(.085, y, LABELS[n], fontsize=13.5, fontweight="bold", va="center")
+        key.text(.36, y, f"{o.accept.mean():.0%} accepted, {(o.accept & ~o.safe).sum()} of {o.accept.sum()} wrong"
+                 if o.accept.any() else "accepts nothing at the target", fontsize=13.5, va="center")
+    if set(curves) - set(main):
+        key.plot([.03, .07], [.745, .745], color=GREY, lw=1.3)
+        key.text(.085, .745, "Other trust signals", fontsize=12, color=MUTED, va="center")
+    key.text(.36, .745, "Dots: thresholds fixed before the test", fontsize=12, color=MUTED, va="center")
     _save(fig, path, f.dataset)
 
 
@@ -92,16 +98,16 @@ def conditions(f: Frame, a: dict, b: dict | None, path: Path) -> None:
     from matplotlib.ticker import PercentFormatter
 
     names = sorted(a, key=lambda k: a[k]["coverage"].value or 0)
-    fig, ax = _axes(10, 1.9 + .52 * len(names))
+    fig, ax = _axes(10, 2.25 + .52 * len(names))
     h = fig.get_figheight()
-    fig.subplots_adjust(left=.2, right=.8, top=1 - 1.15 / h, bottom=.75 / h)
+    fig.subplots_adjust(left=.2, right=.8, top=1 - 1.5 / h, bottom=.75 / h)
     for i, n in enumerate(names):
         for src, colour, dy in ((b, ORANGE, -.14), (a, BLUE, .14)):
             if src and n in src and src[n]["coverage"].value is not None:
                 s = src[n]["coverage"]
                 if s.lo is not None:
                     ax.plot([s.lo, s.hi], [i + dy] * 2, color=colour, lw=2, alpha=.45, solid_capstyle="round")
-                ax.plot(s.value, i + dy, "o", ms=9, color=colour, mec=SURFACE, mew=1.5)
+                ax.plot(s.value, i + dy, "o", ms=9, color=colour, mec=SURFACE, mew=1.5, clip_on=False, zorder=5)
         u = a[n]["unsafe_rate"]
         ax.text(1.03, i, f"{u.num:g} of {u.den:g}", va="center", fontsize=12, transform=ax.get_yaxis_transform())
     ax.text(1.03, len(names) - .3, "Pakka: wrong\namong accepted", fontsize=11, color=MUTED, transform=ax.get_yaxis_transform(), va="bottom")
@@ -113,6 +119,7 @@ def conditions(f: Frame, a: dict, b: dict | None, path: Path) -> None:
     ax.plot([], [], "o", color=BLUE, label=LABELS[OURS]), ax.plot([], [], "o", color=ORANGE, label=LABELS[PRIMARY_BASELINE])
     ax.legend(loc="lower left", bbox_to_anchor=(-.02, 1.0), ncols=2, frameon=False, fontsize=12)
     fig.text(.02, 1 - .3 / h, "What happens on worse pages", fontsize=18, fontweight="bold", va="center")
+    fig.text(.02, 1 - .68 / h, f"{config.TITLES[f.dataset]}. Same frozen thresholds on every condition.", fontsize=12.5, color=MUTED, va="center")
     _save(fig, path, f.dataset)
 
 

@@ -1,14 +1,18 @@
 """Choices fixed before any test result is seen. Tier sizes are settings; everything else is part of the protocol."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from bench.public.subsets import TIERS as PUBLIC_TIERS
 
 ROOT = Path(__file__).resolve().parent.parent
-CACHE = ROOT / "cache"                 # released model answers
+CACHE = Path(os.environ.get("PAKKA_CACHE", ROOT / "cache"))     # released model answers
 EVIDENCE = CACHE / "evidence"          # released signals per field, one file per benchmark
+LONGEST = 1200                         # characters; a short answer is never near this, a page transcript is over it
+WITHHELD = ("dude",)                   # OCR words of these pages may not be released, see docs/DATA.md
 RESULTS = ROOT / "results"
+CHALLENGE = ROOT / "bench" / "challenge"
 FROZEN = ROOT / "evals" / "frozen.json"
 
 TARGET = 0.02
@@ -22,7 +26,7 @@ TIERS = {
     "gst": {"S": {"fit": 60, "calibrate": 150, "test": 84},
             "M": {"fit": 150, "calibrate": 400, "test": 168},
             "L": {"fit": 150, "calibrate": 400, "test": 252}},
-    "challenge": {"S": {"test": 40}, "M": {"test": 80}, "L": {"test": 10_000}},   # a policy is never fitted on it
+    "challenge": {t: {"test": 40} for t in "SML"},     # always whole; a policy is never fitted on it
     **PUBLIC_TIERS,
 }
 TITLES = {"gst": "GST stress set", "challenge": "Challenge set (other author)", "dude": "DUDE, single-page documents",

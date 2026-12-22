@@ -45,8 +45,7 @@ def cost(dataset: str, tier: str, sizes: dict[str, tuple[int, int]] | None = Non
         pages = [(d["role"], visual_tokens(*d["pages"][0]["size"]), min(per_doc, len(d.get("questions", [1] * per_doc))))
                  for d in docs if d["rank"] < config.TIERS[dataset][tier][d["role"]]]
     else:
-        n = {r: min(k, 252) if dataset == "challenge" else k for r, k in config.TIERS[dataset][tier].items()}
-        pages = [(r, visual_tokens(*GST_PAGE), per_doc) for r, k in n.items() for _ in range(k)]
+        pages = [(r, visual_tokens(*GST_PAGE), per_doc) for r, k in config.TIERS[dataset][tier].items() for _ in range(k)]
     out = {"pages": len(pages), "calls": 0, "in": 0, "out": 0, "fresh_in": 0}
     for role, image, items in pages:
         asks = items if dataset == "dude" else 1       # one call per question, or one per page
@@ -79,11 +78,11 @@ def widths(docs: int, k: int, versions: int = 1, runs: int = 400, seed: int = 0)
 def rows(tiers=("S", "M", "L")) -> list[list[str]]:
     out = []
     for t in tiers:
-        for d in ("gst", "dude", "cord"):
+        for d in ("gst", "challenge", "dude", "cord"):
             z, c = config.TIERS[d][t], cost(d, t)
             w = widths(z["test"], config.k_of(d, t), 3 if d == "gst" else 1)
             items = "" if d != "dude" else f" x {z['per_doc']} questions"
-            out.append([t, d, f"{z['fit']} / {z['calibrate']} / {z['test']}{items}", f"{c['calls']:,.0f}", f"{c['in'] / 1e6:.1f}M",
+            out.append([t, d, f"{z.get('fit', 0)} / {z.get('calibrate', 0)} / {z['test']}{items}", f"{c['calls']:,.0f}", f"{c['in'] / 1e6:.1f}M",
                         f"{c['fresh_in'] / 1e6:.1f}M", f"{c['out'] / 1e3:,.0f}k", f"±{100 * w[0]:.1f}", f"±{100 * w[1]:.1f}", f"{100 * w[2]:.1f}%"])
     return out
 

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from evals import judge
 from evals.judge import anls, cord_amounts, cord_present, cord_right, dude_right
 
 OFFICIAL = json.loads((Path(__file__).parent / "test_eval_official.json").read_text(encoding="utf-8"))
@@ -46,3 +47,10 @@ def test_cord_right():
     assert not cord_right(["60.000"], "6.000") and not cord_right(["60.000"], "60,000 5,455")
     assert not cord_right([], "60.000") and not cord_right(["60.000"], None)
     assert cord_present(["1"]) and not cord_present(["-"]) and not cord_present([])
+
+
+def test_a_misread_value_that_no_longer_parses_is_wrong_not_a_crash():
+    day = {"present": True, "norm": "2025-05-26"}
+    assert not judge.gst_right("invoice_date", day, "26 Ma8 2025") and judge.gst_right("invoice_date", day, "26 May 2025")
+    assert not judge.gst_right("total", {"present": True, "norm": "10.00"}, "ten")
+    assert not judge.gst_right("place_of_supply", {"present": True, "norm": "27"}, "somewhere")
