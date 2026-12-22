@@ -13,7 +13,7 @@ The same code reads Patram's transcript (Read B) and the OCR word boxes (the wit
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from typing import Sequence
 
@@ -126,8 +126,8 @@ def _spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
                     continue
             box = seg.span_box(a, b)
             if kind == "gstin":
-                label = party_of(segs, seg, a, box)
-                score, lab_box = _party_score(field, label, any(s.label in ("none", "seller") for s in out)), None
+                label, lab_box = party_of(segs, seg, a, box)
+                score = _party_score(field, label, any(s.label in ("none", "seller") for s in out))
                 label = label or "none"
             else:
                 keys = DATE_KEYS if kind == "date" else NUMBER_KEYS
@@ -137,8 +137,7 @@ def _spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
                 own = {"date": ("invoice_date", "date"), "id": ("invoice_no",)}[kind]
                 score = OWN if label in own else OTHER if label else UNLABELLED
             out.append(Spot(text, norm, score, label, union([box, lab_box]) if lab_box else box, box, seg, (a, b), lab_box))
-    if kind in ("date", "id"):
-        _keep_nearest(out)
+    _keep_nearest(out)
     if kind == "date":
         _settle_bare_dates(out, segs)
     return out
@@ -313,7 +312,7 @@ def _text_spot(field, segs, seg, text, a, b, box=None) -> Spot:
     box = box or seg.span_box(a, b)
     kind = FIELD_TYPE.get(field, "text")
     if kind == "name":
-        label = party_of(segs, seg, a, box)
+        label, _ = party_of(segs, seg, a, box)
         top, bottom = min(s.box[1] for s in segs), max(s.box[3] for s in segs)
         head = box[1] - top < 0.35 * (bottom - top)
         score = OWN if label == "seller" or (label is None and head) else UNLABELLED if label is None else OTHER
@@ -355,6 +354,12 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg]) -> Evidence:
     if want and kind == "words" and not mine:
         mine = [s for s in spots if want in s.norm]
 
+    if want and kind == "amount" and not mine:
+        # The witness often reads the rupee sign as a digit: Rs 92,870.57 comes out as 392,870.57. That is weak support,
+        # not a rival. It could hide a digit that Patram dropped, so it never counts as a match at the right label.
+        mine = [replace(s, score=min(s.score, UNLABELLED)) for s in spots if s.seg.words is not None and "," in s.text
+                and s.norm[1:] == want and len(want) >= 5]
+
     def overlaps(s: Spot) -> bool:
         return any(m.seg is s.seg and m.span[0] < s.span[1] and s.span[0] < m.span[1] for m in mine)
 
@@ -378,7 +383,7 @@ def _plausible(kind: str, s: Spot) -> bool:
     if kind == "id":
         return len(s.norm) >= 3
     if kind == "amount":
-        return bool(re.fullmatch(r"\d{1,3}(,\d{2,3})*(\.\d+)?|\d+(\.\d+)?", s.text))
+        return bool(re.fullmatch(r"[0-9]{1,3}(,[0-9]{2,3})*(\.[0-9]+)?|[0-9]+(\.[0-9]+)?", s.text)) and (s.seg.words is None or len(s.text) >= 4)
     return True
 
 

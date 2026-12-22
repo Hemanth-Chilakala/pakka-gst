@@ -117,7 +117,7 @@ def test_clarity_and_crop():
     b = crop_box(page.size, "supplier_gstin", box, None)
     assert b[0] <= 300 and b[2] >= 560 and b[1] < 400 and b[3] > 425
     part = cut(page, b)
-    assert max(part.size) > 800 and part.width % (b[2] - b[0]) == 0
+    assert part.width > 1.3 * (b[2] - b[0]) and (part.width - 112) % 266 == 0
     hidden = np.asarray(cut(page, b, hide=[box]))
     assert hidden.min() > 200
     assert crop_box(page.size, "total", None, None) == (0, 400, 800, 1000)

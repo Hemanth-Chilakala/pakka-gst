@@ -97,7 +97,7 @@ def test_two_column_ocr_page():
                  (400, 500, "Taxable"), (600, 500, "CGST"), (800, 500, "Total"), (50, 530, "Rod"), (400, 530, "100.00"),
                  (600, 530, "9.00"), (800, 530, "109.00"), (50, 560, "Total"), (400, 560, "100.00"), (600, 560, "9.00"), (800, 560, "109.00")])
     e = evidence("buyer_gstin", B, segs)
-    assert e.score == OWN and e.spot.box[1] == 260
+    assert e.score == OWN and e.spot.value_box[1] == 260
     assert evidence("buyer_gstin", S, segs).conflict
     assert evidence("supplier_gstin", S, segs).score == OWN
     assert evidence("invoice_no", "AT/26/001", segs).score == OWN
@@ -137,3 +137,15 @@ def test_several_bare_dates_and_numbers():
     assert evidence("invoice_date", "01/11/2026", segs).conflict and evidence("invoice_no", "PO/9", segs).conflict
     segs = segments_from_transcript("Invoice No: A-17 Page 4 of 200\nPOS : Odisha")
     assert not evidence("invoice_no", "A-17", segs).rivals and evidence("place_of_supply", "21", segs).score == OWN
+
+
+def test_one_heading_names_one_gstin():
+    segs = page([(50, 50, "Billed To"), (50, 80, "GSTIN: " + B), (50, 200, "GSTIN: " + S)])       # the second heading was not read
+    assert evidence("buyer_gstin", B, segs).score == OWN and evidence("buyer_gstin", S, segs).score == UNLABELLED
+
+
+def test_rupee_sign_read_as_a_digit_is_weak_support():
+    segs = page([(50, 50, "Taxable Value"), (400, 50, "392,870.57")])
+    e = evidence("taxable_value", "92,870.57", segs)
+    assert e.score == UNLABELLED and not e.rivals
+    assert evidence("taxable_value", "92,870.57", segments_from_transcript("Taxable Value 392,870.57")).conflict

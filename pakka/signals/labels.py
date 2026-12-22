@@ -143,12 +143,12 @@ def _overlap(a: Box, b: Box) -> float:
     return min(a[2], b[2]) - max(a[0], b[0])
 
 
-def party_of(segs: Sequence[Seg], seg: Seg, start: int, box: Box) -> str | None:
-    """Whose block is this value in: 'seller', 'buyer', 'consignee', 'third_party', or None when no heading applies."""
+def party_of(segs: Sequence[Seg], seg: Seg, start: int, box: Box) -> tuple[str | None, Box | None]:
+    """Whose block is this value in: 'seller', 'buyer', 'consignee', 'third_party' (with the heading's box), or (None, None)."""
     if hit := left_label(segs, seg, start, box, PARTY_KEYS):
-        return hit[0]
+        return hit
     whole = seg.box                                    # "GSTIN: 27..." lines up with its heading as a whole
-    heads = [(box[1] - s.box[3], k) for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
+    heads = [(box[1] - s.box[3], k, s.span_box(a, b)) for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
              and (same_column(s.box, whole) or abs(s.box[0] - whole[0]) < 2 * (box[3] - box[1]))
-             for k, _, _ in classify(s.text, PARTY_KEYS)[-1:]]
-    return min(heads)[1] if heads else None
+             for k, a, b in classify(s.text, PARTY_KEYS)[-1:]]
+    return min(heads)[1:] if heads else (None, None)

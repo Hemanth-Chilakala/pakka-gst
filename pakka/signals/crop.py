@@ -6,10 +6,10 @@ from typing import Sequence
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .layout import Box, union
+from ..reader.views import letterbox
+from .layout import Box
 
-TARGET = 1200          # long side after enlarging. Patram shrinks a whole page to about 1100 x 1600 pixels.
-MAX_ZOOM = 4
+ZOOM, TILES = 2.0, 8   # a page gets at most 24 tiles and is usually shrunk; a crop gets up to 8 and is enlarged
 # Where a field usually sits when nothing on the page points at it: (top, bottom) as a share of page height.
 _BANDS = {"supplier_name": (0, .3), "supplier_gstin": (0, .35), "buyer_gstin": (.1, .5), "invoice_no": (0, .4),
           "invoice_date": (0, .4), "place_of_supply": (.05, .5)}
@@ -34,7 +34,7 @@ def crop_box(size: tuple[int, int], field: str, spot: Box | None, label: Box | N
 
 
 def cut(image: Image.Image, box: tuple[int, int, int, int], hide: Sequence[Box] = ()) -> Image.Image:
-    """The crop, enlarged by a whole number so that the pixels are the same on every machine. `hide` is painted over."""
+    """The crop, enlarged on a canvas that Patram reads without distortion. `hide` is painted over in the paper colour."""
     page = image.convert("RGB")
     if hide:
         page = page.copy()
@@ -42,11 +42,4 @@ def cut(image: Image.Image, box: tuple[int, int, int, int], hide: Sequence[Box] 
         draw = ImageDraw.Draw(page)
         for b in hide:
             draw.rectangle([b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2], fill=paper)
-    part = page.crop(box)
-    zoom = max(1, min(MAX_ZOOM, TARGET // max(part.size)))
-    return part.resize((part.width * zoom, part.height * zoom), Image.Resampling.BICUBIC) if zoom > 1 else part
-
-
-def aim(spots: Sequence[Box | None]) -> Box | None:
-    known = [s for s in spots if s is not None]
-    return union(known) if known else None
+    return letterbox(page.crop(box), scale=ZOOM, max_tiles=TILES)
