@@ -52,15 +52,14 @@ MARK = "<!-- everything below is made by evals.fit_errors; notes above this line
 class Asked:
     """Passes answers through and counts the ones that broke."""
 
-    def __init__(self, reader, later: tuple[int, ...] = (CROP_TOKENS,)):
-        """`later`: the token limits of calls that a page can be looked at without."""
-        self.reader, self.seen, self.waiting, self.later = reader, Counter(), set(), later
+    def __init__(self, reader):
+        self.reader, self.seen, self.waiting = reader, Counter(), set()
 
     def generate(self, images, prompt, **kw):
         try:
             g = self.reader.generate(images, prompt, **kw)
         except MissingGeneration:
-            if kw.get("max_new_tokens") not in self.later:
+            if kw.get("max_new_tokens") != CROP_TOKENS:
                 raise                                # a first read of a page: there is nothing to look at without it
             self.waiting.add(prompt)
             return Generation("", [], 0, 0.0, "", backend="none")
@@ -73,8 +72,7 @@ class Asked:
 
 
 def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
-    later = (CROP_TOKENS, LOWER_TOKENS) if dataset == "gst" else (CROP_TOKENS,)      # the transcript of a receipt has the limit of the lower part of a bill
-    reader, witness = Asked(ReplayReader(cache), later), ocr.witnesses(dataset, Path(cache) / "witness")
+    reader, witness = Asked(ReplayReader(cache)), ocr.witnesses(dataset, Path(cache) / "witness")
     first, witness = witness[0], witness if len(witness) > 1 else witness[0]
     image, cfg = collect.image_of(dataset, p).convert("RGB"), Config(crop=crops)
     rows, flags, kept = [], [], None
