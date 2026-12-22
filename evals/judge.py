@@ -42,9 +42,16 @@ def anls(gold: list[str], answer: str | None, threshold: float = 0.5) -> float:
 
 # ------------------------------------------------------------------------------------------------ numbers, for all sets
 MINUS = "-\u2212\u2010\u2011\u2012\u2013\ufe63\uff0d"
-CURRENCIES = {"inr": r"₹|\brs\b\.?|\binr\b|\brupees?\b|रुपये|रुपए|रु\.?", "aud": r"\baud\b|\ba\$", "cad": r"\bcad\b|\bc\$", "sgd": r"\bsgd\b|\bs\$",
-              "usd": r"\bus\$|\$|\busd\b|\b(?:us )?dollars?\b", "eur": r"€|\beur\b|\beuros?\b", "gbp": r"£|\bgbp\b", "jpy": r"¥|\bjpy\b|\byen\b",
-              "idr": r"\bidr\b|\brp\b\.?|\brupiah\b"}
+_NEXT = r"\.?(?=\s?[-:]?\s?\.?\d)"                                   # "Rs1180" and "Rp 50" are money, "RS-232A" is not
+
+
+def _code(*names: str) -> str:
+    return "|".join(rf"(?<![a-z\d]){n}{_NEXT}|(?<=\d)\s?{n}(?![a-z\d])\.?" for n in names)
+
+
+CURRENCIES = {"inr": rf"₹|{_code('rs', 'inr')}|\brupees?\b|रुपये|रुपए|रु\.?", "aud": rf"(?<![a-z])au?\$|{_code('aud')}", "cad": rf"(?<![a-z])ca?\$|{_code('cad')}",
+              "sgd": rf"(?<![a-z])s\$|{_code('sgd')}", "usd": rf"(?<![a-z])us\$|\$|{_code('usd')}|\b(?:us )?dollars?\b", "eur": rf"€|{_code('eur')}|\beuros?\b",
+              "gbp": rf"£|{_code('gbp')}", "jpy": rf"¥|{_code('jpy')}|\byen\b", "idr": rf"{_code('idr', 'rp')}|\brupiah\b"}
 _CURRENCY = re.compile("|".join(f"(?P<{k}>{p})" for k, p in CURRENCIES.items()))
 WHOLE = re.compile(r"\d+|\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})*,\d{3}")          # no grouping, thousands, or lakh
 
@@ -178,7 +185,7 @@ _FORM = re.compile(r"\d+(?:[.,]\d{1,2})?|\d{1,3}(?:(?:,\d{3})+|(?:\.\d{3})+|(?: 
 
 def _cord_text(text: str) -> str:
     """Spaces inside a grouped number are taken out, rates and the currency too: "1 250" is one amount, not 1 and 250."""
-    s = re.sub(r"\d[\d.,]*\s*%", " ", re.sub(r"\b(rp|idr)\b\.?", " ", _clean(text)))
+    s = re.sub(r"\d[\d.,]*\s*%", " ", re.sub(CURRENCIES["idr"], " ", _clean(text)))
     return _GROUPED.sub(lambda m: re.sub(r"([.,]) | ", lambda k: k[1] or ",", m[0]), s)
 
 
