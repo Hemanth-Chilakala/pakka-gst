@@ -222,7 +222,9 @@ def test_a_wrong_digit_is_caught_by_any_one_of_three(known):
 
 
 def test_a_doubtful_witness_does_not_veto_but_does_not_help():
-    args = dict(taxable_value="1000", igst="180", total="1180"), TAX + "Grand Total 1180", TAX + "Grand Total 1280"
+    """One digit of the total is misread, without confidence. The sum settles the digit, and the page does show a figure there."""
+    known = dict(taxable_value="1000.00", igst="180.00", total="1180.00")
+    args = known, "Taxable Value 1000.00\nIGST 180.00\nGrand Total 1180.00", "Taxable Value 1000.00\nIGST 180.00\nGrand Total 1280.00"
     assert look(*args, conf=40.0)["total"].status is Status.ACCEPT              # nothing structural: this is what the score is for
     assert look(*args, conf=40.0, policy=default_policy())["total"].status is Status.REVIEW
 

@@ -27,7 +27,7 @@ from typing import Sequence
 
 from ..rules import parse_date, parse_state, state_in
 from ..rules.parse import STATE_NAMES, STATES, _STATE_FILLER, _month, _plain_name, ascii_digits
-from .evidence import OWN, Spot, is_title
+from .evidence import OWN, Spot, amount_label, is_title
 from .labels import _PATTERNS, PARTY_KEYS, classify, same_column, same_row
 from .layout import Box, Seg, union
 from .normalise import FIELD_TYPE, normalise
@@ -318,11 +318,39 @@ def page_says(kind: str, segs: Sequence[Seg]) -> str | None:
     return None
 
 
+_MARKED = re.compile(r"[\s|/\-=]*(only)?[\s|]*(\(?\s*(cr|dr|credit|debit|lakhs?|lacs?|crores?|thousands?|millions?|hundreds?)\b|जमा|नामे|लाख|करोड़|हज़ार|हजार|\(\s*[-−–]\s*\))|[\s|]*(/-)?\s*[-−–]\s*($|\|)", re.I)
+_MARKED_BEFORE = re.compile(r"(\b(cr|dr)\b\.?|जमा|नामे)\W*$|\((cr|dr|credit|debit|[-−–])\)\W*$", re.I)
+
+
+def marked(spot: Spot, segs: Sequence[Seg]) -> str | None:
+    """A sign, "Cr", "Dr", a unit or a currency at this figure, wherever its label stands: behind it, in the next cell, before it, or in its header."""
+    seg, (a, b) = spot.seg, spot.span
+    tail = sure_text(seg, b)
+    beside = _beside(segs, seg, seg.box) if not re.search(r"\w", seg.text[b:]) else None
+    apart = beside is not None and (beside.table is not None or _has_header(segs, beside) or beside.box[0] - seg.box[2] > 1.5 * (seg.box[3] - seg.box[1]))
+    if beside is not None and (len(beside.text.split()) > 2 or apart and not re.search(r"\w", beside.text)):
+        beside = None                                  # a dash in a column of its own stands for an empty cell
+    for text in (tail, sure_text(beside) if beside else ""):
+        if (m := _MARKED.match(text)) or (m := re.match(r"\W*(" + _CURRENCIES.pattern + ")", text, re.I)):
+            return text.strip() or m[0]
+    if m := _MARKED_BEFORE.search(sure_text(seg, 0, a)):
+        return m[0].strip()
+    hit = amount_label(segs, seg, a, spot.value_box)[1]
+    for s in segs if hit else ():
+        lab = hit[1]
+        if s is not seg and s.table == seg.table and s.box[0] <= lab[0] and s.box[2] >= lab[2] - 1 and s.box[1] <= lab[1] + 1 and s.box[3] >= lab[3] - 1 \
+                and re.search(r"\b(cr|dr)\b\.?|\((credit|debit)\)", sure_text(s), re.I):
+            return s.text.strip()
+    return None
+
+
 def around(field: str, value: str, spots: Sequence[Spot], segs: Sequence[Seg]) -> str | None:
     """Every place that shows the value at its own label has to be understood. (Names: every place that is not another party's.)"""
     if spots and (rest := page_says(FIELD_TYPE[field], segs)) is not None and not (FIELD_TYPE[field] == "date" and re.search(r"[^\W\d]", value)):
         return rest
     for s in spots:
+        if FIELD_TYPE[field] == "amount" and (rest := marked(s, segs)) is not None:
+            return rest
         if s.score == OWN or FIELD_TYPE[field] == "name" and s.label in (None, "seller"):
             if (rest := line(field, value, s, segs)) is not None:
                 return rest or s.seg.text

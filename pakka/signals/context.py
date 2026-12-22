@@ -90,7 +90,7 @@ def _goods(segs: Sequence[Seg], seg: Seg) -> bool:
 
 def rule_context(segs: Sequence[Seg]) -> RuleContext:
     lines: dict[tuple, list[tuple[Decimal, Seg]]] = {}
-    found: dict[tuple, tuple[str, Decimal, bool, float, bool]] = {}      # adjustments, each printed charge once
+    found: dict[tuple, tuple[str, Decimal, bool, tuple, bool]] = {}      # adjustments, each printed charge once
     columns, rates, base_at = set(), set(), None
     unread, used = [], set()                            # charges without an amount beside them; labels that have one
     for seg in segs:
@@ -107,7 +107,7 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
                     continue
                 key = hit[0]
             if strong and key == "taxable" and base_at is None:
-                base_at = seg.box[1]
+                base_at = seg.box[1], seg.box[0]
             if strong and hit:
                 used.add(hit[1])
             if strong and key in (*_SIGN, "round_off") and value:
@@ -117,7 +117,7 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
                 bare = key == "round_off" and (sign == 0 or not less) and not re.search(r"\+\s*\)?\s*(₹|Rs\.?)?\s*$", seg.text[:start])
                 # A cess or round-off repeated in a table and a summary is one amount. So is a charge with the same name.
                 name = key if key in ("cess", "round_off") else re.sub(r"\W", "", hit[2]).casefold()
-                found.setdefault((name, value), (key, amount, bare, seg.box[1], explicit))
+                found.setdefault((name, value), (key, amount, bare, (seg.box[1], seg.box[0]), explicit))
             elif not strong and hit and key in _SIGN and value and seg.table is not None:
                 columns.add(key)
             elif not strong and key in ("taxable", "amount") and hit:

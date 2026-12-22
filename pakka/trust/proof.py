@@ -24,7 +24,7 @@ from ..signals.evidence import OTHER, OWN, UNLABELLED, Evidence
 from ..signals.normalise import FIELD_TYPE
 from ..types import RuleOutcome
 
-GATE_VERSION = 3            # raised whenever the gate asks for more. A policy fitted on rows of another version does not fit these rows.
+GATE_VERSION = 4            # raised whenever the gate asks for more. A policy fitted on rows of another version does not fit these rows.
 SUMS = ("parts_sum", "taxable_x_rate", "lines_sum")
 
 
@@ -48,6 +48,8 @@ class Facts:
     other_words: str | None = None          # another amount in words that the OCR engine reads
     block: str | None = None                # the first amount line that is not understood or does not fit the sum (signals/block.py)
     located: frozenset[str] = frozenset()   # amounts that are printed at their own labels and not contradicted: only these can prove another one
+    printed: bool | None = None             # the OCR engine sees this value on the page, every character or nearly so; None without an OCR engine
+    notice: str | None = None               # why nothing on this page may be accepted (signals/document.py)
 
 
 def prove(name: str, f: Facts) -> Proof:
@@ -57,12 +59,16 @@ def prove(name: str, f: Facts) -> Proof:
 
 
 def _missing(name: str, f: Facts) -> str | None:
+    if f.notice:
+        return f.notice
     if not f.complete:
         return "The second reading of the page is missing or was cut off, so nothing confirms this value."
     if f.text.spot is None or f.text.score < UNLABELLED:
         return "The second reading does not confirm this value for this field."
     if f.around is not None:
         return f"Something printed beside this value is not understood: '{f.around[:60]}'."
+    if f.printed is False:
+        return "The independent check could not find this value anywhere on the page."
     kind = FIELD_TYPE[name]
     if kind == "amount":
         if f.text.score < OWN:

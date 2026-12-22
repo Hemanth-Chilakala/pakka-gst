@@ -17,10 +17,12 @@ from __future__ import annotations
 import re
 from typing import Sequence
 
+from ..rules import format_ok
 from .closed import _CARRIES_ON, _FURNITURE, _HEADERS, _PLACES, _TRADE, CONTACT, _other_script, address_like
 from .evidence import BUYER_ROLES, Spot, _signs_for, find_spots, find_text, is_title
 from .labels import AMOUNT_KEYS, NUMBER_KEYS, PARTY_KEYS, classify, headings, same_column, same_row
 from .layout import Seg
+from .normalise import normalise
 
 _FIRM = re.compile(r"\b(stores?|traders?|trading|enterprises?|agency|agencies|industries|bros|brothers|sons|pvt|private|ltd|limited|llp|& co|company|corp(oration)?|mart|emporium|depot|foods|motors"
                    r"|electricals?|electronics|hardware|textiles?|garments|printers|stationers|pharma\w*|medicals?|medicos?|associates|services|solutions|works|syndicate|exports|imports|impex|chemicals"
@@ -215,3 +217,16 @@ def seller_name(value: str, spots: Sequence[Spot], segs: Sequence[Seg]) -> str |
         if _signs_for(segs, s.seg, s.span[0], s.box) or letterhead(s.seg, value, segs):
             return None
     return spots[0].seg.text if spots else value
+
+
+def other_firm(name: str, gstin: str | None, buyer: str | None, segs: Sequence[Seg]) -> str | None:
+    """A GSTIN that is neither the buyer's nor a third party's nor this supplier's: there may be another seller on the page."""
+    sellers = {normalise("supplier_gstin", gstin)} if gstin else set()
+    for s in find_spots("supplier_gstin", segs):
+        if buyer and s.norm == normalise("buyer_gstin", buyer) or not format_ok(s.norm):       # "5 Battery 12V 35Ah" has 15 characters too
+            continue
+        role = "seller" if s.norm in sellers else owner(s, name, segs)[0]
+        sellers |= {s.norm} if role == "seller" else set()
+        if role is None or len(sellers) > 1:
+            return s.seg.text
+    return None

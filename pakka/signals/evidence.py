@@ -173,7 +173,7 @@ def _own_line(segs, seg, box, label: Box) -> bool:
     if seg.words is not None or not 0 <= box[1] - label[3] < 0.5:
         return False
     row = [seg] if seg.table is None else [s for s in segs if s.table == seg.table and same_row(s.box, box)]
-    return not any(re.search(r"[^\W\d_]{2,}|\d\s*%", re.sub(r"\bRs\b|\bINR\b", "", s.text, flags=re.I)) for s in row)
+    return not any(re.search(r"[^\W\d_]{2,}|\d\s*%", re.sub(r"\bRs\b|\bINR\b|\bonly\b", "", s.text, flags=re.I)) for s in row)
 
 
 def find_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[Spot]:

@@ -292,7 +292,13 @@ def _rates(segs: Sequence[Seg], sure: float) -> list[tuple[str, Decimal, str]]:
     return out
 
 
-_RUN = re.compile(r"\d[\d.,]*(\s?[.,]\s?\d[\d.,]*)*")
+_RUN = re.compile(r"\d[\d.,]*((?<=,)\s\d{2,3}(?!\d)[\d.,]*|(?<=\.)\s\d\d(?![\d.,])|\s[.,]\s?\d[\d.,]*)*")
+
+
+def pulled_apart(spot, value: str) -> bool:
+    """"1, 02,050.00": the OCR engine put a space into our own figure, and `spot` is a piece of it."""
+    run = next((m[0] for m in _RUN.finditer(spot.seg.text) if m.start() <= spot.span[0] and m.end() >= spot.span[1]), "")
+    return " " in run and _digits(run) == _digits(value)
 
 
 def misread(spot, value: str, printed: Sequence[str]) -> bool:
