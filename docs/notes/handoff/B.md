@@ -9,7 +9,7 @@ State: the third review and the five classes from the attack generator are close
 - A value is proven only if everything around it is understood (`pakka/signals/closed.py`, `block.py`, `party.py`): the line, the totals block,
   the party block. When a harmless layout loses its proof, extend the grammar in `labels.py`; never add tolerance.
 - Page gate (`pakka/signals/document.py`): the page flag `not_a_purchase_bill` (credit or debit note, proforma, quotation, estimate, challan,
-  order, receipt, statement, cancelled bill) or `several_documents` sends every field to review. The reason text in each field says why.
+  order, receipt, statement, cancelled bill; in a title, a cell "Document Type | Quotation" or a sentence such as "not valid for input tax credit") or `several_documents` sends every field to review. The reason text in each field says why.
 - Unknown short text beside a number or date is a rival label (`strangers`). Goods rows, money and addresses are not.
 - A value must itself be found on the page by the OCR engine. A rule only adds to that. Without an OCR engine nothing is proven.
 - `GATE_VERSION` is 4: older policies are refused, refit them. A policy also carries its `task` and `gate`.
@@ -34,6 +34,10 @@ State: the third review and the five classes from the attack generator are close
 - Attack generator, 3 new seeds, 800 attacks and 200 honest bills each: 0 wrong accepts under both policies. Honest fields accepted: 98% with every
   score accepted, 76% by the default policy. What is left is place of supply (about 82%): "State Name & Code" does not say whose state it is.
 
+- Time of the trust layer per fit bill, without model calls and with the OCR words from the cache: 0.47 s (was 1.36 s, on a busy VM). The figures,
+  labels and spots of a page are kept in `layout.Page.memo`, and the parsers remember their results. No decision, signal or reason changed.
+  Tesseract on a new page takes another 2 to 4 s, plus a second look at some fields.
+
 ## Smoke bills with real reads (debugging only, never a result)
 - 12 bills. Every score accepted: 75 right, 0 wrong. Default policy: 36 right, 0 wrong.
 
@@ -41,8 +45,6 @@ State: the third review and the five classes from the attack generator are close
 - D: `field_value` and `field_matches` count top-level keys only. `look()` adds OCR files to the witness cache, named after the crop's hash, so a
   replay without Tesseract needs them too.
 - A: `probe.smoke_calls` builds C0 from `crop_question`, so for the four fields above C0 now equals C1.
-- D: `tests/test_eval_systems.py::test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule` fails: its fixture has proven=0 without a
-  reason, which is now an error. The fixture needs a reason in `blocks["proof"]`.
 - App: show a page notice for the two new flags. Also use `Config.live()`, so that invoice dates are checked against today.
 
 ## Next

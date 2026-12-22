@@ -45,7 +45,7 @@ from .signals.crop import crop_box, cut
 from .signals.document import other_document, second_document, squeezed, strangers
 from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, Spot, evidence, find_spots, label_box
 from .signals.injection import instruction_like, locate
-from .signals.layout import Seg, segments_from_transcript, segments_from_words
+from .signals.layout import Page, Seg, segments_from_transcript, segments_from_words
 from .signals.party import link, other_firm, seller_name
 from .signals.normalise import FIELD_TYPE, normalise, same
 from .signals.quality import clarity
@@ -176,7 +176,7 @@ class _Sheet:
             page_segs = [s for i, s in enumerate(page_segs) if i not in bad_w] if page_segs is not None else None
         if self.injected:
             self.flags.append("instruction_like_text")
-        self.text_segs, self.page_segs = text_segs, page_segs
+        self.text_segs, self.page_segs = Page(text_segs), Page(page_segs) if page_segs is not None else None
         if page_segs is None:
             self.flags.append("no_witness")
         self.complete = not b.truncated and bool(text_segs)
@@ -197,12 +197,17 @@ class _Sheet:
         self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
         self.found: dict[tuple[str, str | None], tuple[Evidence, Evidence | None]] = {}
         self.blocks: dict[tuple, str | None] = {}
+        self.cuts: dict[tuple, Image] = {}
         self.looks: dict[str, list[Seg]] = {}                     # what the OCR engine sees in that enlarged part
 
     # ------------------------------------------------------------------------------------------ first look
     @cached_property
     def page_clarity(self) -> float:
-        return clarity(self.page)
+        return clarity(self.gray)
+
+    @cached_property
+    def gray(self) -> Image:
+        return self.page.convert("L")
 
     @cached_property
     def left_out(self) -> tuple[str, ...]:
@@ -282,7 +287,7 @@ class _Sheet:
             belief=log_odds(tokens["lp_min"]), agree=in_text.score if self.complete else 0.0,
             evidence=on_page.score if on_page else nan,
             rivals=float(rival), rule_pass=float(passes(rules, name)), rule_fail=blame(rules).get(name, 0.0),
-            crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(self.page, where) if where else self.page_clarity, **tokens)
+            crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(self.gray, where) if where else self.page_clarity, **tokens)
         view = View(value, signals, {}, {r.rule: r.outcome for r in rules if name in r.fields}, [])
         if value is None:
             return view, in_text, on_page
@@ -372,7 +377,7 @@ class _Sheet:
         """What the OCR engine reads in the enlarged part of the page where this field stands."""
         look = getattr(self.pipe.witness, "look", None)
         if name not in self.looks:
-            self.looks[name] = segments_from_words(look(self.crop(name)) or []) if look else []
+            self.looks[name] = Page(segments_from_words(look(self.crop(name)) or []) if look else [])
         return self.looks[name]
 
     def closer(self, name: str, value: str, on_page: Evidence | None) -> Evidence | None:
@@ -427,7 +432,10 @@ class _Sheet:
         return row
 
     def crop(self, name: str) -> Image:
-        return cut(self.page, self.aims[name], self.hide)
+        aim = self.aims[name]
+        if aim not in self.cuts:
+            self.cuts[aim] = cut(self.page, aim, self.hide)
+        return self.cuts[aim]
 
     def suggestion(self, name: str, row: FieldRow) -> str | None:
         """A value that would satisfy the rules this one breaks. For the reviewer's eyes only."""

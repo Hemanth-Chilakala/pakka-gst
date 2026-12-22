@@ -11,7 +11,7 @@ def clarity(image: Image.Image, box=None) -> float:
     """0 to 1: how sharp and dark the strokes are. Blur, faint print and washed-out photocopies all lower it.
 
     It is the 98th percentile of the brightness step between neighbouring pixels, over the full range."""
-    region = image.convert("L")
+    region = image if image.mode == "L" else image.convert("L")
     if box is not None:
         x0, y0, x1, y1 = (int(v) for v in box)
         region = region.crop((max(0, x0 - 2), max(0, y0 - 2), min(region.width, x1 + 3), min(region.height, y1 + 3)))

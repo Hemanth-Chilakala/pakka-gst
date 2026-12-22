@@ -39,6 +39,14 @@ class Seg:
         return union(boxes) if boxes else self.box
 
 
+class Page(list):
+    """The segments of one source that do not change any more. `memo` keeps what was already found in them, because every field asks again."""
+
+    def __init__(self, segs: Sequence[Seg] = ()):
+        super().__init__(segs)
+        self.memo: dict = {}
+
+
 def union(boxes: Sequence[Box]) -> Box:
     return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 

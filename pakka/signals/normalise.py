@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 from ..rules import clean_gstin, grouping_ok, parse_amount, parse_amount_words, parse_date, parse_state
 from ..rules.parse import ascii_digits
@@ -53,7 +54,11 @@ def normalise(field: str, value: str | None) -> str:
     A value with parts that contradict each other or cannot exist is never parsed: "86-Telangana" is not 36."""
     if value is None or not str(value).strip():
         return ""
-    text, kind = str(value).strip(), FIELD_TYPE.get(field, "text")
+    return _normalise(FIELD_TYPE.get(field, "text"), str(value).strip())
+
+
+@lru_cache(maxsize=20_000)
+def _normalise(kind: str, text: str) -> str:
     if kind == "gstin":
         return clean_gstin(text)
     if kind == "id":

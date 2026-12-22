@@ -35,7 +35,7 @@ def crop_box(size: tuple[int, int], field: str, spot: Box | None, label: Box | N
 
 def cut(image: Image.Image, box: tuple[int, int, int, int], hide: Sequence[Box] = ()) -> Image.Image:
     """The crop, enlarged on a canvas that Patram reads without distortion. `hide` is painted over in the paper colour."""
-    page = image.convert("RGB")
+    page = image if image.mode == "RGB" else image.convert("RGB")
     if hide:
         page = page.copy()
         paper = tuple(int(v) for v in np.median(np.asarray(page.resize((64, 64))).reshape(-1, 3), axis=0))

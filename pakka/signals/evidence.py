@@ -25,7 +25,7 @@ from typing import Sequence
 from ..rules import checksum_ok, format_ok, grouping_ok, parse_amount, parse_amount_words, parse_state, state_in
 from ..rules.gstin import clean_gstin
 from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, PARTY_KEYS, above_label, classify, headings, left_label, party_of, same_column, same_row, total_rank
-from .layout import Box, Seg, union
+from .layout import Box, Page, Seg, union
 from .normalise import _COMPANY, FIELD_TYPE, normalise
 
 OWN, UNLABELLED, OTHER = 1.0, 0.6, 0.3
@@ -178,6 +178,14 @@ def _own_line(segs, seg, box, label: Box) -> bool:
 
 def find_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[Spot]:
     """Places where a value of this field's kind is printed. `every`: labels of the same kind do not outrank each other."""
+    if not isinstance(segs, Page):
+        return _find_spots(field, segs, every)
+    if (field, every) not in segs.memo:
+        segs.memo[field, every] = _find_spots(field, segs, every)
+    return list(segs.memo[field, every])
+
+
+def _find_spots(field: str, segs: Sequence[Seg], every: bool) -> list[Spot]:
     kind = FIELD_TYPE.get(field, "text")
     if kind == "amount":
         return _amount_spots(field, segs, every)
@@ -359,31 +367,39 @@ _OLD_DEBT = re.compile(r"previous|opening|balance|advance|\bold\b|बकाय�
 _DUE = re.compile(r"payable|due", re.I)
 
 
+def _figures(segs: Sequence[Seg]) -> list[tuple]:
+    """Every amount with its place and label, before it is asked which field it could be."""
+    if isinstance(segs, Page) and "figures" in segs.memo:
+        return segs.memo["figures"]
+    out = []
+    for seg in segs:
+        for m in AMOUNT.finditer(seg.text):
+            if (value := parse_amount(m[1])) is not None:
+                box = seg.span_box(*m.span(1))
+                out.append((seg, m, signed(seg.text, m), value, box, amount_label(segs, seg, m.start(1), box)))
+    if isinstance(segs, Page):
+        segs.memo["figures"] = out
+    return out
+
+
 def _amount_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[Spot]:
     own = {"taxable_value": "taxable"}.get(field, field)
     out, rank, due = [], {}, {}
     credit = any(re.search(r"credit\s*note", s.text, re.I) for s in segs)
-    for seg in segs:
-        for m in AMOUNT.finditer(seg.text):
-            a, b, sign = signed(seg.text, m)
-            value = parse_amount(m[1])
-            if value is None:
-                continue
-            box = seg.span_box(*m.span(1))
-            label, hit, strong = amount_label(segs, seg, m.start(1), box)
-            if label == "rate":
-                continue
-            score = (OWN if strong else UNLABELLED) if label == own else UNLABELLED if label in (None, "amount") else OTHER
-            if sign == 0 and seg.words is not None:   # OCR sees many stray dashes; only on a credit note they matter
-                sign = -1 if credit else 1
-            foreign = _FOREIGN.search(seg.text[a:b])
-            # A sign that cannot be told, or another currency, equals no plain amount.
-            norm = f"{foreign[0].upper()} {value}" if foreign else f"? {value}" if sign == 0 else normalise(field, str(sign * value)) \
-                if grouping_ok(m[1]) else f"? {m[1]}"
-            spot = Spot(seg.text[a:b], norm, score, label,
-                        union([box, hit[1]]) if hit else box, box, seg, (a, b))
-            rank[id(spot)], due[id(spot)] = (total_rank(hit[2]), hit[2]) if hit and label == "total" else (0, "")
-            out.append(spot)
+    for seg, m, (a, b, sign), value, box, (label, hit, strong) in _figures(segs):
+        if label == "rate":
+            continue
+        score = (OWN if strong else UNLABELLED) if label == own else UNLABELLED if label in (None, "amount") else OTHER
+        if sign == 0 and seg.words is not None:       # OCR sees many stray dashes; only on a credit note they matter
+            sign = -1 if credit else 1
+        foreign = _FOREIGN.search(seg.text[a:b])
+        # A sign that cannot be told, or another currency, equals no plain amount.
+        norm = f"{foreign[0].upper()} {value}" if foreign else f"? {value}" if sign == 0 else normalise(field, str(sign * value)) \
+            if grouping_ok(m[1]) else f"? {m[1]}"
+        spot = Spot(seg.text[a:b], norm, score, label,
+                    union([box, hit[1]]) if hit else box, box, seg, (a, b))
+        rank[id(spot)], due[id(spot)] = (total_rank(hit[2]), hit[2]) if hit and label == "total" else (0, "")
+        out.append(spot)
     if field == "taxable_value" and not any(s.score == OWN for s in out):
         for s in out:                                  # "Sub total" is the taxable value when no other label says so
             if s.label == "subtotal":

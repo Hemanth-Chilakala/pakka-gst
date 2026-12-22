@@ -5,6 +5,7 @@ import re
 import unicodedata
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 
 _DEVANAGARI = str.maketrans("०१२३४५६७८९", "0123456789")
 _DASHES = str.maketrans({c: "-" for c in "‐‑‒–—−"})
@@ -20,8 +21,9 @@ def ascii_digits(text: str) -> str:
     return text.translate(_DEVANAGARI).translate(_DASHES)
 
 
-def _amount_body(text) -> tuple[int, str, str] | None:
-    s = _CURRENCY.sub(" ", ascii_digits(str(text)))
+@lru_cache(maxsize=20_000)
+def _amount_body(text: str) -> tuple[int, str, str] | None:
+    s = _CURRENCY.sub(" ", ascii_digits(text))
     s = re.sub(r"/-|/=|\bonly\b", " ", s, flags=re.I).strip()
     sign = 1
     if re.fullmatch(r"\(.*\)", s):
@@ -38,7 +40,7 @@ def parse_amount(text) -> Decimal | None:
     """'₹ 1,23,456.50/-' -> Decimal('123456.50'). Commas are ignored here; see `grouping_ok`."""
     if text is None or isinstance(text, bool):
         return None
-    body = _amount_body(text)
+    body = _amount_body(str(text))
     if body is None or not re.search(r"\d", body[1]):
         return None
     sign, whole, frac = body
@@ -50,7 +52,7 @@ def parse_amount(text) -> Decimal | None:
 
 def grouping_ok(text) -> bool | None:
     """True if the commas follow the Indian (1,23,456) or Western (123,456) pattern."""
-    body = _amount_body(text)
+    body = _amount_body(str(text))
     if body is None:
         return None
     return bool(_PLAIN.match(body[1]) or _INDIAN.match(body[1]) or _WESTERN.match(body[1]))
@@ -273,9 +275,12 @@ def state_in(text) -> tuple[str | None, str | None]:
     """(code from digits, code from name) found in a place-of-supply string. Either may be None.
 
     Only what is recognised. `state_problem` says whether the rest contradicts it."""
-    if not text:
-        return None, None
-    s = ascii_digits(str(text))
+    return _state_in(str(text)) if text else (None, None)
+
+
+@lru_cache(maxsize=20_000)
+def _state_in(text: str) -> tuple[str | None, str | None]:
+    s = ascii_digits(text)
     digits = re.findall(r"(?<!\d)\d{1,2}(?!\d)", s)
     by_code = digits[0].zfill(2) if len(digits) == 1 and digits[0].zfill(2) in STATES else None
     plain = " " + _plain_name(re.sub(r"\d+", " ", s)) + " "
