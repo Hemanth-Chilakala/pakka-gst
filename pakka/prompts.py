@@ -33,8 +33,15 @@ READ_B_TOKENS = 3072
 UNKNOWN = "I don't know"
 
 
+# On the smoke bills (docs/notes/prompts.md) this wording read the buyer's GSTIN where the other one gave up, and invented no tax
+# that is not printed. For places, taxable values and invoice numbers it gave up more often, so they keep the other one.
+NULL_WORDING = frozenset({"buyer_gstin", "cgst", "sgst", "igst"})
+
+
 def crop_question(field: str) -> str:
     """Second look at one field. It never mentions an earlier answer."""
+    if field in NULL_WORDING:
+        return f"What is the {FIELD_WORDS[field]} in this image? Reply with the value only, or null if it is not shown."
     return (f"This is a part of a bill. What is the {FIELD_WORDS[field]}? Reply with only the value, exactly as it is printed. "
             f"If it is not in this image or cannot be read, reply: {UNKNOWN}")
 
