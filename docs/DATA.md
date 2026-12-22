@@ -112,6 +112,35 @@ Three things may change after the freeze. The engines that run the model may, be
 it makes no result. The code for tables and figures may, and the report names it. The file shows what the plan was made from. That no one looked at other pages earlier
 can only be shown by the commit history.
 
+## Proof before trust on the public sets, and how its version is chosen
+
+*Written on 22 December 2026, before the model had answered any page of the fit, calibrate or test splits.*
+
+Pakka accepts a value only with positive proof. On GST bills there is one definition and nothing to choose (`pakka/trust/proof.py`). On the public sets there are two
+versions of the last condition.
+
+**CORD.** Always required: the second read is complete, shows the same amount at the field's own label, and shows no other amount there. In addition:
+
+- *STRICT:* a printed sum must explain the amount exactly: subtotal + tax + service charge - discount = total, or line items = subtotal, or cash - change = total.
+- *LABEL:* such a sum is needed only if the receipt prints enough to check the amount: some sum of the first or last kind contains it and all its parts are printed.
+  Line items can prove a subtotal but do not count as "enough to check", because which lines are items has to be guessed.
+
+In both versions a sum that contradicts the amount blocks it, and an amount that the page shows at a label but the first read left out makes the sums with it unusable as proof.
+
+**DUDE.** Always required: both reads give the same answer. In addition:
+
+- *STRICT:* the OCR engine shows the answer on the page.
+- *AGREE:* the same, but only for an answer that is itself printed (a name, number, date or phrase), not for yes/no, a count or a computed value.
+
+**The choice.** It is made once per set, on the fit split only, as part of `--freeze-plan`:
+
+1. For each version, Pakka (with crop re-read) is fitted with the usual recipe and scored by cross-validation in five parts. All pages of one source document are in the same part.
+2. The pooled scores give the loosest threshold with at most 2% unsafe values among those accepted. Coverage is accepted values divided by all requested values, and
+   0 if there is no such threshold.
+3. The looser version (LABEL or AGREE) is taken only if its coverage is at least 2 percentage points higher. Otherwise STRICT is taken.
+4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
+   The baselines have no proof gate.
+
 ## When is an answer right?
 
 Two truths are kept apart. **Transcription correct** compares with what is printed. **Safe to export** also needs the value to be present, legible and free of
