@@ -7,7 +7,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFilter
 
 from pakka.rules import gstin_ok
-from pakka.signals.beliefs import belief, field_value, is_abstention, json_values
+from pakka.signals.beliefs import belief, field_matches, field_value, is_abstention, json_values
 from pakka.signals.context import rule_context
 from pakka.signals.crop import crop_box, cut
 from pakka.signals.injection import instruction_like
@@ -24,7 +24,7 @@ def gen(*tokens, **kw):
 
 
 def test_json_positions():
-    text = '```json\n{"a": "x \\"q\\"", "supplier": {"name": "Asha"}, "Total Amount": 1,23,456.50, "n": null, "l": [1, "b"]}\n```'
+    text = '```json\n{"a": "x \\"q\\"", "supplier": {"name": "Asha"}, "Total Amount": "1,23,456.50", "n": null, "l": [1, "b"]}\n```'
     vals, err = json_values(text)
     assert err is None
     by = {"_".join(v.path): v for v in vals}
@@ -33,9 +33,22 @@ def test_json_positions():
     assert by["n"].value is None and by["l_1"].value == "b" and field_value(vals, "nothing") is None
 
 
-@pytest.mark.parametrize("text", ['{"a": "x', '{"a": 1, "b"', "no json", '{"a": 1} and more', '{"a": 1, "a": 2}', '{"a" 1}', ""])
+@pytest.mark.parametrize("text", ['{"a": "x', '{"a": 1, "b"', "no json", '{"a": 1} and more', '{"a": 1, "a": 2}', '{"a" 1}', "",
+                                  '{"total": 1,23,456.50}', '{"total":1,000}', '{"a": NaN}', "{'a': 'x'}", '{"a": "x",}', '{"a": {"b": 1, "b": 1}}',
+                                  'Here it is: {"a": 1}', '{"a": 1}{"a": 2}'])
 def test_broken_json_is_reported(text):
     assert json_values(text)[1] == "malformed_json"
+
+
+def test_values_of_broken_json_are_kept_for_the_audit():
+    vals, err = json_values('{"total": 1,23,456.50, "invoice_no": "A-1"')
+    assert err == "malformed_json" and field_value(vals, "total").value == "1,23,456.50" and field_value(vals, "invoice_no").value == "A-1"
+
+
+def test_top_level_keys_win_over_nested_ones():
+    vals, err = json_values('{"line": {"total": "1000"}, "total": "1180"}')
+    assert err is None and field_value(vals, "total").value == "1180"
+    assert [v.value for v in field_matches(vals, "total")] == ["1180", "1000"]     # but both are reported, and the pipeline asks a person
 
 
 def test_json_agrees_with_the_standard_library():
@@ -53,6 +66,9 @@ def test_belief_covers_only_the_value():
     b = belief(g, v.start, v.end)
     assert b["lp_min"] == -0.5 and b["n_tokens"] == 4 and b["lp_mean"] == pytest.approx(-0.275)
     assert b["lp_margin"] == pytest.approx(0.4)
+    for unknown in (float("nan"), None):                        # one unknown token: the confidence is unknown, never "certain"
+        h = gen(*[(t.text, unknown if i == 5 else t.logprob, t.topk) for i, t in enumerate(g.tokens)])
+        assert all(math.isnan(b[k]) for b in [belief(h, v.start, v.end)] for k in ("lp_min", "lp_mean", "lp_margin"))
     g.text += "x"
     assert math.isnan(belief(g, 0, 3)["lp_min"])
 
@@ -100,12 +116,13 @@ def test_injection_flags_attacks_not_ordinary_notes():
 def test_rule_context():
     c = rule_context(segments_from_transcript(TEXT))
     assert c.line_amounts == (D(60000), D(40000)) and c.line_rates == (D(18), D(18)) and c.printed_rates == (D(18),)
-    assert not c.other_charges and not c.adjustments and not c.tax_inclusive
+    assert c.rates_complete and not c.unknown_charges and not c.adjustments and not c.tax_inclusive
     c = rule_context(segments_from_transcript("Sub Total: 1,000.00\nLess: Discount 100.00\nFreight 50.00\nCGST @ 2.5% 23.75\nSGST @ 2.5% 23.75\n"
                                               "Round Off -0.50\nGrand Total 997.00\nPrices are inclusive of GST"))
-    assert set(c.adjustments) == {D(-100), D(50), D("-0.50")} and c.other_charges and c.printed_rates == (D(5),) and c.tax_inclusive
+    assert {(a.amount, a.kind) for a in c.adjustments} == {(D(-100), "discount"), (D(50), "charge"), (D("-0.50"), "round_off")}
+    assert c.printed_rates == (D(5),) and c.tax_inclusive
     c = rule_context(segments_from_transcript("| Item | Disc % | GST % | Taxable Value |\n|---|---|---|---|\n| Rod | 10% | 12% | 90.00 |\n| Nut | 0% | 5% | 10.00 |"))
-    assert c.line_rates == (D(12), D(5)) and c.line_amounts == (D(90), D(10)) and not c.other_charges
+    assert c.line_rates == (D(12), D(5)) and c.line_amounts == (D(90), D(10)) and not c.unknown_charges
 
 
 def test_clarity_and_crop():

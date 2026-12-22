@@ -141,11 +141,13 @@ def test_several_bare_dates_and_numbers():
 
 def test_one_heading_names_one_gstin():
     segs = page([(50, 50, "Billed To"), (50, 80, "GSTIN: " + B), (50, 200, "GSTIN: " + S)])       # the second heading was not read
-    assert evidence("buyer_gstin", B, segs).score == OWN and evidence("buyer_gstin", S, segs).score == UNLABELLED
+    assert evidence("buyer_gstin", B, segs).score == OWN and evidence("buyer_gstin", S, segs).score == OTHER
+    assert evidence("supplier_gstin", S, segs).score == OWN and evidence("supplier_gstin", B, segs).score == OTHER     # who is left
 
 
 def test_rupee_sign_read_as_a_digit_is_weak_support():
     segs = page([(50, 50, "Taxable Value"), (400, 50, "392,870.57")])
     e = evidence("taxable_value", "92,870.57", segs)
-    assert e.score == UNLABELLED and not e.rivals
-    assert evidence("taxable_value", "92,870.57", segments_from_transcript("Taxable Value 392,870.57")).conflict
+    assert e.score == UNLABELLED and e.slip.text == "392,870.57"               # a digit may be missing just as well
+    e = evidence("taxable_value", "92,870.57", segments_from_transcript("Taxable Value 392,870.57"))
+    assert e.conflict

@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
-from math import log, nan
+from math import isnan, log, nan
 
 from PIL.Image import Image
 
-from .pipeline import Config, DocRows, ask_all, log_odds
+from .pipeline import Config, DocRows, ask_all
 from .prompts import CROP_TOKENS, QA_GROUNDED_TOKENS, QA_TOKENS, qa_direct, qa_grounded
-from .signals.beliefs import belief, field_value, is_abstention, json_values
+from .signals.beliefs import belief, field_value, is_abstention, json_values, log_odds
 from .signals.crop import crop_box, cut
 from .signals.evidence import OTHER, OWN, UNLABELLED, find_text
 from .signals.injection import instruction_like
@@ -81,7 +81,8 @@ class QA:
         value = None if is_abstention(text) else text
         found, broken = json_values(b.text)
         second, label = (getattr(field_value(found, k), "value", None) for k in ("answer", "label"))
-        second = None if is_abstention(second) or b.truncated else second
+        second = None if is_abstention(second) else second
+        usable = None if b.truncated or broken else second          # a damaged reply is shown, but supports nothing
 
         words = self.witness.words(page) if self.witness else None
         segs = segments_from_words(words) if words is not None else None
@@ -104,15 +105,17 @@ class QA:
         start = a.text.find(text)
         tokens = belief(a, start, start + len(text))
         support, box = _support(value, label, segs) if segs is not None else (nan, None)
-        agree = agreement(value, second)
-        signals = dict(belief=log_odds(tokens["lp_min"]), agree=agree, evidence=support, rivals=float(agree < UNLABELLED and second is not None),
+        agree = agreement(value, usable)
+        signals = dict(belief=log_odds(tokens["lp_min"]), agree=agree, evidence=support, rivals=float(agree < UNLABELLED and usable is not None),
                        rule_pass=0.0, rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, box), **tokens)
         before = View(value, signals)
         if a.truncated:
             before.blocks["output"] = ["Patram's answer was cut off."]
+        if isnan(tokens["lp_min"]):
+            before.blocks["belief"] = ["Patram's confidence in this answer is not known."]
         if agree < UNLABELLED:
-            before.blocks["agreement"] = [f"Two readings disagree: '{value}' and '{second}'." if second else
-                                          "A second reading did not give a clear answer." if broken or b.truncated else
+            before.blocks["agreement"] = [f"Two readings disagree: '{value}' and '{usable}'." if usable else
+                                          "The second reading was cut off or not well formed." if broken or b.truncated else
                                           "A second reading says the answer is not in the document."]
         if hide:
             before.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
@@ -133,13 +136,15 @@ class QA:
             used.append(g)
             row.read_crop = None if g.truncated or is_abstention(g.text) else g.text.strip()
             again = agreement(value, row.read_crop)
-            after = View(value, dict(signals, crop_same=float(again == OWN), crop_diff=float(again < UNLABELLED)),
+            after = View(value, dict(signals, crop_same=float(again == OWN and support > 0), crop_diff=float(again < UNLABELLED)),
                          dict(before.blocks), {}, list(before.notes))
-            if row.read_crop is None:
+            if g.truncated:
+                after.blocks["crop"] = ["The answer from a closer look was cut off."]
+            elif row.read_crop is None:
                 after.notes.insert(0, "On a closer look, Patram could not answer.")
             elif again < UNLABELLED:
                 after.blocks["crop"] = [f"A closer look gave '{row.read_crop}' instead of '{value}'."]
-            elif again == OWN:
+            elif again == OWN and agree == OWN and support == OWN:   # the crop had those lines painted over
                 after.blocks.pop("injection", None)
             row.after = after
         return DocRows(doc_id, [row], flags, len(used), sum(g.prompt_tokens + len(g.tokens) for g in used), sum(g.seconds for g in used))

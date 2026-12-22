@@ -34,12 +34,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field, replace
-from math import isnan, log
+from math import inf, isnan, log
 from pathlib import Path
 from typing import Iterable, Sequence
 
 import numpy as np
 
+from ..signals.beliefs import log_odds
 from ..types import FieldResult, Status
 from .rows import FieldRow, View
 
@@ -52,10 +53,13 @@ class Feature:
     low: float
     high: float
     sign: int                       # +1: more is better, -1: more is worse
+    log_odds: bool = False          # stored as a log-probability, used as log-odds
 
 
 FEATURES = {
     "belief": Feature("belief", -4.0, 10.0, +1),        # log-odds of the weakest token of the value
+    "lp_mean": Feature("belief", -4.0, 10.0, +1, True), # its average token
+    "lp_margin": Feature("belief", 0.0, 10.0, +1),      # smallest gap between a chosen token and its best alternative
     "agree": Feature("agreement", 0.0, 1.0, +1),        # Read B shows the value at its own label
     "evidence": Feature("evidence", 0.0, 1.0, +1),      # the witness shows the value at its own label
     "rivals": Feature("evidence", 0.0, 1.0, -1),        # another value sits at this field's label
@@ -66,7 +70,7 @@ FEATURES = {
     "crop_changed": Feature("crop", 0.0, 1.0, -1),      # the value was replaced after the crop re-read
     "clarity": Feature("quality", 0.0, 1.0, +1),        # sharp, dark strokes at the value
 }
-BLOCK_GROUPS = ("output", "rules", "agreement", "crop", "injection")
+BLOCK_GROUPS = ("output", "belief", "rules", "agreement", "evidence", "crop", "injection")
 
 
 @dataclass(frozen=True)
@@ -80,12 +84,14 @@ class System:
 
 SYSTEMS = {
     "accept_all": System("accept_all", (), ("output",), "before"),
-    "token": System("token", ("belief",), ("output",), "before"),
+    "token": System("token", ("belief",), ("output", "belief"), "before"),
     "agreement": System("agreement", ("agree",), ("output", "agreement"), "before"),
     "rules": System("rules", ("rule_pass", "rule_fail"), ("output", "rules"), "before"),
-    "token_rules": System("token_rules", ("belief", "rule_pass", "rule_fail"), ("output", "rules"), "before"),
+    # The strongest baseline without extra confidence reads, and its plainer form with the weakest token only.
+    "token_rules": System("token_rules", ("belief", "lp_mean", "lp_margin", "rule_pass", "rule_fail"), ("output", "belief", "rules"), "before"),
+    "token_rules_min": System("token_rules_min", ("belief", "rule_pass", "rule_fail"), ("output", "belief", "rules"), "before"),
     "ours_no_crop": System("ours_no_crop", tuple(f for f, d in FEATURES.items() if d.group != "crop"),
-                           ("output", "rules", "agreement", "injection"), "before"),
+                           tuple(b for b in BLOCK_GROUPS if b != "crop"), "before"),
     "ours": System("ours", tuple(FEATURES), BLOCK_GROUPS, "after"),
 }
 
@@ -109,6 +115,8 @@ def _feature(name: str, x: float | None) -> float:
     f = FEATURES[name]
     if x is None or isnan(x):
         return 0.0
+    if f.log_odds:
+        x = log_odds(x)
     u = (min(max(x, f.low), f.high) - f.low) / (f.high - f.low)
     return u if f.sign > 0 else 1.0 - u
 
@@ -255,8 +263,10 @@ def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, target: float, k: int
     """Log of the product in the module docstring."""
     if len(accepted) and (accepted.max() > k + 1e-9 or (unsafe > accepted + 1e-9).any()):
         raise ValueError("a bill has more accepted fields than K")
+    # The same factor, written so that a fully wrong bill (A = W = K, bet 1) gives exactly zero for every target.
+    factor = 1 - bet * unsafe / k + bet * target / (1 - target) * (accepted - unsafe) / k
     with np.errstate(divide="ignore"):
-        return float(np.log1p(np.maximum(-1.0, bet * (target * accepted - unsafe) / ((1 - target) * k))).sum())
+        return float(np.log(np.maximum(0.0, factor)).sum())
 
 
 def plan_thresholds(model: TrustModel, fit_rows: Iterable[FieldRow], target: float = 0.02, alpha: float = 0.05,
@@ -358,6 +368,8 @@ class Policy:
     slope: float = 1.0              # display probability = sigmoid(slope * score + shift); never changes the order
     shift: float = 0.0
     note: str = ""
+    plan: Plan | None = None                # what was to be tested, and
+    certificate: Certificate | None = None  # every test that was run, with its counts, bet and evidence
 
     def trust(self, rows: Sequence[FieldRow]) -> np.ndarray:
         """Calibrated probability that each value is safe to export (0 when there is no value)."""
@@ -384,15 +396,24 @@ class Policy:
     def save(self, path) -> None:
         d = asdict(self)
         d["model"]["clusters"] = sorted(self.model.clusters)
-        Path(path).write_text(json.dumps(d, indent=1), encoding="utf-8")
+        for t in (d["certificate"] or {}).get("trials", ()):
+            if t["log_evidence"] == -inf:               # not valid JSON; null means that one bill ruled it out for good
+                t["log_evidence"] = None
+        Path(path).write_text(json.dumps(d, indent=1, allow_nan=False), encoding="utf-8")
 
     @classmethod
     def load(cls, path) -> "Policy":
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         s = d["model"]["system"]
         system = System(s["name"], tuple(s["features"]), tuple(s["blocks"]), s["stage"])
-        m = d["model"]
-        return cls(**(d | {"model": TrustModel(system, m["weights"], m["ridge"], frozenset(m["clusters"]))}))
+        m, plan, cert = d["model"], d.get("plan"), d.get("certificate")
+        if plan:
+            plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in plan.items()})
+        if cert:
+            trials = [Trial(**t | {"log_evidence": -inf if t["log_evidence"] is None else t["log_evidence"]}) for t in cert["trials"]]
+            cert = Certificate(**cert | {"trials": trials})
+        model = TrustModel(system, m["weights"], m["ridge"], frozenset(m["clusters"]))
+        return cls(**d | {"model": model, "plan": plan, "certificate": cert})
 
 
 def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[FieldRow] = (), *, uncertified: str = "empirical") -> Policy:
@@ -415,7 +436,7 @@ def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[Fiel
                 if a.sum() and w.sum() <= plan.target * a.sum() + 1e-9:
                     threshold, note = t, "empirical, not certified"
                     break
-    policy = Policy(model, threshold, cert.passed, plan.target, note=note)
+    policy = Policy(model, threshold, cert.passed, plan.target, note=note, plan=plan, certificate=cert)
     rows = [r for r in rows if answered(r, model.system)]
     if rows:
         s, y = model.score(rows), np.array([_safe(r, model.system) for r in rows], float)
@@ -448,7 +469,7 @@ def default_policy(system: System = SYSTEMS["ours"]) -> Policy:
             "crop_same": 0.5, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5}
     calm = sum(want[f] for f in system.features if FEATURES[f].sign < 0)          # "nothing bad seen" earns no trust by itself
     good = sum(want.get(f, 0) for f in ("belief", "agree", "evidence") if f in system.features)
-    w = [want[f] for f in system.features] + [0.0] * len(KINDS) + [3.5 - calm - good]
+    w = [want.get(f, 0.0) for f in system.features] + [0.0] * len(KINDS) + [3.5 - calm - good]
     # Accept only when belief, second read and label evidence are all close to their best, or a little less with a
     # passed rule or a confirming crop.
     return Policy(TrustModel(system, w, 1.0), 2.7, False, 0.02, note="hand-set weights, not fitted or certified")

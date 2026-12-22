@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from math import nan
+from math import exp, isnan, log, nan
 
 from ..types import Generation
 
@@ -77,8 +77,27 @@ class _Scanner:
             self.out.append(JsonValue(path, None if raw == "null" else raw, m.start(), self.i))
 
 
+def _strict(text: str) -> bool:
+    """Exactly one JSON object, by the standard, with no key twice. A Markdown code fence around it is allowed."""
+    def once(pairs):
+        if len({_key(k) or k for k, _ in pairs}) != len(pairs):
+            raise ValueError("a key appears twice")
+        return dict(pairs)
+
+    def never(name):
+        raise ValueError(f"{name} is not JSON")
+
+    body = re.sub(r"^\s*```(?:json)?\s*\n?|\n?\s*```\s*$", "", text, flags=re.I)
+    try:
+        return isinstance(json.loads(body, object_pairs_hook=once, parse_constant=never), dict)
+    except (ValueError, RecursionError):
+        return False
+
+
 def json_values(text: str) -> tuple[list[JsonValue], str | None]:
-    """All leaf values with their positions, plus an error name when the JSON is broken or has loose ends."""
+    """All leaf values with their positions, plus an error name unless the text is one strictly valid JSON object.
+
+    Values recovered from broken JSON are for the audit trail and the reviewer. They must never earn trust."""
     start = text.find("{")
     if start < 0:
         return [], "malformed_json"
@@ -87,21 +106,23 @@ def json_values(text: str) -> tuple[list[JsonValue], str | None]:
         s.value(())
     except (ValueError, RecursionError):
         return s.out, "malformed_json"
-    rest = re.sub(r"[\s`]", "", text[s.i:])
-    paths = [v.path for v in s.out]
-    return s.out, "malformed_json" if rest or len(set(paths)) != len(paths) else None
+    return s.out, None if _strict(text) else "malformed_json"
 
 
 def _key(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
 
+def field_matches(values: list[JsonValue], name: str) -> list[JsonValue]:
+    """Every value that could be this field, also when the model grouped or spelled the key a little differently.
+
+    The key itself at the top level comes first. More than one match is ambiguous: do not trust either."""
+    hits = [v for v in values if _key("_".join(v.path)) == name or (v.path and _key(v.path[-1]) == name)]
+    return sorted(hits, key=lambda v: v.path != (name,))
+
+
 def field_value(values: list[JsonValue], name: str) -> JsonValue | None:
-    """The value stored under a field name, also when the model grouped or spelled the key a little differently."""
-    for v in values:
-        if _key("_".join(v.path)) == name or (v.path and _key(v.path[-1]) == name):
-            return v
-    return None
+    return next(iter(field_matches(values, name)), None)
 
 
 _ABSTAIN = re.compile(
@@ -124,8 +145,10 @@ def is_abstention(value: str | None) -> bool:
 def belief(gen: Generation, start: int, end: int) -> dict[str, float]:
     """Token log-probabilities over characters start..end of the answer.
 
-    lp_min     the weakest token; the one number the trust model uses
-    lp_mean, lp_margin   (mean; smallest gap to the best alternative) kept for reports and baselines
+    lp_min     the weakest token
+    lp_mean    the average token
+    lp_margin  the smallest gap to the best alternative
+    All are nan when any of these tokens has no usable probability.
     A token that also covers a quote or comma next to the value counts, since it cannot be split."""
     out = dict(lp_min=nan, lp_mean=nan, lp_margin=nan, n_tokens=0.0)
     if not gen.tokens or "".join(t.text for t in gen.tokens) != gen.text:
@@ -133,13 +156,28 @@ def belief(gen: Generation, start: int, end: int) -> dict[str, float]:
     picked = [t for t, a, b in token_spans(gen) if (a < end and b > start) or (a == b and start <= a < end)]
     if not picked:
         return out
+    if not all(_known(t.logprob) for t in picked):
+        return out                                      # one unknown token makes the whole value unknown, never certain
     lps = [min(0.0, t.logprob) for t in picked]
     gaps = []
     for t in picked:
-        others = [lp for text, lp in t.topk if lp < t.logprob or text != t.text]
+        others = [lp for text, lp in t.topk if _known(lp) and (lp < t.logprob or text != t.text)]
         if others:
             gaps.append(t.logprob - max(others))
     return dict(lp_min=min(lps), lp_mean=sum(lps) / len(lps), lp_margin=min(gaps) if gaps else nan, n_tokens=float(len(picked)))
+
+
+def _known(lp) -> bool:
+    """A usable log-probability. Tiny positive values are rounding; anything else above zero is not a probability."""
+    return lp is not None and not isnan(lp) and lp <= 1e-3
+
+
+def log_odds(lp: float) -> float:
+    """Log-probability to log-odds, which keeps 0.99 and 0.9999 apart. Unknown stays unknown."""
+    if lp is None or isnan(lp):
+        return nan
+    lp = min(lp, -1e-9)
+    return lp - log(1 - exp(lp))
 
 
 def token_spans(gen: Generation):

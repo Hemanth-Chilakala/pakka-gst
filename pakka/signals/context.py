@@ -5,14 +5,48 @@ import re
 from decimal import Decimal
 from typing import Sequence
 
-from ..rules import Evidence as RuleContext, parse_amount
-from .evidence import amount_label, AMOUNT
+from ..rules import Adjustment, Evidence as RuleContext, parse_amount
+from .evidence import AMOUNT, amount_label, signed
 from .labels import AMOUNT_KEYS, classify, same_row
 from .layout import Seg
 
 _PERCENT = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,3})?)\s?%")
 _INCLUSIVE = re.compile(r"\b(inclusive\s+of\s+(all\s+)?(tax|gst)|incl\.?\s*(of\s*)?(tax|gst)|(tax|gst)\s+(is\s+)?included)", re.I)
 _SIGN = {"charge": 1, "cess": 1, "discount": -1}
+_NO = r"\s*[:\-(]*\s*(no|n|nil|n\.?\s?/?a\.?|not\s+applicable)\b"
+_REVERSE = re.compile(r"reverse\s*charge(\s*(basis|mechanism))?(\s*\(?\s*(y(es)?\s*/\s*no?|rcm)\s*\)?)?", re.I)
+_YES = re.compile(r"\W*(y|yes|applicable|true)\b", re.I)
+_PAYABLE = re.compile(r"(payable|liable|paid|charged?)\b.{0,40}\b(on|under|by|as\s+per)\s+(the\s+)?reverse\s*charge", re.I)
+_COMPOSITION = re.compile(r"composition\s+(taxable|tax|dealer|scheme|levy)|not\s+(eligible|entitled|authori[sz]ed)\s+to\s+collect\s+(any\s+)?(tax|gst)", re.I)
+_SPECIAL = re.compile(r"\bsez\b|special\s+economic\s+zone|\bexports?\s+(invoice|under|of\s+(goods|services)|suppl\w+|with|without)|suppl\w+\s+(meant\s+)?"
+                      r"(for|to)\s+exports?|\b(under|against)\s+(lut|bond)\b|letter\s+of\s+undertaking|deemed\s+exports?", re.I)
+_NIL = re.compile(r"\bexempt(ed)?\b|\b(nil|zero)[\s\-]*rated\b|\bnon[\s\-]*gst\b", re.I)
+
+
+def _stated(rx: re.Pattern, segs: Sequence[Seg]) -> bool:
+    """The page says so, and does not answer the point with "No" or "N.A."."""
+    for s in segs:
+        for m in rx.finditer(s.text):
+            tail = s.text[m.end():]
+            if not re.match(_NO, tail if tail.strip(" :-") else _next_cell(segs, s), re.I):
+                return True
+    return False
+
+
+def _next_cell(segs: Sequence[Seg], seg: Seg) -> str:
+    right = [s for s in segs if s is not seg and same_row(s.box, seg.box) and s.box[0] >= seg.box[2] - 1]
+    return min(right, key=lambda s: s.box[0]).text if right else ""
+
+
+def _reverse_charge(segs: Sequence[Seg]) -> bool:
+    """Only when the bill says so. Most bills print "Reverse charge: No"."""
+    said = []
+    for s in segs:
+        for m in _REVERSE.finditer(s.text):
+            tail = s.text[m.end():].strip() or _next_cell(segs, s)
+            said.append(False if re.match(_NO, tail, re.I) else bool(_YES.match(tail) or _PAYABLE.search(s.text)
+                        and not re.search(r"\b(not|whether|if|no)\b", s.text, re.I)))
+    return any(said)
 
 
 def _rate(segs: Sequence[Seg], seg: Seg) -> Decimal | None:
@@ -23,12 +57,16 @@ def _rate(segs: Sequence[Seg], seg: Seg) -> Decimal | None:
             continue
         for m in _PERCENT.finditer(s.text):
             keys = {k for k, _, _ in classify(s.text, AMOUNT_KEYS)}
-            above = ""
+            above = []
             if not keys:                                # a bare "9%" is named by its column headers
-                above = " ".join(o.text for o in segs if o.box[3] <= s.box[1] and o.box[0] <= s.box[0] + 1 and o.box[2] >= s.box[2] - 1)
-            if "discount" in keys or re.search(r"\bdisc", above, re.I):
+                above = [o.text for o in segs if o.box[3] <= s.box[1] and o.box[0] <= s.box[0] + 1 and o.box[2] >= s.box[2] - 1]
+            if "discount" in keys or any(re.search(r"\bdisc", t, re.I) for t in above):
                 continue
-            half = bool(keys & {"cgst", "sgst"}) or bool(re.search(r"\b[CS]GST\b", above) and not re.search(r"\bIGST\b", above))
+            split = [t for t in above if re.search(r"\b[CS]GST\b", t)]
+            named = bool(split)
+            if any(re.search(r"\b(I?GST|tax)\b", t, re.I) for t in split):
+                return None                             # this column header could mean either
+            half = bool(keys & {"cgst", "sgst"}) or named
             single.append((Decimal(m[1]), half))
     if not single:
         return None
@@ -42,42 +80,55 @@ def _rate(segs: Sequence[Seg], seg: Seg) -> Decimal | None:
 
 def rule_context(segs: Sequence[Seg]) -> RuleContext:
     lines: dict[tuple, list[tuple[Decimal, Seg]]] = {}
-    adjustments: list[Decimal] = []
-    charges, rates = False, set()
+    found: dict[tuple, tuple[str, Decimal, bool, float]] = {}      # adjustments, each printed charge once
+    columns, rates, base_at = set(), set(), None
+    unread = False
     for seg in segs:
         for m in AMOUNT.finditer(seg.text):
-            a, b = m.span(1)
+            start, _, sign = signed(seg.text, m)
             value = parse_amount(m[1])
             if value is None:
                 continue
-            box = seg.span_box(a, b)
-            key, hit, strong = amount_label(segs, seg, a, box)
+            key, hit, strong = amount_label(segs, seg, m.start(1), seg.span_box(*m.span(1)))
+            if strong and key == "taxable" and base_at is None:
+                base_at = seg.box[1]
             if strong and key in (*_SIGN, "round_off") and value:
-                negative = re.search(r"[-−(]\s*(₹|Rs\.?)?\s*$", seg.text[:a]) or re.search(r"\bless\b", seg.text, re.I)
-                if key == "round_off":
-                    adjustments += [-value] if negative else [value, -value]
-                else:
-                    adjustments.append(-value if negative else _SIGN[key] * value)
-                    charges = True
+                less = sign < 0 or bool(re.search(r"\bless\b", seg.text, re.I))
+                amount = -value if less else value * _SIGN.get(key, 1)
+                bare = key == "round_off" and not less and not re.search(r"\+\s*\)?\s*(₹|Rs\.?)?\s*$", seg.text[:start])
+                # A cess or round-off repeated in a table and a summary is one amount. So is a charge with the same name.
+                name = key if key in ("cess", "round_off") else re.sub(r"\W", "", hit[2]).casefold()
+                found.setdefault((name, value), (key, amount, bare, seg.box[1]))
+            elif not strong and hit and key in _SIGN and value:
+                columns.add(key)
             elif not strong and key in ("taxable", "amount") and hit:
                 lines.setdefault((key != "taxable", hit[1]), []).append((value, seg))
         labels = classify(seg.text, AMOUNT_KEYS)
         if labels and labels[0][0] in _SIGN and not AMOUNT.search(seg.text):
             row = [s for s in segs if s is not seg and same_row(s.box, seg.box)]
-            if row and not any(AMOUNT.search(s.text) or classify(s.text, AMOUNT_KEYS) for s in row):
-                charges = True                          # a charge is printed, but its amount was not read
-        if {k for k, _, _ in labels} & {"cgst", "sgst", "igst"} and _PERCENT.search(seg.text):
-            r = _rate(segs, seg)
+            tail = seg.text[labels[0][2]:].strip(" :-.")
+            named = labels[0][1] <= 6 and (len(tail) <= 3 or re.search(r"unclear|illegible|\?|\ufffd|_{2,}|\.{3,}", tail, re.I))
+            if named and not any(AMOUNT.search(s.text) or classify(s.text, AMOUNT_KEYS) for s in row):
+                unread = True                           # a charge is printed, but its amount was not read
+        if {k for k, _, _ in labels} & {"cgst", "sgst", "igst"}:
+            r = _rate(segs, seg) if _PERCENT.search(seg.text) else None
+            if r is None and (m := _PERCENT.fullmatch(_next_cell(segs, seg).strip(" @()"))):
+                r = Decimal(m[1]) * (1 if labels[-1][0] == "igst" else 2)
             if r is not None:
                 rates.add(r)
-    amounts, line_rates, named = (), (), True
+    complete, amounts, line_rates, named = bool(rates), (), (), True
     if lines:                                           # the first item table; prefer a "taxable" column
         first = min(lines, key=lambda k: (k[0], k[1][1]))
         items, named = lines[first], not first[0]
         amounts = tuple(v for v, _ in items)
-        found = [_rate(segs, s) for _, s in items]
-        if all(r is not None for r in found):
-            line_rates = tuple(found)
-            rates |= set(found)
-    return RuleContext(amounts, line_rates, tuple(sorted(rates)), tuple(adjustments), named, charges,
-                       any(_INCLUSIVE.search(s.text) for s in segs))
+        each = [_rate(segs, s) for _, s in items]
+        if all(r is not None for r in each):
+            line_rates, complete = tuple(each), True
+        rates |= {r for r in each if r is not None}
+    kinds = {k for k, *_ in found.values()}
+    return RuleContext(
+        line_amounts=amounts, line_rates=line_rates, printed_rates=tuple(sorted(rates)), lines_taxable=named, rates_complete=complete,
+        adjustments=tuple(Adjustment(v, k, None if base_at is None else y > base_at, bare) for k, v, bare, y in found.values()),
+        unknown_charges=unread or bool(columns & {"charge", "cess"} - kinds), line_discounts="discount" in columns,
+        tax_inclusive=any(_INCLUSIVE.search(s.text) for s in segs), nil_rated=any(_NIL.search(s.text) for s in segs),
+        reverse_charge=_reverse_charge(segs), composition=_stated(_COMPOSITION, segs), special_supply=_stated(_SPECIAL, segs))

@@ -1,5 +1,6 @@
 import json
-from math import log, nan
+from dataclasses import replace
+from math import exp, inf, log, nan
 
 import numpy as np
 import pytest
@@ -88,6 +89,36 @@ def test_power_is_what_the_formula_says():
         log_evidence(np.array([13.0]), np.array([0.0]), .02, 12)
 
 
+def test_evidence_is_the_formula_of_the_spec():
+    """Product over bills of 1 + b(rA - W) / ((1-r)K)."""
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        n, k, r, b = int(rng.integers(1, 40)), 12, float(rng.uniform(.005, .5)), float(rng.uniform(.05, .95))
+        a = rng.integers(0, k + 1, n).astype(float)
+        w = np.floor(a * rng.random(n) ** 4)
+        want = float(np.prod(1 + b * (r * a - w) / ((1 - r) * k)))
+        assert exp(log_evidence(a, w, r, k, b)) == pytest.approx(want, rel=1e-9)
+
+
+def test_fully_wrong_bills():
+    """With a full bet one such bill rules a certificate out for ever, at every target. With a smaller bet it only costs bills."""
+    a, w = np.full(400, 12.0), np.r_[12.0, np.zeros(399)]
+    assert all(log_evidence(a, w, r, 12) == -inf for r in (.02, .4999995, .5, .9)) and upper_bound(a, w, 12) == 1.0
+    assert -inf < log_evidence(a, w, .02, 12, .5) and .01 < upper_bound(a, w, 12, bet=.5) < .05
+    for bet in (.25, .5, 1.0):
+        everything = np.full(50, 12.0)
+        assert upper_bound(everything, everything, 12, bet=bet) == 1.0
+    assert upper_bound(a, np.zeros(400), 12) < upper_bound(a, w, 12, bet=.5)
+
+
+def test_the_bound_holds_the_true_rate():
+    """Whole bills wrong at 3%: the 95% bound may be below 3% in at most 5% of the draws."""
+    rng, below, runs = np.random.default_rng(2), 0, 600
+    for _ in range(runs):
+        below += upper_bound(np.full(300, 12.0), 12.0 * (rng.random(300) < .03), 12, bet=.5) < .03
+    assert below / runs <= 0.05 + 3 * (0.05 * 0.95 / runs) ** 0.5
+
+
 def test_fit_plan_certify_freeze(trained):
     data, model, plan = trained
     assert list(plan.thresholds) == sorted(plan.thresholds, reverse=True) and 1 <= len(plan.thresholds) <= 6
@@ -108,12 +139,29 @@ def test_fit_plan_certify_freeze(trained):
 def test_ours_beats_the_baseline_on_informative_signals():
     data, cal = make(1, 250, tag="fit"), make(5, 600, tag="cal")
     got = {}
-    for name in ("token_rules", "ours"):
+    for name in ("token_rules_min", "token_rules", "ours"):
         m = fit(data, SYSTEMS[name])
         plan = plan_thresholds(m, data)
         c = certify(m, plan, cal)
         got[name] = c.trials[-2 if len(c.trials) > 1 and not c.trials[-1].passed else -1].accepted if c.passed else 0
-    assert got["ours"] > got["token_rules"]
+    assert got["ours"] > max(got["token_rules"], got["token_rules_min"])
+
+
+def test_the_baseline_gets_every_token_signal():
+    strong, weak = SYSTEMS["token_rules"], SYSTEMS["token_rules_min"]
+    assert set(strong.features) == {"belief", "lp_mean", "lp_margin", "rule_pass", "rule_fail"}
+    assert set(weak.features) == {"belief", "rule_pass", "rule_fail"}
+    assert strong.blocks == weak.blocks and {"output", "rules", "belief"} <= set(strong.blocks) and strong.stage == "before"
+    rng, rows = np.random.default_rng(0), make(1, 80)
+    for r in rows:                                                # here only these two tell right from wrong
+        good = 1.0 if r.safe else 0.0
+        r.before.signals = dict(belief=5.0, rule_pass=0.0, rule_fail=0.0, lp_mean=-0.4 + .3 * good + rng.normal(0, .02), lp_margin=1 + 3 * good + rng.normal())
+    model, row = fit(rows, strong, ridges=(1,)), rows[0]
+    row.before.signals = dict(belief=5.0, rule_pass=0.0, rule_fail=0.0, lp_mean=-0.01, lp_margin=6.0)
+    best = model.score([row])[0]
+    for change in (dict(lp_mean=-1.0), dict(lp_margin=0.1)):
+        row.before.signals = dict(belief=5.0, rule_pass=0.0, rule_fail=0.0, lp_mean=-0.01, lp_margin=6.0) | change
+        assert model.score([row])[0] < best, change
 
 
 def test_leaks_are_refused(trained):
@@ -190,6 +238,11 @@ def test_ablations_and_round_trips(trained, tmp_path):
     assert len(acc) > 100 and np.mean(acc) >= .98
     policy.save(tmp_path / "p.json")
     again = Policy.load(tmp_path / "p.json")
+    assert again == policy and again.plan == plan and again.certificate == cert       # bets and evidence are kept for the audit
+    assert again.certificate.trials[0].bet == plan.bets[0]
+    worst = replace(cert, trials=[replace(cert.trials[0], log_evidence=-inf)])         # one fully wrong bill, full bet
+    replace(policy, certificate=worst).save(tmp_path / "q.json")
+    assert "Infinity" not in (tmp_path / "q.json").read_text() and Policy.load(tmp_path / "q.json").certificate == worst
     assert (again.model.score(data) == model.score(data)).all() and again.model.clusters == model.clusters
     data[0].after.rules = {"r": RuleOutcome.PASS}
     back = FieldRow.from_json(json.loads(json.dumps(data[0].to_json())))
