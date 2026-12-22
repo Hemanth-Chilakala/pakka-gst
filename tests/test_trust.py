@@ -5,8 +5,10 @@ from math import exp, inf, log, nan
 import numpy as np
 import pytest
 
+from pakka.pipeline import Pipeline
+from pakka.qa import QA
 from pakka.trust import (FEATURES, SYSTEMS, FieldRow, Policy, View, certify, default_policy, fit, freeze, log_evidence,
-                         plan_thresholds, to_table, upper_bound, without)
+                         plan_thresholds, task_of, to_table, upper_bound, without)
 from pakka.types import RuleOutcome, Status
 
 KIND = ("gstin", "amount", "date", "name", "id", "state")
@@ -260,3 +262,60 @@ def test_default_policy_needs_all_three_main_signals():
     for worse in (dict(belief=0.0), dict(agree=0.3), dict(evidence=0.3), dict(agree=0.0), dict(evidence=nan), dict(rivals=1.0, evidence=.6)):
         assert status(**worse) is Status.REVIEW, worse
         assert status(**(helped | worse)) is Status.REVIEW or min(worse.get("agree", 1), worse.get("evidence", 1)) >= .6, worse
+
+
+# ------------------------------------------------------------------------------- a policy belongs to one task and one gate; broken rows
+def one_row(blocks, name="total", **signals):
+    view = View("1180", dict(belief=9.0, agree=1.0, evidence=1.0, **signals), blocks)
+    return FieldRow("b1", name, "amount", view, view, safe=True, safe_before=True)
+
+
+def test_a_veto_without_a_reason_is_an_error_and_never_an_accept():
+    policy = replace(default_policy(), threshold=-1e9)
+    assert policy.status(one_row({}, proven=1.0)) is Status.ACCEPT
+    assert policy.status(one_row({"proof": ["no sum"]}, proven=0.0)) is Status.REVIEW
+    for blocks in ({"proof": []}, {}, {"rules": []}):
+        for call in (policy.status, policy.decide):
+            with pytest.raises(ValueError):
+                call(one_row(blocks, proven=0.0))
+
+
+def test_a_saved_policy_is_bound_to_its_task_and_gate(tmp_path):
+    path = tmp_path / "p.json"
+    gst = replace(default_policy(), task="gst")
+    gst.save(path)
+    assert Policy.load(path).task == Policy.load(path, "gst").task == "gst"
+    for task in ("qa", "receipts"):
+        with pytest.raises(ValueError, match="fitted for"):
+            Policy.load(path, task)
+    d = json.loads(path.read_text(encoding="utf-8"))
+    for change in (dict(gate=d["gate"] - 1), dict(gate=d["gate"] + 1)):
+        path.write_text(json.dumps(d | change), encoding="utf-8")
+        with pytest.raises(ValueError, match="proof gate"):
+            Policy.load(path)
+    del d["gate"]
+    path.write_text(json.dumps(d), encoding="utf-8")
+    with pytest.raises(ValueError, match="positive proof"):
+        Policy.load(path)
+
+
+def test_bills_need_the_strict_gate_and_questions_may_use_either(tmp_path):
+    ours = SYSTEMS["ours"]
+    loose = replace(ours, blocks=tuple("proof_loose" if b == "proof" else b for b in ours.blocks))
+    none = replace(ours, blocks=tuple(b for b in ours.blocks if b != "proof"))
+    default_policy(loose).check("qa")
+    default_policy(without("proof")).check("gst")         # an ablation says so in its name
+    for system, task in ((loose, "gst"), (none, "gst"), (none, "qa")):
+        with pytest.raises(ValueError, match="positive proof"):
+            default_policy(system).check(task)
+    with pytest.raises(ValueError):
+        Pipeline(None, policy=replace(default_policy(), task="qa"))
+    with pytest.raises(ValueError):
+        QA(None, policy=replace(default_policy(), task="gst"))
+
+
+def test_the_task_comes_from_the_rows():
+    assert task_of([one_row({}), one_row({}, "cgst")]) == "gst" and task_of([one_row({}, "answer")]) == "qa"
+    assert task_of([one_row({}), one_row({}, "subtotal")]) == "receipts" and task_of([]) is None
+    with pytest.raises(ValueError):
+        task_of([one_row({}), one_row({}, "answer")])

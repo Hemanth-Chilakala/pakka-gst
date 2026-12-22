@@ -7,6 +7,9 @@
 Two short reads: the answer alone, and the printed label together with the answer. The witness then checks that the
 answer is printed near that label. No page transcript is requested.
 
+Printed means complete and in its place (signals/whole.py): with its unit, sign and scale, not as part of a longer number or name,
+and at the label that the question names when the page has one.
+
 Proof (docs/DATA.md): both reads give the same whole answer, and the OCR engine shows it on the page. `blocks["proof"]` says what
 is missing under that rule (STRICT). `blocks["proof_loose"]` is the same, except that an answer which need not be printed is
 excused from the OCR check (AGREE). A key is left out when the proof is there. The policy uses one of the two.
@@ -22,6 +25,7 @@ from PIL.Image import Image
 from .pipeline import Config, DocRows, ask_all
 from .prompts import CROP_TOKENS, QA_GROUNDED_TOKENS, QA_TOKENS, qa_direct, qa_grounded
 from .signals.beliefs import belief, field_value, is_abstention, json_values, log_odds
+from .signals.closed import page_says
 from .signals.crop import crop_box, cut
 from .signals.evidence import OTHER, OWN, PARTIAL, UNLABELLED, find_text
 from .signals.injection import instruction_like
@@ -29,6 +33,7 @@ from .signals.labels import same_column, same_row
 from .signals.layout import Box, Seg, segments_from_words, union
 from .signals.normalise import normalise, same
 from .signals.quality import clarity
+from .signals.whole import _tokens, beside, heading_unit, places, role
 from .signals.witness import Witness
 from .trust import FieldRow, Policy, View, default_policy
 from .types import DocResult, FieldResult, Reader
@@ -67,10 +72,11 @@ def _support(answer: str, label: str | None, segs: list[Seg]) -> tuple[float, Bo
 
 
 _YES_NO = {"yes", "no", "true", "false"}
-_COUNT = re.compile(r"\bhow\s+many\b|\b(number|count)\s+of\b|\bcount\b", re.I)
+_COUNT = re.compile(r"\bhow\s+many\b", re.I)          # "the number of the invoice" is printed, "how many invoices" may not be
 _COMPUTED = re.compile(r"\b(sum|difference|average|mean|ratio|combined|altogether|in\s+total)\b|\bhow\s+(much|many)\s+(more|less|fewer|higher|lower|longer|older)\b"
                        r"|\bpercent(age)?\s+(change|increase|decrease|growth)\b", re.I)
 _FULL_NAME = re.compile(r"\bfull\b.{0,40}\bname\b|\bname\b.{0,40}\bin\s+full\b", re.I)
+_MONEY = re.compile(r"\b(total|amount|value|price|cost|sales|revenue|income|profit|loss|expen\w+|paid|pay\w*|balance|due|fee|tax|turnover|budget|asset\w*|debt)\b", re.I)
 GATES = ("proof", "proof_loose")
 
 
@@ -85,18 +91,44 @@ def is_printed(question: str, answer: str) -> bool:
     return not (number and (_COUNT.search(question) or _COMPUTED.search(question)))
 
 
-def _proofs(question: str, value: str, agree: float, several: bool, segs: list[Seg] | None) -> dict[str, list[str]]:
+def _printed_whole(question: str, value: str, label: str | None, segs: list[Seg]) -> tuple[bool, str]:
+    """(shown, what is wrong): one place on the page has to show the whole answer at the right label."""
+    spots = find_text("answer", value, segs)
+    if _FULL_NAME.search(question):
+        whole = [s for s in find_text("supplier_name", value, segs) if s.score > PARTIAL]
+        if spots and not whole:
+            return False, "The page shows this only as part of a longer name."
+        spots = whole
+    if not spots:
+        return False, "The independent check of the page did not find this answer."
+    known = _tokens(question) | _tokens(label or "")
+    scale = page_says("amount", segs) if re.search(r"\d", value) and not re.search(r"[^\W\d_]", value) else None
+    why = ""
+    exact = [p for s in spots for p in places(value, s)]
+    if not exact:
+        why = f"The page shows more than this answer, or less: '{spots[0].seg.text[:60]}'."
+    for s in exact:
+        if (rest := beside(value, s, segs, known)) is not None:
+            why = why or f"The page shows more than this answer: '{rest.strip()[:60]}'."
+        elif (unit := heading_unit(value, s, segs)) is not None or scale and not (_tokens(scale) & _tokens(value)) and _MONEY.search(question) and (unit := scale):
+            why = why or f"The page gives this in '{unit.strip()[:40]}', which the answer leaves out."
+        elif (named := role(question, s, segs)) is not None:
+            why = why or f"The page has a label '{named[:40]}', and this answer stands at another one."
+        else:
+            return True, ""
+    return False, why
+
+
+def _proofs(question: str, value: str, agree: float, several: bool, segs: list[Seg] | None, label: str | None = None) -> dict[str, list[str]]:
     """What is missing, per version of the rule."""
     if several:
         missing = "The second reading gives more than one answer, so nothing confirms this one."
     elif agree < OWN:
         missing = "The second reading does not give the same whole answer."
     else:
-        spots = find_text("supplier_name" if _FULL_NAME.search(question) else "answer", value, segs or [])
-        if any(s.score > PARTIAL for s in spots):
+        shown, missing = _printed_whole(question, value, label, segs) if segs is not None else (False, "There was no independent check of the page.")
+        if shown:
             return {}
-        missing = "There was no independent check of the page." if segs is None else \
-            "The page shows this only as part of a longer name." if spots else "The independent check of the page did not find this answer."
         if not is_printed(question, value):
             return {"proof": [missing]}
     return {g: [missing] for g in GATES}
@@ -104,7 +136,7 @@ def _proofs(question: str, value: str, agree: float, several: bool, segs: list[S
 
 class QA:
     def __init__(self, reader: Reader, witness: Witness | None = None, policy: Policy | None = None, config: Config = Config()):
-        self.reader, self.witness, self.policy, self.config = reader, witness, policy or default_policy(), config
+        self.reader, self.witness, self.policy, self.config = reader, witness, (policy or default_policy()).check("qa"), config
 
     def answer(self, image: Image, question: str, doc_id: str = "document") -> FieldResult:
         return self.policy.decide(self.examine(image, question, doc_id).rows[0])
@@ -160,8 +192,8 @@ class QA:
                                           "A second reading says the answer is not in the document."]
         if hide:
             before.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
-        before.blocks |= _proofs(question, value, agree, several, segs)
-        signals["proven"] = float("proof" not in before.blocks)
+        before.blocks |= _proofs(question, value, agree, several, segs, None if is_abstention(label) else label)
+        signals["proven"], signals["proven_loose"] = (float(g not in before.blocks) for g in GATES)
         if support == 0:
             before.notes.append("We could not find this answer printed on the page.")
         if tokens["lp_min"] < log(0.7):

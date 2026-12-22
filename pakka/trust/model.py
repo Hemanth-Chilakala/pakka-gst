@@ -41,7 +41,8 @@ from typing import Iterable, Sequence
 import numpy as np
 
 from ..signals.beliefs import log_odds
-from ..types import FieldResult, Status
+from ..types import GST_FIELDS, FieldResult, Status
+from .proof import GATE_VERSION
 from .rows import FieldRow, View
 
 KINDS = ("gstin", "amount", "date", "name", "id", "state", "words", "text")
@@ -141,8 +142,26 @@ def answered(r: FieldRow, system: System) -> bool:
 
 
 def vetoes(r: FieldRow, system: System) -> list[str]:
+    """Every reason why this value may not be accepted, whatever its score.
+
+    A veto without a reason, or a value recorded as unproven without a veto, is a broken row: an error and never an accept."""
     view: View = getattr(r, system.stage)
+    if empty := [g for g, reasons in view.blocks.items() if not reasons]:
+        raise ValueError(f"{r.doc_id}/{r.name}: a veto without a reason ({', '.join(empty)})")
+    for gate, signal in (("proof", "proven"), ("proof_loose", "proven_loose")):
+        if gate in system.blocks and view.value is not None and view.signals.get(signal) == 0 and gate not in view.blocks:
+            raise ValueError(f"{r.doc_id}/{r.name}: {signal} is 0, but nothing says what is missing")
     return [reason for g in system.blocks for reason in view.blocks.get(g, [])]
+
+
+def task_of(rows: Iterable[FieldRow]) -> str | None:
+    """What these rows are about: "gst" bills, "qa" questions or "receipts". None without rows; an error for a mixture."""
+    tasks = {"gst" if r.name in GST_FIELDS else "qa" if r.name == "answer" else "receipts" for r in rows}
+    if {"gst", "receipts"} == tasks:                      # both have a "total"; receipts have other names as well
+        tasks = {"receipts"}
+    if len(tasks) > 1:
+        raise ValueError(f"rows of several tasks: {', '.join(sorted(tasks))}")
+    return next(iter(tasks), None)
 
 
 def _safe(r: FieldRow, system: System) -> bool:
@@ -179,6 +198,7 @@ class TrustModel:
     weights: list[float]
     ridge: float
     clusters: frozenset[str] = frozenset()              # the bills it has seen
+    task: str | None = None                             # what they were about, see `task_of`
 
     def score(self, rows: Sequence[FieldRow]) -> np.ndarray:
         """Log-odds that the value is safe to export. Rows without a value get -inf."""
@@ -191,7 +211,7 @@ def _train(system: System, rows: Sequence[FieldRow], ridge: float) -> TrustModel
     n = len(system.features)
     penalty = np.r_[np.full(n, ridge), np.full(len(KINDS), max(1.0, ridge)), 1e-3]
     lower = np.r_[np.zeros(n), np.full(len(KINDS) + 1, -np.inf)]
-    return TrustModel(system, _logistic(X, y, penalty, lower).tolist(), ridge, frozenset(map(cluster_of, rows)))
+    return TrustModel(system, _logistic(X, y, penalty, lower).tolist(), ridge, frozenset(map(cluster_of, rows)), task_of(rows))
 
 
 def _folds(rows: Sequence[FieldRow], n: int = 5) -> np.ndarray:
@@ -374,6 +394,21 @@ class Policy:
     note: str = ""
     plan: Plan | None = None                # what was to be tested, and
     certificate: Certificate | None = None  # every test that was run, with its counts, bet and evidence
+    task: str | None = None                 # "gst", "qa" or "receipts": what it was fitted on. None: hand-set weights, for any task
+    gate: int = GATE_VERSION                # the version of the proof gate that made its rows
+
+    def check(self, task: str) -> "Policy":
+        """Refuse to decide about another task, with another gate, or about bills without the proof gate."""
+        system = self.model.system
+        if self.task not in (None, task):
+            raise ValueError(f"This policy was fitted for {self.task!r}, not for {task!r}.")
+        if self.gate != GATE_VERSION:
+            raise ValueError(f"This policy belongs to version {self.gate} of the proof gate, and this is version {GATE_VERSION}. Fit it again.")
+        if system.name.startswith("ours") and "_without_proof" not in system.name:
+            need = {"proof"} if task == "gst" else {"proof", "proof_loose"}
+            if not need & set(system.blocks) or task == "gst" and "proof_loose" in system.blocks:
+                raise ValueError(f"A {task!r} policy needs positive proof (pakka/trust/proof.py). Fit it again.")
+        return self
 
     def trust(self, rows: Sequence[FieldRow]) -> np.ndarray:
         """Calibrated probability that each value is safe to export (0 when there is no value)."""
@@ -406,20 +441,24 @@ class Policy:
         Path(path).write_text(json.dumps(d, indent=1, allow_nan=False), encoding="utf-8")
 
     @classmethod
-    def load(cls, path) -> "Policy":
+    def load(cls, path, task: str | None = None) -> "Policy":
+        """`task` ("gst", "qa" or "receipts") is what the policy will be used for. A policy saved for another one is refused."""
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         s = d["model"]["system"]
         system = System(s["name"], tuple(s["features"]), tuple(s["blocks"]), s["stage"])
-        if s["name"] == "ours" and not {"proof", "proof_loose"} & set(s["blocks"]):
+        if s["name"] == "ours" and not {"proof", "proof_loose"} & set(s["blocks"]) or "gate" not in d:
             raise ValueError("This policy was made before values needed positive proof (pakka/trust/proof.py). Fit it again.")
+        if d.get("task") is None and d.get("plan"):
+            raise ValueError("This policy does not say what it was fitted for. Fit it again.")
         m, plan, cert = d["model"], d.get("plan"), d.get("certificate")
         if plan:
             plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in plan.items()})
         if cert:
             trials = [Trial(**t | {"log_evidence": -inf if t["log_evidence"] is None else t["log_evidence"]}) for t in cert["trials"]]
             cert = Certificate(**cert | {"trials": trials})
-        model = TrustModel(system, m["weights"], m["ridge"], frozenset(m["clusters"]))
-        return cls(**d | {"model": model, "plan": plan, "certificate": cert})
+        model = TrustModel(system, m["weights"], m["ridge"], frozenset(m["clusters"]), m.get("task"))
+        policy = cls(**d | {"model": model, "plan": plan, "certificate": cert})
+        return policy.check(task or policy.task or ("qa" if "proof_loose" in system.blocks else "gst"))
 
 
 def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[FieldRow] = (), *, uncertified: str = "empirical") -> Policy:
@@ -442,7 +481,7 @@ def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[Fiel
                 if a.sum() and w.sum() <= plan.target * a.sum() + 1e-9:
                     threshold, note = t, "empirical, not certified"
                     break
-    policy = Policy(model, threshold, cert.passed, plan.target, note=note, plan=plan, certificate=cert)
+    policy = Policy(model, threshold, cert.passed, plan.target, note=note, plan=plan, certificate=cert, task=model.task or task_of(rows))
     rows = [r for r in rows if answered(r, model.system)]
     if rows:
         s, y = model.score(rows), np.array([_safe(r, model.system) for r in rows], float)

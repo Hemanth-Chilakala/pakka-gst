@@ -119,7 +119,7 @@ def clean_reply(name: str, text: str) -> str | None:
 
 class Pipeline:
     def __init__(self, reader: Reader, witness: Witness | None = None, policy: Policy | None = None, config: Config = Config()):
-        self.reader, self.witness, self.policy, self.config = reader, witness, policy or default_policy(), config
+        self.reader, self.witness, self.policy, self.config = reader, witness, (policy or default_policy()).check("gst"), config
 
     def run(self, image: Image, doc_id: str = "document") -> DocResult:
         raw = self.examine(image, doc_id)
@@ -616,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--policy", help="a policy file; default: pakka/trust/policy.json if present, else hand-set weights")
     args = ap.parse_args(argv)
     shipped = Path(__file__).parent / "trust" / "policy.json"
-    policy = Policy.load(args.policy) if args.policy else Policy.load(shipped) if shipped.exists() else default_policy()
+    policy = Policy.load(args.policy, "gst") if args.policy else Policy.load(shipped, "gst") if shipped.exists() else default_policy()
     pipe = Pipeline(build_reader(args.model, args.cache, args.jobs, args.device), TesseractWitness(Path(args.cache) / "witness"), policy)
     try:
         doc = pipe.run(Images.open(args.image), args.image.stem)
