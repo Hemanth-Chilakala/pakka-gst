@@ -33,7 +33,7 @@ from typing import Sequence
 from PIL.Image import Image
 
 from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
-from .rules import blame, blocked, parse_amount, passes, run_rules
+from .rules import blame, blocked, parse_amount, passes, run_rules, state_in
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
@@ -104,6 +104,10 @@ def clean_reply(name: str, text: str) -> str | None:
         found = {s.norm: s.text for s in find_spots(name, [Seg(text, (0, 0, 1, 1), list(range(len(text))))])}
         if found:                                       # two different values are no answer
             return next(iter(found.values())) if len(found) == 1 else None
+    if kind == "state":                                 # name and code may stand on two lines, and "Kerala: 86" keeps its name
+        text = " ".join(text.split())
+        head = re.match(r"[A-Za-z .]{0,30}:\s*", text)
+        return (text if not head or any(state_in(head[0])) else text[head.end():]).strip() or None
     return re.sub(r"^[A-Za-z .]{0,30}:\s*", "", text.split("\n")[0]).strip() or None
 
 
@@ -434,7 +438,7 @@ def _printed(name: str, value: str | None, segs: Sequence[Seg]) -> bool:
 def _fragment(name: str, value: str, text: str) -> bool:
     """One line of our own amount in words, when the OCR engine did not join a wrapped line."""
     ours, theirs = (" ".join(re.findall(r"[^\W\d_]+", t.casefold())) for t in (value, text))
-    return FIELD_TYPE[name] == "words" and bool(theirs) and theirs != ours and (ours.startswith(theirs) or ours.endswith(theirs))
+    return FIELD_TYPE[name] == "words" and bool(theirs) and theirs != ours and f" {theirs} " in f" {ours} "
 
 
 def _rupee(text: str, value: str) -> bool:

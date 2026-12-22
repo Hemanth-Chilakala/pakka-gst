@@ -22,7 +22,7 @@ from decimal import Decimal
 from difflib import SequenceMatcher
 from typing import Sequence
 
-from ..rules import checksum_ok, format_ok, parse_amount, parse_amount_words, parse_state
+from ..rules import checksum_ok, format_ok, grouping_ok, parse_amount, parse_amount_words, parse_state, state_in
 from ..rules.gstin import clean_gstin
 from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, PARTY_KEYS, above_label, classify, headings, left_label, party_of, same_column, same_row, total_rank
 from .layout import Box, Seg, union
@@ -137,9 +137,14 @@ def _gstin_like(g: str) -> bool:
 
 
 def amount_label(segs, seg, a, box):
+    words = re.sub(r"\b(INR|rupees?)\b", "", seg.text[:a], flags=re.I)
+    if seg.words is None and re.search(r"[^\W\d_]{3,}", words) and not classify(seg.text[:a], AMOUNT_KEYS):
+        return None, None, False                       # "Ack Date : 28-Dec-25" names its own figures, whatever stands around it
     left = left_label(segs, seg, a, box, AMOUNT_KEYS)
     above = above_label(segs, seg, box, AMOUNT_KEYS)
     lk, ak = left and left[0], above and above[0]
+    if lk is None and ak not in (None, "amount", "rate") and _own_line(segs, seg, box, above[1]):
+        return ak, above, True
     if lk in (None, "amount", "rate"):
         if lk == "rate" or ak == "rate":
             return "rate", above or left, False
@@ -149,6 +154,16 @@ def amount_label(segs, seg, a, box):
     if lk in ("cgst", "sgst", "igst") and ak in ("taxable", "rate"):
         return ak, above, False
     return lk, left, True
+
+
+def _own_line(segs, seg, box, label: Box) -> bool:
+    """In the second read, a value alone below its label is labelled as well as one beside it: "Total IGST", then "2,930.36".
+
+    In a table this holds for a row of plain figures right below its headers, not for the lines of goods or of single rates."""
+    if seg.words is not None or not 0 <= box[1] - label[3] < 0.5:
+        return False
+    row = [seg] if seg.table is None else [s for s in segs if s.table == seg.table and same_row(s.box, box)]
+    return not any(re.search(r"[^\W\d_]{2,}|\d\s*%", re.sub(r"\bRs\b|\bINR\b", "", s.text, flags=re.I)) for s in row)
 
 
 def find_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[Spot]:
@@ -225,16 +240,23 @@ def _gap(a: Box, b: Box) -> float:
     return 0.3 * dx + 3 * dy
 
 
+_RESTATED = re.compile(r"[\s(\[/,;=\-]*((or|and|i\.?e\.?|&)[\s(,]*)?", re.I)
+
+
 def _keep_nearest(spots: list[Spot]) -> None:
-    """One label names one value: of several values that share a label, only the nearest keeps it."""
+    """One label names one value: of several values that share a label, only the nearest keeps it.
+
+    A second value directly behind it, "05/11/2026 (6 Nov 2026)", is a second statement of the same thing and competes."""
     by_label: dict[Box, list[Spot]] = {}
     for s in spots:
         if s.score == OWN and s.label_box:
             by_label.setdefault(s.label_box, []).append(s)
     for group in by_label.values():
         group.sort(key=lambda s: (_gap(s.label_box, s.value_box), s.value_box[1], s.value_box[0], s.span[0]))
+        first = group[0]
         for s in group[1:]:
-            if s.norm != group[0].norm:
+            beside = s.seg is first.seg and s.span[0] >= first.span[1] and _RESTATED.fullmatch(s.seg.text[first.span[1]:s.span[0]])
+            if s.norm != first.norm and not beside:
                 s.score = UNLABELLED
 
 
@@ -337,7 +359,8 @@ def _amount_spots(field: str, segs: Sequence[Seg], every: bool = False) -> list[
                 sign = -1 if credit else 1
             foreign = _FOREIGN.search(seg.text[a:b])
             # A sign that cannot be told, or another currency, equals no plain amount.
-            norm = f"{foreign[0].upper()} {value}" if foreign else f"? {value}" if sign == 0 else normalise(field, str(sign * value))
+            norm = f"{foreign[0].upper()} {value}" if foreign else f"? {value}" if sign == 0 else normalise(field, str(sign * value)) \
+                if grouping_ok(m[1]) else f"? {m[1]}"
             spot = Spot(seg.text[a:b], norm, score, label,
                         union([box, hit[1]]) if hit else box, box, seg, (a, b))
             rank[id(spot)], due[id(spot)] = (total_rank(hit[2]), hit[2]) if hit and label == "total" else (0, "")
@@ -384,11 +407,11 @@ def _word_spots(segs: Sequence[Seg]) -> list[Spot]:
                     break
     for i, seg in enumerate(segs):
         hits = list(_NUMBER_WORD.finditer(seg.text))
-        if i in used or len(hits) < (1 if classify(seg.text, keys) else 2):
+        if i in used or len(hits) < (1 if classify(seg.text, keys) or re.search(r"\brupees\b|\bINR\b", seg.text, re.I) else 2):
             continue
         box = last = seg.box
         text = _without_labels(seg.text)
-        for _ in range(2):                             # the amount in words often wraps to the next line
+        for _ in range(4):                             # the amount in words often wraps to the next lines
             line = last[3] - last[1]
             below = [(s.box[1], j) for j, s in enumerate(segs) if j != i and j not in used and same_column(s.box, last)
                      and -0.4 * line <= s.box[1] - last[3] <= 1.2 * line]
@@ -421,11 +444,11 @@ def _state_spots(segs: Sequence[Seg]) -> list[Spot]:
                             and min(s.box[2], box[2]) > max(s.box[0], box[0])), key=lambda s: s.box[1])
             places += [(s, 0, len(s.text)) for s in right[:1] + below[:1]]
             for s, i, j in places:
-                m = re.match(r"[^,;|]*", s.text[i:j].lstrip(" :-"))
+                m = re.match(r"[^,;|]*([,;|]?[\s(]*(state\s*)?(code|कोड)\s*(no\.?)?\s*[:.\-]*\s*\d+\s*\)?|[,;|]\s*\(?\d{1,2}\)?(?!\d))?", s.text[i:j].lstrip(" :-"), re.I)
                 text = m[0].strip() if m else ""
-                if (code := parse_state(text)):
+                if any(state_in(text)):                # with its code, so that a code that contradicts the name is seen
                     vb = s.span_box(i, j)
-                    out.append(Spot(text, code, OWN, "place_of_supply", union([box, vb]), vb, s, (i, j)))
+                    out.append(Spot(text, normalise("place_of_supply", text), OWN, "place_of_supply", union([box, vb]), vb, s, (i, j)))
                     break
     return out
 
@@ -571,6 +594,9 @@ def find_text(field: str, value: str, segs: Sequence[Seg]) -> list[Spot]:
 def _words_inside(value: str, body: str) -> bool:
     """The amount in words stands in a longer line, and the words beside it are not part of the amount."""
     def words(t): return [w for w in re.findall(r"[a-z]+", t.lower()) if w not in ("rupees", "rupee", "only", "inr", "rs", "indian")]
+    amount = parse_amount_words(value)
+    if any(parse_amount(n) != amount for n in re.findall(r"\d[\d,]*(?:\.\d+)?", body)):       # "Five Hundred Only (Rs. 550)"
+        return False
     want, have = words(value), words(body)
     for i in range(len(have) - len(want) + 1):
         if want and have[i:i + len(want)] == want:
@@ -636,7 +662,7 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool = F
         mine = [f for f in found if kind != "name" or f.score > PARTIAL] or mine
     if want and kind == "state" and not mine:
         mine = [Spot(s.text, want, UNLABELLED, None, s.box, s.box, s, (0, len(s.text)))
-                for s in segs if len(s.text) > 3 and parse_state(re.sub(r"\d+", " ", s.text)) == want]
+                for s in segs if len(s.text) > 3 and parse_state(s.text) == want]
     if want and kind == "words" and not mine:
         mine = [s for s in spots if parse_amount_words(s.text) is None and _words_inside(value, s.text)]
 
@@ -656,7 +682,7 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool = F
     if kind == "name":                                 # "Asha Traders Pune" is no other name, and OCR garbles large print
         rest = [s for s in rest if f" {want} " not in f" {s.norm} " and SequenceMatcher(None, s.norm, want, autojunk=False).ratio() < 0.8]
     rivals = tuple(s for s in rest if s.score == OWN and _plausible(kind, s))
-    if mine and field in ("taxable_value", "cgst", "sgst", "igst") and len(rivals) > 1 \
+    if mine and field in ("taxable_value", "cgst", "sgst", "igst") and len(rivals) > 1 and all(re.fullmatch(r"-?[\d.]+", s.norm) for s in rivals) \
             and want in {normalise(field, str(sum(Decimal(n) for n in ns))) for ns in ([s.norm for s in rivals], {s.norm for s in rivals})}:
         rivals = ()                                    # 90.00 at 18% and 25.00 at 5% under a CGST total of 115.00: its parts
     others = tuple(s for s in rest if s.score < OWN and _plausible(kind, s) and (kind != "id" or s.label))

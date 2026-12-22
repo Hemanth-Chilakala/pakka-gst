@@ -20,7 +20,7 @@ from typing import Iterable, Mapping
 from ..types import RuleOutcome as Outcome
 from . import gstin as g
 from .parse import (STATES, date_parts, grouping_ok, parse_amount, parse_amount_words, parse_date,
-                    parse_state, state_in)
+                    parse_state, state_in, state_problem)
 
 AMOUNTS = ("taxable_value", "cgst", "sgst", "igst", "total")
 # Total GST rates in per cent. 12 and 28 mostly ended on 22 Sep 2025 but remain on older bills.
@@ -373,11 +373,12 @@ def amount_format(name: str, value) -> RuleResult:
 def place_consistent(v) -> RuleResult:
     f = ("place_of_supply",)
     code, name = state_in(v.get("place_of_supply"))
+    merged = {code, name} in ({"25", "26"}, {"28", "37"})          # an old and a new code of the same place
+    if (problem := state_problem(v.get("place_of_supply"))) and not merged:
+        return RuleResult("place_consistent", Outcome.FAIL, f, problem, informative=True)
     if not code or not name:
         return RuleResult("place_consistent", Outcome.NOT_APPLICABLE, f)
-    ok = code == name or {code, name} <= {"25", "26"} or {code, name} <= {"28", "37"}
-    return RuleResult("place_consistent", Outcome.PASS if ok else Outcome.FAIL, f,
-                      "" if ok else f"State code {code} does not match {STATES[name][0]}.", informative=True)
+    return RuleResult("place_consistent", Outcome.PASS, f, informative=True)
 
 
 def invoice_no_format(v) -> RuleResult:

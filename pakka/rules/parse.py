@@ -132,7 +132,9 @@ def parse_amount_words(text) -> Decimal | None:
     if frac:
         s = s[:frac.start()] + " " + s[frac.end():]
     in_figures = re.search(r"\b(\d{1,2})\s*(paise|paisa)\b|\b(paise|paisa)\s*(\d{1,2})\b", s)       # "... and 50 Paise"
-    if in_figures and not frac:
+    if in_figures and frac:                            # two statements of the paise
+        return None
+    if in_figures:
         s = s[:in_figures.start()] + " " + s[in_figures.end():]
     if re.search(r"\d", s):                            # any other figure means that this is more than an amount in words
         return None
@@ -162,6 +164,12 @@ def parse_amount_words(text) -> Decimal | None:
                 return None
         else:
             return None
+    if paise and (frac or in_figures):
+        return None
+    while words and words[-1] == "and":
+        words.pop()
+    if any(w in ("rupee", "rupees") for w in words[1:-1]):      # "Fifty Rupees One Hundred" is not 5100
+        return None
     words = [w for w in words if w not in ("and", "rupee", "rupees")]
     whole = _words_int(words)
     if whole is None:
@@ -200,8 +208,13 @@ def date_parts(text) -> tuple[int, int, int] | None:
     """(year, month, day) as written, day first as in India. The numbers may not form a real date."""
     if not text:
         return None
-    s = re.sub(r"(?<=\d)(st|nd|rd|th)\b", "", ascii_digits(str(text)).strip(), flags=re.I)
-    s = re.sub(r"[T ]\d{1,2}:\d{2}(:\d{2})?.*$", "", s).strip()
+    s = ascii_digits(str(text)).strip()
+    for m in re.finditer(r"(\d+)(st|nd|rd|th)\b", s, re.I):      # "2rd" is 2 or 3: nobody can tell
+        n = int(m[1])
+        if m[2].lower() != ("th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")):
+            return None
+    s = re.sub(r"(?<=\d)(st|nd|rd|th)\b", "", s, flags=re.I)
+    s = re.sub(r"[T ]([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?\s*([ap]\.?m\.?|hrs|ist|z|\+05:?30)?$", "", s, flags=re.I).strip()
     if m := re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", s):
         return int(m[1]), int(m[2]), int(m[3])
     if m := re.fullmatch(rf"(\d{{1,2}}){_SEP}(\d{{1,2}}){_SEP}(\d{{4}}|\d{{2}})", s):
@@ -257,7 +270,9 @@ STATE_NAMES = {_plain_name(n): c for c, (n, _) in STATES.items() if c != "28"} |
 
 
 def state_in(text) -> tuple[str | None, str | None]:
-    """(code from digits, code from name) found in a place-of-supply string. Either may be None."""
+    """(code from digits, code from name) found in a place-of-supply string. Either may be None.
+
+    Only what is recognised. `state_problem` says whether the rest contradicts it."""
     if not text:
         return None, None
     s = ascii_digits(str(text))
@@ -273,9 +288,40 @@ def state_in(text) -> tuple[str | None, str | None]:
     return by_code, by_name
 
 
-def parse_state(text) -> str | None:
-    """Two-digit GST state code, or None when absent or when the digits and the name disagree."""
-    code, name = state_in(text)
-    if code and name and code != name:
+_STATE_FILLER = set("state code no name ut union territory of the place supply pos india in gst st and राज्य कोड आपूर्ति का स्थान".split())
+
+
+def state_problem(text) -> str | None:
+    """A part of a place of supply that cannot be true together with the rest, in plain words. None when all parts agree."""
+    if not text:
         return None
+    s = ascii_digits(str(text))
+    code, name = state_in(s)
+    for d in re.findall(r"\d+", s):
+        if len(d) <= 2 and d.zfill(2) not in STATES:
+            return f"State code {d} does not exist."
+        if len(d) != 6 and (len(d) > 2 or d.zfill(2) != code):     # six digits are a PIN code
+            return f"It is not clear which state code '{text}' means."
+    if code and name and code != name:
+        return f"State code {code} does not match {STATES[name][0]}."
+    plain = " " + _plain_name(re.sub(r"\d+", " ", s)) + " "
+    named = set()
+    for n in sorted(STATE_NAMES, key=len, reverse=True):           # the longest first, so that "Delhi" in "New Delhi" is not a second one
+        if f" {n} " in plain:
+            plain = plain.replace(f" {n} ", "  ")
+            named.add(STATE_NAMES[n])
+    abbr = {a: c for c, (_, a) in STATES.items() if a}
+    named |= {abbr[w] for w in re.findall(r"\b[A-Z]{2}\b", s) if w in abbr and f" {w.lower()} " in plain}
+    if len(named) > 1:
+        return f"'{text}' names more than one state."
+    if code and not named and set(plain.split()) - _STATE_FILLER:
+        return f"The name beside state code {code} is not a state that we know."
+    return None
+
+
+def parse_state(text) -> str | None:
+    """Two-digit GST state code, or None when it is absent or when any part of the text contradicts it."""
+    if state_problem(text):
+        return None
+    code, name = state_in(text)
     return code or name

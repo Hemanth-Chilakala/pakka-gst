@@ -5,7 +5,7 @@ that nobody thought of raises no veto, but it gives no proof either, so it goes 
 fields that have proof; it cannot replace it.
 
     any field        the second reading is complete and shows the same value, and
-    amounts          a sum with the printed parts or rates gives this value (for the total: or the amount in words does),
+    amounts          the second reading shows it at its own label, a sum with the printed parts or rates gives this value (for the total: or the amount in words does),
                      and no tax is printed that the first reading left out. Parts in doubt prove no total. When the sum works only up to rounding, it does
                      not settle the last digits, so the OCR engine must show the exact value too
     amount in words  it equals the total, which is not in doubt itself
@@ -57,6 +57,8 @@ def _missing(name: str, f: Facts) -> str | None:
         return "The second reading does not confirm this value for this field."
     kind = FIELD_TYPE[name]
     if kind == "amount":
+        if f.text.score < OWN:
+            return "The second reading does not show this amount at its own label."
         return _amount(name, f)
     if kind == "words":
         if not _passed(f, "words_equal_figures"):

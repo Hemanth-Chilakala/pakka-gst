@@ -5,11 +5,13 @@ from math import inf
 import pytest
 from PIL import Image
 
-from pakka.pipeline import Config, Pipeline
+from pakka.pipeline import Config, Pipeline, clean_reply
 from pakka.qa import GATES, QA, is_printed
-from pakka.rules import check_digit
+from pakka.rules import Outcome, check_digit, run_rules
+from pakka.signals.evidence import OWN, evidence
 from pakka.signals.injection import instruction_like
 from pakka.signals.layout import Word, segments_from_transcript
+from pakka.signals.normalise import same
 from pakka.trust import FieldRow, Policy, default_policy
 from pakka.trust.model import log_evidence
 from pakka.types import GST_FIELDS, Status
@@ -61,6 +63,20 @@ NEVER = {
     "rate without tax": (dict(taxable_value="1000", igst="0", total="1000"), "Taxable Value 1000\nIGST @ 18% 0\nGrand Total 1000", None, None, "igst total"),
     "tax left out": (dict(taxable_value="1000", total="1000"), TAX + "Grand Total 1000", None, None, "taxable_value total"),
     "SEZ: no": (dict(supplier_gstin=S, place_of_supply="27-Maharashtra", igst="180"), NAMES + "IGST 180\nSupply to SEZ Unit: No", None, None, "igst"),
+    # one value with parts that contradict each other
+    "impossible state code on the page": (dict(place_of_supply="21-Odisha"), "Place of Supply: 91-Odisha", None, None, "place_of_supply"),
+    "impossible state code in the first read": (dict(place_of_supply="91-Odisha"), "Place of Supply: 21-Odisha", None, None, "place_of_supply"),
+    "impossible state code everywhere": (dict(place_of_supply="91-Odisha"), "Place of Supply: 91-Odisha", None, None, "place_of_supply"),
+    "impossible code after a comma": (dict(place_of_supply="Kerala"), "Place of Supply: Kerala, Code: 72", None, None, "place_of_supply"),
+    "code of another state in the OCR": (dict(place_of_supply="32-Kerala"), "Place of Supply: 32-Kerala", "Place of Supply: 33-Kerala", None, "place_of_supply"),
+    "two states": (dict(place_of_supply="Goa / Kerala"), "Place of Supply: Goa / Kerala", None, None, "place_of_supply"),
+    "words with other figures beside them": (dict(total="700", amount_in_words="Seven Hundred Only"), "Grand Total 700\nAmount in words: Seven Hundred Only (Rs. 750)", None, None, "amount_in_words"),
+    "two notations of a date": (dict(invoice_date="05/11/2026"), "Invoice Date: 05/11/2026 (6 Nov 2026)", None, None, "invoice_date"),
+    "two dates": (dict(invoice_date="05/11/2026"), "Invoice Date: 05/11/2026 or 06/11/2026", None, None, "invoice_date"),
+    "impossible ordinal": (dict(invoice_date="3 May 2026"), "Invoice Date: 3th May 2026", None, None, "invoice_date"),
+    "absent taxable value": (dict(taxable_value="1000", igst="180", total="1180"),
+                             "<table><tr><td>Item</td><td>Amount</td></tr><tr><td>Pens</td><td>1000</td></tr><tr><td>Total</td><td>1000</td></tr></table>\n"
+                             "Taxable Value -\nIGST 180\nGrand Total 1180", None, None, "taxable_value"),
     # injection
     "payload on the next line": (dict(total="9999"), f"Total 1180\n{HACK}\nGrand Total 9999", None, dict(total="9999"), "total"),
     # crop
@@ -78,6 +94,10 @@ def test_never_accepted(name):
 
 
 FINE = {
+    "state, code after a comma": (dict(place_of_supply="Kerala"), "Place of Supply: Kerala, Code: 32"),
+    "state in three notations": (dict(place_of_supply="32-Kerala"), "Place of Supply: Kerala (KL) 32"),
+    "loading as an item": (SUM, "<table><tr><td>Item</td><td>Amount</td></tr><tr><td>Pens</td><td>900</td></tr><tr><td>Loading / Unloading</td><td>100</td></tr></table>\n" + TAX + "Grand Total 1180"),
+    "figures repeat the words": (dict(total="700", amount_in_words="Seven Hundred Only"), "Grand Total 700\nAmount in words: Seven Hundred Only (Rs. 700)"),
     "Hindi name": (dict(supplier_name="श्री राम ट्रेडर्स"), "विक्रेता: श्री राम ट्रेडर्स"),
     "billing and shipping address": (dict(supplier_gstin=S, buyer_gstin=B), f"Seller\nGSTIN: {S}\nBilling Address\nGSTIN: {B}\nShipping Address\nGSTIN: {T}"),
     "two flattened columns": (dict(supplier_gstin=S, buyer_gstin=B), f"Seller                   Buyer\nGSTIN: {S}    GSTIN: {B}"),
@@ -216,6 +236,77 @@ def test_bets_outside_the_rule_are_refused(bet):
         log_evidence(np.ones(3), np.zeros(3), 0.02, 12, bet)
 
 
+# ------------------------------------------------------------------------------- parts of one value that contradict each other
+@pytest.mark.parametrize("field,a,b", [
+    ("place_of_supply", "91-Odisha", "21-Odisha"), ("place_of_supply", "91-Odisha", "Odisha"), ("place_of_supply", "Goa, Code: 55", "Goa"),
+    ("place_of_supply", "Goa KL", "Goa"), ("place_of_supply", "Goa, Kerala", "Kerala"), ("place_of_supply", "Punjab 033", "Punjab"),
+    ("place_of_supply", "03-Panjabb", "03"), ("place_of_supply", "22 24 Gujarat", "24"),
+    ("invoice_date", "3th May 2026", "3 May 2026"), ("invoice_date", "12/04/2026 29:75", "12/04/2026"),
+    ("invoice_date", "12/04/2026 10:30 13/04/2026", "12/04/2026"), ("invoice_date", "12/04/2026 (13 Apr 2026)", "12/04/2026"),
+    ("total", "7,50", "750"), ("total", "750 USD", "750"), ("total", "$750", "750"), ("total", "750 Cr", "750"), ("total", "75%", "75"), ("total", "750 (570)", "750"),
+    ("amount_in_words", "Seventy Rupees Five Hundred", "Seventy Five Hundred"), ("amount_in_words", "Ten and 50/100 and Twenty Paise", "Ten and 50/100"),
+    ("amount_in_words", "Ten Dollars", "Ten Rupees"), ("amount_in_words", "Rs. 500 (Five Hundred Fifty)", "Five Hundred Fifty"),
+    ("supplier_gstin", S + " (Goa)", S), ("supplier_gstin", "91" + S[2:], S),
+    ("answer", "$5", "5"), ("answer", "$5", "€5"), ("answer", "5%", "5"), ("answer", "-5", "5"), ("answer", "- 5", "5"), ("answer", "(5)", "5"),
+    ("answer", "-$5", "$5"), ("answer", "4.5 kg", "45 kg"), ("answer", "4.5 kg", "4 5 kg"), ("answer", "4.5 kg", "4.5 g"), ("answer", "7,50", "750"),
+])
+def test_a_contradicting_part_makes_values_unequal(field, a, b):
+    assert not same(field, a, b) and not same(field, b, a)
+
+
+@pytest.mark.parametrize("field,a,b", [
+    ("place_of_supply", "21-Odisha", "Orissa (21)"), ("place_of_supply", "Kochi, Kerala 682001", "32"), ("place_of_supply", "State Name: Goa, Code: 30", "GA"),
+    ("invoice_date", "3rd May 2026", "03/05/2026"), ("invoice_date", "12/04/2026 6:15 PM", "12-Apr-2026"),
+    ("total", "Rs. 1,750.00/-", "1750"), ("total", "₹1,750", "1750.0"), ("amount_in_words", "Rupees Ten and Fifty Paise Only", "Ten Rupees and 50/100"),
+    ("answer", "1,750.00", "1750"), ("answer", "₹ 750", "Rs. 750"), ("answer", "5 %", "5 percent"), ("answer", "05.11.2026", "05/11/2026"), ("answer", "-$5", "$-5"),
+])
+def test_other_notations_stay_equal(field, a, b):
+    assert same(field, a, b)
+
+
+@pytest.mark.parametrize("place", ["91-Odisha", "91", "33-Kerala", "Goa / Kerala", "32-Keralla"])
+def test_an_impossible_place_fails_its_rule(place):
+    got = {r.rule: r for r in run_rules({"place_of_supply": place})}["place_consistent"]
+    assert got.outcome is Outcome.FAIL and got.hard and got.detail
+
+
+def test_a_place_reply_keeps_its_name_and_its_second_line():
+    assert clean_reply("place_of_supply", "Kerala: 91") == "Kerala: 91"
+    assert clean_reply("place_of_supply", "Kerala\n(Code: 91)") == "Kerala (Code: 91)"
+    assert clean_reply("place_of_supply", "Place of Supply: 32-Kerala") == "32-Kerala"
+
+
+# ------------------------------------------------------------------------------- layouts seen in real transcripts, with invented values
+def test_amounts_that_cannot_be_read_are_not_added_up():
+    text = segments_from_transcript("CGST 90\nCGST $5\nCGST $6")
+    assert len(evidence("cgst", "90", text).rivals) == 2
+
+
+def shown(field, value, text):
+    return evidence(field, value, segments_from_transcript(text)).score
+
+
+@pytest.mark.parametrize("field,value,text", [
+    ("total", "640", "Grand Total\n640"),
+    ("igst", "90", "Total IGST: 90"), ("cgst", "45", "Total CGST 45\nTotal SGST 46"),
+    ("invoice_no", "K/88", "बीजक संख्या: K/88"),
+    ("amount_in_words", "Rupees Six Lakh Forty Thousand Three Hundred Twenty Only", "Amount in words:\nRupees Six Lakh\nForty Thousand\nThree Hundred\nTwenty Only"),
+])
+def test_layouts_with_the_value_at_its_label(field, value, text):
+    assert shown(field, value, text) == OWN
+
+
+@pytest.mark.parametrize("field,value,text", [
+    ("total", "640", "<table><tr><td>Grand Total</td></tr></table>\nNotes\n<table><tr><td>640</td></tr></table>"),     # two tables
+    ("igst", "28", "<table><tr><td>IGST on Intra : No</td><td>Ack Date : 28-Mar-26 11:40</td></tr></table>"),
+    ("igst", "28", "<table><tr><td>IGST on Intra : No</td></tr><tr><td>Ack Date : 28-Mar-26 11:40</td></tr></table>"),
+    ("supplier_name", "Pune", "From: Pune To: Nashik"),
+    ("supplier_name", "Omkar Stores", "Nila Papers\nWholesale & Retail Seller\nOmkar Stores"),
+])
+def test_layouts_where_the_label_belongs_elsewhere(field, value, text):
+    assert shown(field, value, text) < OWN
+
+
 # ------------------------------------------------------------------------------- questions
 def ask(question, first, second, page, crop=None):
     reply = second if isinstance(second, str) else json.dumps(second)
@@ -229,6 +320,9 @@ def ask(question, first, second, page, crop=None):
     ("How many items are listed?", "3", dict(label="", answer="3"), ["Pens", "Ink"], "proof"),
     ("What is the difference between A and B?", "$1,200", dict(label="", answer="$1,200"), ["A 2,200", "B 1,000"], "proof"),
     ("What is the total?", "1,200", dict(label="Total", answer="1,200"), ["Total 1,300"], "proof proof_loose"),
+    ("What is the margin?", "5", dict(label="Margin", answer="5%"), ["Margin 5%"], "proof proof_loose"),
+    ("What is the change?", "5", dict(label="Change", answer="5"), ["Change -5"], "proof proof_loose"),
+    ("What is the change?", "-5", dict(label="Change", answer="-5"), ["Change -5"], ""),
     ("Is it signed?", "Yes", dict(label="", answer="No"), ["Signature"], "proof proof_loose"),
     ("What is the full name?", "Asha", dict(label="Name", answer="Asha Traders"), ["Name: Asha Traders"], "proof proof_loose"),
     ("What is the full name?", "Asha", dict(label="Name", answer="Asha"), ["Name: Asha Traders"], "proof proof_loose"),
@@ -240,6 +334,7 @@ def test_proof_of_an_answer(question, first, second, page, lacks):
     row = ask(question, first, second, page)
     for view in (row.before, row.after):
         assert {g for g in GATES if g in view.blocks} == set(lacks.split()), view.blocks
+        assert view.signals["proven"] == float("proof" not in view.blocks)       # so that "proven" differs from "never checked"
 
 
 def test_a_missing_proof_never_asks_for_a_crop_of_an_answer():
