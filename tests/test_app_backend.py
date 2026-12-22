@@ -547,13 +547,39 @@ def test_frozen_plan_config_load_and_uncalibrated_fallback(tmp_path: Path):
 
 
 def test_only_proven_policy_switch_adapter_and_endpoint():
-    from app.policy_adapter import select_policy_for_mode
+    from dataclasses import replace
+
+    from app.policy_adapter import has_dual_policy_support, select_policy_for_mode
+    from pakka.trust.model import SYSTEMS, default_policy
+
+    assert has_dual_policy_support() is True
 
     # Explicit dual policies connect directly
     sel_gate = select_policy_for_mode(None, only_proven=True, gate_policy="G", signal_policy="S")
     assert sel_gate.connected is True and sel_gate.policy == "G"
     sel_sig = select_policy_for_mode(None, only_proven=False, gate_policy="G", signal_policy="S")
     assert sel_sig.connected is True and sel_sig.policy == "S"
+
+    # Connected to pakka.trust.model Policy.with_mode(GATE / SIGNAL):
+    # 1. SIGNAL-fitted policy adds the 'proof' veto and drops certification in GATE mode.
+    base_gate = default_policy()
+    signal_sys = replace(SYSTEMS["ours"], blocks=tuple(b for b in SYSTEMS["ours"].blocks if b != "proof"))
+    signal_pol = replace(base_gate, model=replace(base_gate.model, system=signal_sys), certified=True, note="certified")
+    s_gate = select_policy_for_mode(signal_pol, only_proven=True)
+    assert s_gate.connected is True
+    assert "proof" in s_gate.policy.model.system.blocks
+    assert s_gate.policy.certified is False
+    assert "proven values only" in s_gate.policy.note
+    s_sig = select_policy_for_mode(signal_pol, only_proven=False)
+    assert s_sig.connected is True
+    assert "proof" not in s_sig.policy.model.system.blocks
+    assert s_sig.policy.certified is True
+
+    # 2. GATE-fitted policy keeps its 'proof' veto in both modes and states so clearly.
+    g_off = select_policy_for_mode(base_gate, only_proven=False)
+    assert g_off.connected is True
+    assert "proof" in g_off.policy.model.system.blocks
+    assert "fitted with the proof veto" in g_off.note
 
     # Endpoint toggles cleanly in app
     app = create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)

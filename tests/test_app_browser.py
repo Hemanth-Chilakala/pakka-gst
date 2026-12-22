@@ -416,11 +416,11 @@ def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Pa
             assert "Tesseract only" in page.locator("#ocr-warning-banner").inner_text()
             assert page.locator("#toggle-only-proven").is_checked()
 
-            # Toggle switch off -> honest pending note appears
+            # Toggle switch off -> honest mode note appears
             page.locator("label.proven-switch").click()
             page.wait_for_selector("#only-proven-note:not([hidden])")
             assert not page.locator("#toggle-only-proven").is_checked()
-            assert "pakka/trust/model.py" in page.locator("#only-proven-note").inner_text()
+            assert "signal" in page.locator("#only-proven-note").inner_text().lower()
 
             # 1. Open credit_note_1 -> plain-language notice, NO suggestion box, S does nothing, manual Confirm works
             page.locator("#bill-list-body tr", has_text="credit_note_1").click()

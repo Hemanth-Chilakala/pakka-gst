@@ -256,31 +256,34 @@ class PipelineRunner:
         else:
             self.calibration_note = plan_note
 
+        self._plan_calibrated = plan_calibrated
+        self._plan_note = plan_note
         self._policy_selection: PolicySelection = select_policy_for_mode(
             self._base_policy, only_proven=only_proven
         )
-        self._policy = self._policy_selection.policy
-        self.only_proven = self._policy_selection.only_proven
-        self.only_proven_connected = self._policy_selection.connected
-        self.only_proven_note = self._policy_selection.note
-
-        base_note = self._policy.note or ""
-        if not plan_calibrated and "not calibrated" not in base_note.lower():
-            self.policy_note = f"{base_note} (not calibrated)" if base_note else "not calibrated"
-        else:
-            self.policy_note = base_note
+        self._apply_policy_selection(self._policy_selection)
 
         self._pipeline_cls = Pipeline
         self._config_cls = Config
 
-    def set_only_proven(self, only_proven: bool) -> PolicySelection:
-        """Update the 'Only accept proven values' switch via the policy adapter."""
-        sel = select_policy_for_mode(self._base_policy, only_proven=only_proven)
+    def _apply_policy_selection(self, sel: PolicySelection) -> None:
         self._policy_selection = sel
         self._policy = sel.policy
         self.only_proven = sel.only_proven
         self.only_proven_connected = sel.connected
         self.only_proven_note = sel.note
+        self.calibrated = bool(self._plan_calibrated and getattr(self._policy, "certified", False))
+        self.calibration_note = self._plan_note if self.calibrated else "not calibrated"
+        base_note = getattr(self._policy, "note", "") or ""
+        if not self.calibrated and "not calibrated" not in base_note.lower():
+            self.policy_note = f"{base_note} (not calibrated)" if base_note else "not calibrated"
+        else:
+            self.policy_note = base_note
+
+    def set_only_proven(self, only_proven: bool) -> PolicySelection:
+        """Update the 'Only accept proven values' switch via the policy adapter."""
+        sel = select_policy_for_mode(self._base_policy, only_proven=only_proven)
+        self._apply_policy_selection(sel)
         return sel
 
     @staticmethod
