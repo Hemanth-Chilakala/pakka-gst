@@ -33,7 +33,7 @@ def fit_pages() -> dict[str, tuple[str, str, object, list[str]]]:
     """page id -> (set, condition, image, printed values)"""
     from evals import collect, truth
     out = {}
-    for name, pages in (("gst", truth.gst("M", roles=("fit",))), ("cord", [p for p in truth.cord("M") if p.role == "fit"])):
+    for name, pages in (("gst", truth.gst("M", roles=("fit",))), ("cord", truth.cord("M", ("fit",)))):
         for p in pages:
             values = [f["printed"] if name == "gst" else f["gold"] for f in p.fields.values() if f["present"] and f["legible"]]
             values = [v if isinstance(v, str) else v[0] for v in values]
