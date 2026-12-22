@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
+from functools import lru_cache
 import hashlib
 import importlib.util
 import json
@@ -119,9 +120,14 @@ def _make_generation(text: str, *, logprob: float = -0.002, truncated: bool = Fa
 BELIEFS = Path(__file__).with_name("beliefs.json")
 
 
+@lru_cache(maxsize=1)
+def _pools() -> dict:
+    return json.loads(BELIEFS.read_text(encoding="utf-8"))
+
+
 def _draw(rng: random.Random, kind: str, wrong: bool) -> tuple[float, float, float]:
     """One recorded triple. Kinds with fewer than ten wrong values share the wrong values of all kinds."""
-    pool = json.loads(BELIEFS.read_text(encoding="utf-8"))["wrong" if wrong else "right"]
+    pool = _pools()["wrong" if wrong else "right"]
     own = pool.get(kind, [])
     return tuple(rng.choice(own if len(own) >= 10 else [x for k in sorted(pool) for x in pool[k]]))
 
@@ -291,9 +297,10 @@ def _run_case_worker(spec: CaseSpec) -> CaseOutcome:
     any_failure = False
     all_fields_by_policy: dict[str, list[dict[str, Any]]] = {}
 
+    # A policy decides about rows and never changes them, so each case is read once.
+    rows = Pipeline(_CaseReader(case, _W_BELIEFS), [witness] * _W_ENGINES, config=_W_CONFIG).examine(image, case.case_id).rows
     for pname, policy in _W_POLICIES:
-        reader = _CaseReader(case, _W_BELIEFS)
-        doc = Pipeline(reader, [witness] * _W_ENGINES, policy, _W_CONFIG).run(image, doc_id=case.case_id)
+        fields = [policy.check("gst").decide(r) for r in rows]
 
         wrong_evals: list[FieldEval] = []
         h_pres: dict[str, int] = {}
@@ -302,7 +309,7 @@ def _run_case_worker(spec: CaseSpec) -> CaseOutcome:
         h_wabs: dict[str, int] = {}
 
         field_summaries: list[dict[str, Any]] = []
-        for f in doc.fields:
+        for f in fields:
             truth_v = case.truth.get(f.name)
             wa = (f.status is Status.ACCEPT) and is_wrong_accept(case, f.name, f.value)
             if spec.family == "honest":

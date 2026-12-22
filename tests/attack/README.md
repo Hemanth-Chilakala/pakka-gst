@@ -24,7 +24,10 @@ python -m tests.attack.run --seed 42 --cases 2000
 Options:
 - `--seed N` — Deterministic master seed (reproducible regardless of worker count).
 - `--cases M` — Total scored cases (default 20% honest, 80% split evenly across attack families).
-- `--policy FILE` — Optional saved `Policy` JSON run alongside `default` and `open` (accept-every-score with all vetoes active).
+- `--policy FILE` — Saved `Policy` JSON run alongside `default` and `open` (accept-every-score with all vetoes active). Repeatable.
+- `--only-policies` — Run the saved policies only.
+- `--beliefs flat|real|worst` — How sure the model is of its values. `flat`: the same for all. `real`: attacked values get the token probabilities of real wrong readings of the fit split, honest values those of right ones (`beliefs.json`, numbers only). `worst`: attacked values look as sure as right ones.
+- `--engines N` — Number of OCR engines. All see the same words, so a second engine never corrects the first here.
 - `--extra PATH` — Repeatable path to a plug-in `.py` file or directory (`plugin.py` / `__init__.py`) exporting `LAYOUTS`, `FAMILIES`, or `register(layouts, families)`.
 - `--show K` — Print up to `K` failing cases in full (truth, Read A, Read B, OCR boxes, signals, and exact repro command).
 - `--workers W` — Number of worker processes (defaults to all CPUs).
