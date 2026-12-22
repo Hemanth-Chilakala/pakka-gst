@@ -155,7 +155,7 @@ can only be shown by the commit history.
 
 *Written on 22 December 2026, before the model had answered any page of the fit, calibrate or test splits.*
 
-Pakka accepts a value only with positive proof. On GST bills there is one definition and nothing to choose (`pakka/trust/proof.py`). On the public sets there are two
+Pakka accepts a value only with positive proof. On GST bills there is one definition of proof (`pakka/trust/proof.py`). On the public sets there are two
 versions of the last condition.
 
 **CORD.** Always required: the second read is complete, shows the same amount at the field's own label, and shows no other amount there. In addition:
@@ -179,14 +179,23 @@ re-read has two:
 
 ADOPT is the looser version. The same choice is used for the challenge set. On receipts and in DUDE a crop never replaces a value, so there is nothing to choose.
 
+**GST bills: does a missing proof stop a value?** *(Added on 23 December 2026, after seeing results on fit and before calibrate or test was opened; see
+`docs/notes/disclosures.md`, item 16.)*
+
+- *GATE:* only proven values are accepted. This was the only version until then.
+- *SIGNAL:* a missing proof lowers the trust, but does not stop a value by itself. Contradictions still stop it: every other veto is the same in both versions.
+
+SIGNAL is the looser version. With KEEP and ADOPT there are four combinations. The gate is chosen first, with KEEP; then KEEP or ADOPT, with the chosen gate. The gate that is
+not chosen runs too, through the same recipe with its own thresholds and certificate, and the results always show both next to the baseline.
+
 **The choice.** It is made once per set, on the fit split only, as part of `--freeze-plan`:
 
 1. For each version, Pakka (with crop re-read) is fitted with the usual recipe and scored by cross-validation in five parts. All pages of one source document are in the same part.
 2. The pooled scores give the loosest threshold with at most 2% wrong accepts (headline count, see below) among those accepted. Coverage is accepted values divided by all requested values, and
    0 if there is no such threshold.
-3. The looser version (LABEL, AGREE or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise the stricter one (STRICT or KEEP) is taken.
+3. The looser version (LABEL, AGREE, SIGNAL or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise the stricter one (STRICT, GATE or KEEP) is taken.
 4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
-   The baselines have no proof gate. For GST the plan also holds the pipeline setting that goes with the choice; the app and live runs read it from there.
+   The baselines have no proof gate. A test (`tests/test_eval_baseline.py`) holds the fit result of the main baseline, so that a change of shared code cannot weaken it unnoticed. For GST the plan also holds the pipeline setting that goes with the choice; the app and live runs read it from there.
 
 ## When is an answer right?
 
