@@ -18,6 +18,7 @@ from .jobs import JobQueue
 from .keys import Request
 from .replay import ReplayReader
 from .validate import FIELDS_PROMPT, bill_page
+from .views import letterbox
 
 SKELETON = json.dumps(dict.fromkeys(GST_FIELDS))
 READ_A = {
@@ -71,10 +72,9 @@ def calls():
         for field, box in BOXES.items():
             s = im.width / 1240
             crop = im.crop(tuple(round(v * s) for v in box))
-            for zoom in (1, 3):
-                view = crop.resize((crop.width * zoom, crop.height * zoom), Image.LANCZOS) if zoom > 1 else crop
+            for how, view in (("crop as is", crop), ("letterboxed", letterbox(crop, 1.4 / s))):
                 for label, prompt in CROP.items():
-                    yield "crop", f"{label}, x{zoom}", name, field, truth, \
+                    yield "crop", f"{label}, {how}", name, field, truth, \
                         Request.of([view], prompt.format(label=LABEL[field]), 96)
 
 

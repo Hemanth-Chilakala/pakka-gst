@@ -175,3 +175,13 @@ def test_caching_reader_asks_once(tmp_path):
     assert [r.generate([page()], "p").text for _ in range(2)] == ["hi", "hi"]
     assert live.calls == 1
     assert ReplayReader(tmp_path).generate([page()], "p").text == "hi"
+
+
+@pytest.mark.parametrize("size", [(440, 47), (300, 300), (900, 60), (60, 900), (3000, 200)])
+def test_letterbox_gives_a_size_the_model_does_not_stretch(size):
+    from pakka.reader.views import MARGIN, TILE, letterbox
+    out = letterbox(Image.new("RGB", size, "black"))
+    cols, rows = ((v - MARGIN) / TILE for v in out.size)
+    assert cols == int(cols) and rows == int(rows) and cols * rows <= 4
+    left, top, right, bottom = out.convert("L").point(lambda v: 255 * (v < 128)).getbbox()
+    assert (right - left) / (bottom - top) == pytest.approx(size[0] / size[1], rel=0.05)
