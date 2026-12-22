@@ -1,0 +1,195 @@
+import json
+from math import log, nan
+
+import numpy as np
+import pytest
+
+from pakka.trust import (FEATURES, SYSTEMS, FieldRow, Policy, View, certify, default_policy, fit, freeze, log_evidence,
+                         plan_thresholds, to_table, upper_bound, without)
+from pakka.types import RuleOutcome, Status
+
+KIND = ("gstin", "amount", "date", "name", "id", "state")
+
+
+def make(seed, bills, error=0.12, versions=1, tag=""):
+    """Bills with a shared difficulty, so errors come in bunches. Signals are informative but noisy."""
+    rng, rows = np.random.default_rng(seed), []
+    for b in range(bills):
+        hard = rng.beta(0.4, 0.4 * (1 - error) / error)
+        for v in range(versions):
+            for i in range(8):
+                ok = bool(rng.random() > hard)
+                def hit(p_ok, p_bad): return float(rng.random() < (p_ok if ok else p_bad))
+                s = dict(belief=float(rng.normal(7 if ok else 2, 2)), agree=hit(.95, .15), evidence=hit(.85, .1), rivals=hit(.03, .3),
+                         rule_pass=hit(.6, .1), rule_fail=0.0, crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=float(rng.uniform(.3, 1)))
+                blocks = {"rules": ["Broken."]} if not ok and rng.random() < .3 else {}
+                view = View(str(i), s, blocks)
+                rows.append(FieldRow(f"{tag}{b}-{v}", f"f{i}", KIND[i % 6], view, view, cluster=f"{tag}{b}", safe=ok, safe_before=ok))
+    return rows
+
+
+@pytest.fixture(scope="module")
+def trained():
+    data = make(1, 250, tag="fit")
+    model = fit(data)
+    return data, model, plan_thresholds(model, data)
+
+
+def test_test_is_valid_under_strong_within_bill_correlation():
+    """True unsafe rate exactly at the target, all 12 fields wrong together: at most 5% may pass."""
+    rng, n, k, r = np.random.default_rng(0), 400, 12, 0.02
+    for block in (1, 4, 12):                                     # errors in bunches of this size
+        passed = 0
+        for _ in range(4000):
+            accepted = np.full(n, 12.0)
+            unsafe = block * rng.binomial(k // block, r, size=n)
+            passed += log_evidence(accepted, unsafe.astype(float), r, k) >= log(20)
+        assert passed / 4000 <= 0.05 + 3 * (0.05 * 0.95 / 4000) ** 0.5, block
+
+
+def test_test_is_valid_when_easy_and_hard_bills_differ_in_how_much_is_accepted():
+    rng, n, k, r, passed = np.random.default_rng(1), 400, 12, 0.02, 0
+    for _ in range(4000):
+        hard = rng.random(n) < 0.08                              # E[W]/E[A] = .08*2*.5 / (.08*2 + .92*4.174) = 2%
+        a = np.where(hard, 2.0, 4.0)
+        q = r * (0.08 * 2 + 0.92 * 4) / (0.08 * 2)
+        passed += log_evidence(a, np.where(hard & (rng.random(n) < q), 2.0, 0.0), r, k) >= log(20)
+    assert passed / 4000 <= 0.05 + 3 * (0.05 * 0.95 / 4000) ** 0.5
+
+
+def test_whole_sequence_rarely_certifies_a_bad_threshold():
+    """Steps 2 and 3 together: how often is the certified threshold's true rate above the target?"""
+    fit_rows = make(2, 120, error=.15, tag="fit")
+    model = fit(fit_rows, ridges=(1,))
+    plan = plan_thresholds(model, fit_rows, target=.05, steps=6)
+    big = make(3, 4000, error=.15, tag="pop")
+    s = model.score(big)
+    from pakka.trust.model import _counts
+    table = {t: _counts(big, s, t, model.system) for t in plan.thresholds}
+    true_rate = {t: w.sum() / a.sum() for t, (a, w) in table.items()}
+    rng, bad, runs = np.random.default_rng(4), 0, 1500
+    for _ in range(runs):
+        pick, best = rng.integers(0, 4000, 150), None
+        for t, bet in zip(plan.thresholds, plan.bets):
+            a, w = table[t]
+            if log_evidence(a[pick], w[pick], .05, 12, bet) < log(20):
+                break
+            best = t
+        bad += best is not None and true_rate[best] >= .05
+    assert bad / runs <= 0.05 + 3 * (0.05 * 0.95 / runs) ** 0.5
+
+
+def test_power_is_what_the_formula_says():
+    assert log_evidence(np.full(222, 8.0), np.zeros(222), .02, 12) >= log(20) > log_evidence(np.full(218, 8.0), np.zeros(218), .02, 12)
+    b = upper_bound(np.full(222, 8.0), np.zeros(222), 12)
+    assert .015 < b <= .02 and upper_bound(np.zeros(5), np.zeros(5), 12) == 1.0
+    with pytest.raises(ValueError):
+        log_evidence(np.array([13.0]), np.array([0.0]), .02, 12)
+
+
+def test_fit_plan_certify_freeze(trained):
+    data, model, plan = trained
+    assert list(plan.thresholds) == sorted(plan.thresholds, reverse=True) and 1 <= len(plan.thresholds) <= 6
+    assert len(plan.bets) == len(plan.thresholds) and all(0 < b <= 1 for b in plan.bets)
+    cal = make(5, 600, tag="cal")
+    cert = certify(model, plan, cal)
+    assert cert.passed and all(t.passed for t in cert.trials[:-1]) and cert.trials[0].upper_bound <= .02
+    policy = freeze(model, plan, cert, cal)
+    test = make(6, 1500, tag="test")
+    out = [policy.decide(r) for r in test]
+    acc = [r.safe for r, o in zip(test, out) if o.status is Status.ACCEPT]
+    assert len(acc) > .4 * len(test) and 1 - np.mean(acc) < .02
+    p = policy.trust(test)
+    y = np.array([r.safe for r in test])
+    assert abs(p.mean() - y.mean()) < .03                        # the displayed probability is calibrated
+
+
+def test_ours_beats_the_baseline_on_informative_signals():
+    data, cal = make(1, 250, tag="fit"), make(5, 600, tag="cal")
+    got = {}
+    for name in ("token_rules", "ours"):
+        m = fit(data, SYSTEMS[name])
+        plan = plan_thresholds(m, data)
+        c = certify(m, plan, cal)
+        got[name] = c.trials[-2 if len(c.trials) > 1 and not c.trials[-1].passed else -1].accepted if c.passed else 0
+    assert got["ours"] > got["token_rules"]
+
+
+def test_leaks_are_refused(trained):
+    data, model, plan = trained
+    with pytest.raises(ValueError, match="also used for fitting"):
+        certify(model, plan, data[:80])
+    unlabelled = make(9, 2, tag="x")
+    unlabelled[0].safe = None
+    with pytest.raises(ValueError, match="safe"):
+        fit(unlabelled)
+
+
+def test_versions_of_one_bill_count_once(trained):
+    _, model, plan = trained
+    once, thrice = make(7, 100, tag="c"), []
+    for v in range(3):
+        for r in make(7, 100, tag="c"):
+            r.doc_id += f"-copy{v}"
+            thrice.append(r)
+    a, b = certify(model, plan, once), certify(model, plan, thrice)
+    assert a.bills == b.bills == 100 and a.trials[0].log_evidence == pytest.approx(b.trials[0].log_evidence)
+
+
+@pytest.mark.parametrize("name", list(FEATURES))
+def test_a_missing_or_worse_signal_never_raises_trust(trained, name):
+    _, model, _ = trained
+    rows = make(8, 20, tag="m")
+    full = model.score(rows)
+    for change in ("nan", "gone", "worse"):
+        for r in rows:
+            r.after.signals = dict(r.after.signals)
+            if change == "gone":
+                r.after.signals.pop(name, None)
+            else:
+                f = FEATURES[name]
+                r.after.signals[name] = nan if change == "nan" else (f.low if f.sign > 0 else f.high)
+        assert (model.score(rows) <= full + 1e-12).all()
+
+
+def test_vetoes_and_abstentions_are_never_accepted():
+    policy = default_policy()
+    policy.threshold = -1e9
+    row = make(1, 1)[0]
+    row.after = View("x", dict(row.after.signals), {})
+    assert policy.decide(row).status is Status.ACCEPT
+    for group in SYSTEMS["ours"].blocks:
+        row.after.blocks = {group: ["Because."]}
+        assert policy.decide(row).status is Status.REVIEW and policy.decide(row).reasons[0] == "Because."
+    row.after.blocks = {}
+    row.after.value = None                                       # malformed output: no value, no abstention
+    assert policy.decide(row).status is Status.REVIEW
+    row.abstained = True
+    assert policy.decide(row).status is Status.ABSTAIN
+    for bad in (None,):
+        policy.threshold = bad
+        row.abstained, row.after.value = False, "x"
+        assert policy.decide(row).status is Status.REVIEW
+
+
+def test_ablations_and_round_trips(trained, tmp_path):
+    data, model, plan = trained
+    s = without("evidence")
+    assert "evidence" not in s.features and "rivals" not in s.features and s.stage == "after"
+    assert "crop" not in without("crop").blocks and without("crop").stage == "before"
+    assert "output" in without("rules").blocks
+    with pytest.raises(ValueError):
+        without("vibes")
+    few = make(5, 50, tag="cal")
+    cert = certify(model, plan, few)
+    assert not cert.passed and freeze(model, plan, cert, few, uncertified="nothing").threshold is None
+    policy = freeze(model, plan, cert, few)
+    assert not policy.certified and policy.note == "empirical, not certified"
+    acc = [r.safe for r in few if policy.decide(r).status is Status.ACCEPT]
+    assert len(acc) > 100 and np.mean(acc) >= .98
+    policy.save(tmp_path / "p.json")
+    again = Policy.load(tmp_path / "p.json")
+    assert (again.model.score(data) == model.score(data)).all() and again.model.clusters == model.clusters
+    data[0].after.rules = {"r": RuleOutcome.PASS}
+    back = FieldRow.from_json(json.loads(json.dumps(data[0].to_json())))
+    assert back == data[0] and to_table([back])[0]["s_agree"] == data[0].after.signals["agree"]

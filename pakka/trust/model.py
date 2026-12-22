@@ -1,0 +1,443 @@
+"""Trust score, threshold and certificate, as separate steps so that data cannot leak between splits.
+
+    model  = fit(fit_rows, SYSTEMS["ours"])                 # weights                              (fit split)
+    plan   = plan_thresholds(model, fit_rows, target=0.02)  # thresholds to try, in a fixed order  (fit split)
+    cert   = certify(model, plan, calibrate_rows)           # test them                            (calibrate split)
+    policy = freeze(model, plan, cert, calibrate_rows)      # freeze; also fits the display probability
+    result = policy.decide(row)                             # accept / review / abstain            (anything)
+
+What the certificate says
+-------------------------
+A_i fields were accepted on calibration bill i and W_i of them were unsafe to export. With K the largest
+possible A_i, r the target and a bet b between 0 and 1, the product over bills of
+1 + b * (r*A_i - W_i) / ((1-r)*K)  has expectation at most 1 whenever the true rate E[W]/E[A] is r or more. By
+Markov's inequality it then reaches 1/alpha with probability at most alpha. So if it does reach 1/alpha,
+"rate >= r" is rejected at level alpha. This holds for any finite number of bills.
+
+Thresholds and bets are fixed on the fit split. The first threshold is the one with the largest expected evidence;
+the rest only loosen it, and testing stops at the first failure. The chance of certifying any bad threshold
+therefore stays below alpha (fixed-sequence testing).
+
+Assumptions, all needed:
+  1. Bills are independent draws from one population. Fields of one bill may depend on each other in any way. Versions
+     of one base bill are not independent: give them the same `cluster`, and they count as one bill (their average).
+     Bills that share a template are only independent given that mix of templates.
+  2. The model, the thresholds and their order were fixed without looking at the calibration bills.
+  3. "Unsafe" is labelled correctly.
+It is a statement about the pooled rate over accepted fields in the stated calibration population. It is not a
+guarantee for one bill, one field type, unseen templates, or another year's bills. The test splits measure those.
+
+Missing signals: every signal has a known good direction, its weight cannot go against that direction, and a missing
+value counts as the worst value. So losing a signal can lower trust but never raise it.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field, replace
+from math import isnan, log
+from pathlib import Path
+from typing import Iterable, Sequence
+
+import numpy as np
+
+from ..types import FieldResult, Status
+from .rows import FieldRow, View
+
+KINDS = ("gstin", "amount", "date", "name", "id", "state", "words", "text")
+
+
+@dataclass(frozen=True)
+class Feature:
+    group: str
+    low: float
+    high: float
+    sign: int                       # +1: more is better, -1: more is worse
+
+
+FEATURES = {
+    "belief": Feature("belief", -4.0, 10.0, +1),        # log-odds of the weakest token of the value
+    "agree": Feature("agreement", 0.0, 1.0, +1),        # Read B shows the value at its own label
+    "evidence": Feature("evidence", 0.0, 1.0, +1),      # the witness shows the value at its own label
+    "rivals": Feature("evidence", 0.0, 1.0, -1),        # another value sits at this field's label
+    "rule_pass": Feature("rules", 0.0, 2.0, +1),        # independent rules that support it
+    "rule_fail": Feature("rules", 0.0, 1.0, -1),        # its share of the blame for failed rules
+    "crop_same": Feature("crop", 0.0, 1.0, +1),         # the crop re-read gives the same value
+    "crop_diff": Feature("crop", 0.0, 1.0, -1),         # it gives another value, or none
+    "crop_changed": Feature("crop", 0.0, 1.0, -1),      # the value was replaced after the crop re-read
+    "clarity": Feature("quality", 0.0, 1.0, +1),        # sharp, dark strokes at the value
+}
+BLOCK_GROUPS = ("output", "rules", "agreement", "crop", "injection")
+
+
+@dataclass(frozen=True)
+class System:
+    """Which signals and which vetoes a method may use. `stage` says whether it had the crop re-read."""
+    name: str
+    features: tuple[str, ...]
+    blocks: tuple[str, ...]
+    stage: str = "after"
+
+
+SYSTEMS = {
+    "accept_all": System("accept_all", (), ("output",), "before"),
+    "token": System("token", ("belief",), ("output",), "before"),
+    "agreement": System("agreement", ("agree",), ("output", "agreement"), "before"),
+    "rules": System("rules", ("rule_pass", "rule_fail"), ("output", "rules"), "before"),
+    "token_rules": System("token_rules", ("belief", "rule_pass", "rule_fail"), ("output", "rules"), "before"),
+    "ours_no_crop": System("ours_no_crop", tuple(f for f, d in FEATURES.items() if d.group != "crop"),
+                           ("output", "rules", "agreement", "injection"), "before"),
+    "ours": System("ours", tuple(FEATURES), BLOCK_GROUPS, "after"),
+}
+
+
+def without(group: str, base: System = SYSTEMS["ours"]) -> System:
+    """The same method with one signal group switched off, vetoes included. Refit and recertify it."""
+    if group not in {f.group for f in FEATURES.values()} | set(BLOCK_GROUPS):
+        raise ValueError(f"unknown signal group {group!r}")
+    return System(f"{base.name}_without_{group}", tuple(f for f in base.features if FEATURES[f].group != group),
+                  tuple(b for b in base.blocks if b != group or b == "output"),
+                  "before" if group == "crop" else base.stage)
+
+
+# ----------------------------------------------------------------------------------------- helpers
+def _sigmoid(x):
+    return 1 / (1 + np.exp(-np.clip(x, -40, 40)))
+
+
+def _feature(name: str, x: float | None) -> float:
+    """Scaled to 0..1 with 1 = best; missing = 0 = worst."""
+    f = FEATURES[name]
+    if x is None or isnan(x):
+        return 0.0
+    u = (min(max(x, f.low), f.high) - f.low) / (f.high - f.low)
+    return u if f.sign > 0 else 1.0 - u
+
+
+def _matrix(system: System, rows: Sequence[FieldRow]) -> np.ndarray:
+    """Signal columns first (weights >= 0), then a level per field kind (any sign), then the intercept."""
+    out = np.zeros((len(rows), len(system.features) + len(KINDS) + 1))
+    for i, r in enumerate(rows):
+        view: View = getattr(r, system.stage)
+        out[i, :len(system.features)] = [_feature(f, view.signals.get(f)) for f in system.features]
+        out[i, len(system.features) + KINDS.index(r.kind)] = 1
+    out[:, -1] = 1
+    return out
+
+
+def cluster_of(r: FieldRow) -> str:
+    return r.cluster or r.doc_id
+
+
+def answered(r: FieldRow, system: System) -> bool:
+    return not r.abstained and getattr(r, system.stage).value is not None
+
+
+def vetoes(r: FieldRow, system: System) -> list[str]:
+    view: View = getattr(r, system.stage)
+    return [reason for g in system.blocks for reason in view.blocks.get(g, [])]
+
+
+def _safe(r: FieldRow, system: System) -> bool:
+    y = r.safe if system.stage == "after" else r.safe_before
+    if y is None:
+        raise ValueError(f"{r.doc_id}/{r.name}: set `safe` and `safe_before` on the rows before fitting or certifying")
+    return bool(y)
+
+
+def _logistic(X: np.ndarray, y: np.ndarray, ridge: np.ndarray, lower: np.ndarray, start: np.ndarray | None = None,
+              centre: np.ndarray | None = None, steps: int = 3000) -> np.ndarray:
+    """Ridge logistic regression with lower bounds, by accelerated projected gradient. Convex and deterministic."""
+    w = np.zeros(X.shape[1]) if start is None else start.copy()
+    centre = np.zeros(X.shape[1]) if centre is None else centre
+    rate = 1 / (0.25 * np.linalg.norm(X, 2) ** 2 + ridge.max())
+    z, t = w.copy(), 1.0
+    for _ in range(steps):
+        new = np.maximum(lower, z - rate * (X.T @ (_sigmoid(X @ z) - y) + ridge * (z - centre)))
+        if (z - new) @ (new - w) > 0:                   # overshoot: restart the momentum
+            t = 1.0
+        t2 = (1 + (1 + 4 * t * t) ** 0.5) / 2
+        z = new + (t - 1) / t2 * (new - w)
+        done = np.abs(new - w).max() < 1e-7
+        w, t = new, t2
+        if done:
+            break
+    return w
+
+
+# ----------------------------------------------------------------------------------------- step 1: fit
+@dataclass
+class TrustModel:
+    system: System
+    weights: list[float]
+    ridge: float
+    clusters: frozenset[str] = frozenset()              # the bills it has seen
+
+    def score(self, rows: Sequence[FieldRow]) -> np.ndarray:
+        """Log-odds that the value is safe to export. Rows without a value get -inf."""
+        s = _matrix(self.system, rows) @ np.asarray(self.weights) if rows else np.zeros(0)
+        return np.where([answered(r, self.system) for r in rows], s, -np.inf)
+
+
+def _train(system: System, rows: Sequence[FieldRow], ridge: float) -> TrustModel:
+    X, y = _matrix(system, rows), np.array([_safe(r, system) for r in rows], float)
+    n = len(system.features)
+    penalty = np.r_[np.full(n, ridge), np.full(len(KINDS), max(1.0, ridge)), 1e-3]
+    lower = np.r_[np.zeros(n), np.full(len(KINDS) + 1, -np.inf)]
+    return TrustModel(system, _logistic(X, y, penalty, lower).tolist(), ridge, frozenset(map(cluster_of, rows)))
+
+
+def _folds(rows: Sequence[FieldRow], n: int = 5) -> np.ndarray:
+    names = sorted({cluster_of(r) for r in rows})
+    fold = dict(zip(np.random.default_rng(0).permutation(names), np.arange(len(names)) % n))
+    return np.array([fold[cluster_of(r)] for r in rows])
+
+
+def out_of_fold(system: System, rows: Sequence[FieldRow], ridge: float) -> np.ndarray:
+    """Scores for the fit rows from models that did not see their bill."""
+    fold, out = _folds(rows), np.zeros(len(rows))
+    for k in np.unique(fold):
+        test = [r for r, f in zip(rows, fold) if f == k]
+        train = [r for r, f in zip(rows, fold) if f != k]
+        out[fold == k] = _train(system, train or test, ridge).score(test)
+    return out
+
+
+def fit(rows: Iterable[FieldRow], system: System = SYSTEMS["ours"], ridges: Sequence[float] = (0.1, 0.3, 1, 3, 10)) -> TrustModel:
+    """Fit the weights on the fit split. The penalty is chosen by cross-validation over bills, inside that split."""
+    rows = [r for r in rows if answered(r, system)]
+    if not rows:
+        raise ValueError("no answered rows to fit on")
+    y = np.array([_safe(r, system) for r in rows], float)
+    if len(ridges) > 1 and len({cluster_of(r) for r in rows}) >= 10 and 0 < y.mean() < 1:
+        loss = {k: np.logaddexp(0, np.where(y > 0, -1, 1) * out_of_fold(system, rows, k)).mean() for k in ridges}
+        ridge = min(ridges, key=lambda k: (loss[k], -k))
+    else:
+        ridge = 1.0
+    return _train(system, rows, ridge)
+
+
+# ----------------------------------------------------------------------------------------- step 2: plan
+BETS = (1.0, 0.75, 0.5, 0.25, 0.1)
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Thresholds in the order they will be tested. Made on the fit split and not changed afterwards."""
+    target: float
+    alpha: float
+    k: int
+    thresholds: tuple[float, ...]            # tested in this order, each looser than the one before
+    bets: tuple[float, ...] = ()             # bet size for each
+    candidates: tuple[float, ...] = ()       # wider list, strict to loose, for the uncertified fallback only
+
+
+def _counts(rows, scores, threshold, system) -> tuple[np.ndarray, np.ndarray]:
+    """Accepted and unsafe accepted fields per bill, averaged over the documents of a cluster."""
+    docs: dict[str, dict[str, list[float]]] = {}
+    for r, s in zip(rows, scores):
+        c = docs.setdefault(cluster_of(r), {}).setdefault(r.doc_id, [0.0, 0.0])
+        if s >= threshold and np.isfinite(s) and not vetoes(r, system):
+            c[0] += 1
+            c[1] += not _safe(r, system)
+    means = [np.mean(list(d.values()), axis=0) for d in docs.values()]
+    a = np.array(means).reshape(-1, 2)
+    return a[:, 0], a[:, 1]
+
+
+def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, target: float, k: int, bet: float = 1.0) -> float:
+    """Log of the product in the module docstring."""
+    if len(accepted) and (accepted.max() > k + 1e-9 or (unsafe > accepted + 1e-9).any()):
+        raise ValueError("a bill has more accepted fields than K")
+    with np.errstate(divide="ignore"):
+        return float(np.log1p(np.maximum(-1.0, bet * (target * accepted - unsafe) / ((1 - target) * k))).sum())
+
+
+def plan_thresholds(model: TrustModel, fit_rows: Iterable[FieldRow], target: float = 0.02, alpha: float = 0.05,
+                    k: int = 12, steps: int = 6) -> Plan:
+    """Choose what to test, using out-of-fold scores on the fit split only.
+
+    A very strict threshold accepts too little for any test to pass. So the list starts at the threshold (and bet) with
+    the largest expected log-growth of the test, then loosens in equal steps of coverage, down to the point where the
+    fit split itself shows more unsafe accepts than the target allows."""
+    rows = [r for r in fit_rows if answered(r, model.system)]
+    scores = out_of_fold(model.system, rows, model.ridge)
+    free = np.array([not vetoes(r, model.system) for r in rows], bool)
+    levels = np.unique(np.round(scores[free], 6))
+    if len(levels) == 0:
+        return Plan(target, alpha, k, ())
+    if len(levels) > 200:
+        levels = np.unique(np.quantile(levels, np.linspace(0, 1, 200), method="lower"))
+    counts = [_counts(rows, scores, t, model.system) for t in levels]
+    growth = np.array([[log_evidence(a, w, target, k, b) for b in BETS] for a, w in counts])
+    start = int(np.argmax(growth.max(axis=1)))
+    accepted = np.array([a.sum() for a, _ in counts])
+    loosest = min((i for i, (a, w) in enumerate(counts) if a.sum() and w.sum() <= target * a.sum()), default=start)
+
+    def spread(first: float, last: float, n: int) -> list[int]:
+        """Threshold indices at n evenly spaced coverages, strict to loose, without repeats."""
+        picks = {int(np.flatnonzero(accepted >= goal - 1e-9)[-1]) for goal in np.linspace(first, last, n)}
+        return sorted(picks, reverse=True)
+
+    order = [start] + [i for i in spread(accepted[start], accepted[min(loosest, start)], steps) if i < start]
+    return Plan(target, alpha, k, tuple(float(levels[i]) for i in order),
+                tuple(BETS[int(np.argmax(growth[i]))] for i in order),
+                tuple(float(levels[i]) for i in spread(0.05 * accepted.max(), accepted.max(), 40)))
+
+
+# ----------------------------------------------------------------------------------------- step 3: certify
+@dataclass
+class Trial:
+    threshold: float
+    bet: float
+    accepted: float
+    unsafe: float
+    log_evidence: float
+    needed: float
+    passed: bool
+    upper_bound: float              # smallest rate this very test would reject
+
+
+@dataclass
+class Certificate:
+    target: float
+    alpha: float
+    bills: int
+    trials: list[Trial] = field(default_factory=list)
+    threshold: float | None = None  # the loosest threshold that passed, or None: nothing was certified
+
+    @property
+    def passed(self) -> bool:
+        return self.threshold is not None
+
+
+def upper_bound(accepted: np.ndarray, unsafe: np.ndarray, k: int, alpha: float = 0.05, bet: float = 1.0) -> float:
+    """One-sided (1-alpha) upper bound on the unsafe rate. 1.0 when nothing was accepted or the data say nothing."""
+    need, lo, hi = log(1 / alpha), 0.0, 1 - 1e-6
+    if not len(accepted) or accepted.sum() == 0 or log_evidence(accepted, unsafe, hi, k, bet) < need:
+        return 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if log_evidence(accepted, unsafe, mid, k, bet) >= need else (mid, hi)
+    return hi
+
+
+def certify(model: TrustModel, plan: Plan, rows: Iterable[FieldRow]) -> Certificate:
+    """Test the planned thresholds on the calibrate split, in order, stopping at the first failure."""
+    rows = list(rows)
+    seen = model.clusters & {cluster_of(r) for r in rows}
+    if seen:
+        raise ValueError(f"{len(seen)} calibration bills were also used for fitting, e.g. {sorted(seen)[0]!r}")
+    scores = model.score(rows)
+    cert = Certificate(plan.target, plan.alpha, len({cluster_of(r) for r in rows}))
+    if list(plan.thresholds) != sorted(plan.thresholds, reverse=True):
+        raise ValueError("thresholds must go from strict to loose")
+    for t, bet in zip(plan.thresholds, plan.bets or [1.0] * len(plan.thresholds)):
+        a, w = _counts(rows, scores, t, model.system)
+        e, need = log_evidence(a, w, plan.target, plan.k, bet), log(1 / plan.alpha)
+        cert.trials.append(Trial(t, bet, float(a.sum()), float(w.sum()), e, need, e >= need, upper_bound(a, w, plan.k, plan.alpha, bet)))
+        if e < need:
+            break
+        cert.threshold = t
+    return cert
+
+
+# ----------------------------------------------------------------------------------------- step 4: freeze and decide
+@dataclass
+class Policy:
+    model: TrustModel
+    threshold: float | None         # None: accept nothing
+    certified: bool = False
+    target: float = 0.02
+    slope: float = 1.0              # display probability = sigmoid(slope * score + shift); never changes the order
+    shift: float = 0.0
+    note: str = ""
+
+    def trust(self, rows: Sequence[FieldRow]) -> np.ndarray:
+        """Calibrated probability that each value is safe to export (0 when there is no value)."""
+        s = self.model.score(rows)
+        return np.where(np.isfinite(s), _sigmoid(self.slope * np.where(np.isfinite(s), s, 0) + self.shift), 0.0)
+
+    def status(self, r: FieldRow, stage: str | None = None) -> Status:
+        m = self.model if stage is None else replace(self.model, system=replace(self.model.system, stage=stage))
+        if not answered(r, m.system):
+            return Status.ABSTAIN if r.abstained else Status.REVIEW
+        ok = self.threshold is not None and m.score([r])[0] >= self.threshold and not vetoes(r, m.system)
+        return Status.ACCEPT if ok else Status.REVIEW
+
+    def decide(self, r: FieldRow) -> FieldResult:
+        status, view = self.status(r), getattr(r, self.model.system.stage)
+        return FieldResult(
+            name=r.name, value=None if r.abstained else view.value, status=status, trust=float(self.trust([r])[0]),
+            reasons=_reasons(r, view, status, vetoes(r, self.model.system)), signals=dict(view.signals), box=r.box,
+            read_a=r.read_a, read_b=r.read_b, read_crop=r.read_crop,
+            status_before_crop=self.status(r, "before") if self.model.system.stage == "after" and r.doubtful else None,
+            suggestion=r.suggestion if status is Status.REVIEW else None, competing=list(r.competing),
+            rules=dict(view.rules), error=r.error)
+
+    def save(self, path) -> None:
+        d = asdict(self)
+        d["model"]["clusters"] = sorted(self.model.clusters)
+        Path(path).write_text(json.dumps(d, indent=1), encoding="utf-8")
+
+    @classmethod
+    def load(cls, path) -> "Policy":
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        s = d["model"]["system"]
+        system = System(s["name"], tuple(s["features"]), tuple(s["blocks"]), s["stage"])
+        m = d["model"]
+        return cls(**(d | {"model": TrustModel(system, m["weights"], m["ridge"], frozenset(m["clusters"]))}))
+
+
+def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[FieldRow] = (), *, uncertified: str = "empirical") -> Policy:
+    """Fix the policy, given the calibrate rows.
+
+    If nothing was certified, the threshold is the loosest candidate with at most `target` unsafe accepts among those
+    rows. Such a policy has `certified=False` and the note "empirical, not certified": it is an observation on that
+    split, not a tested claim. `uncertified="nothing"` accepts nothing instead.
+
+    The rows also fit the two numbers behind the displayed probability. They cannot reorder fields or move the
+    threshold, so a certificate is unaffected."""
+    rows = list(rows)
+    threshold, note = cert.threshold, "certified"
+    if threshold is None:
+        note = "nothing accepted: not certified"
+        if uncertified == "empirical" and rows:
+            scores = model.score(rows)
+            for t in sorted(set(plan.candidates + plan.thresholds)):
+                a, w = _counts(rows, scores, t, model.system)
+                if a.sum() and w.sum() <= plan.target * a.sum() + 1e-9:
+                    threshold, note = t, "empirical, not certified"
+                    break
+    policy = Policy(model, threshold, cert.passed, plan.target, note=note)
+    rows = [r for r in rows if answered(r, model.system)]
+    if rows:
+        s, y = model.score(rows), np.array([_safe(r, model.system) for r in rows], float)
+        w = _logistic(np.c_[s, np.ones(len(s))], y, np.array([1.0, 1.0]), np.array([0.05, -np.inf]), centre=np.array([1.0, 0.0]))
+        policy.slope, policy.shift = float(w[0]), float(w[1])
+    return policy
+
+
+def _reasons(r: FieldRow, view: View, status: Status, vetoed: list[str]) -> list[str]:
+    if status is Status.ABSTAIN:
+        return ["Patram says this is not printed, or cannot be read."] + view.notes
+    if status is Status.ACCEPT:
+        s, out = view.signals, []
+        if s.get("agree", 0) >= 1:
+            out.append("Two different readings agree.")
+        if s.get("evidence", 0) >= 1:
+            out.append("The value is printed next to the right label.")
+        if s.get("rule_pass", 0) >= 1:
+            out.append("It fits the GST checks.")
+        if s.get("crop_same", 0) >= 1:
+            out.append("A closer look gave the same value.")
+        return out or ["Patram was sure of every character."]
+    out = list(dict.fromkeys(vetoed + view.notes))
+    return out or ["Nothing is clearly wrong, but the overall confidence is below the level set for automatic export."]
+
+
+def default_policy(system: System = SYSTEMS["ours"]) -> Policy:
+    """Hand-set and strict, for use before any data exist. Not fitted, not certified, and it says so."""
+    want = {"belief": 3.0, "agree": 3.0, "evidence": 3.0, "rivals": 1.0, "rule_pass": 1.0, "rule_fail": 2.0,
+            "crop_same": 1.0, "crop_diff": 2.0, "crop_changed": 2.0, "clarity": 0.5}
+    w = [want[f] for f in system.features] + [0.0] * len(KINDS) + [-9.5]
+    return Policy(TrustModel(system, w, 1.0), 2.0, False, 0.02, note="hand-set weights, not fitted or certified")
