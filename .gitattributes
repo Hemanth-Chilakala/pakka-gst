@@ -1,0 +1,6 @@
+# Same bytes on every system: frozen manifests are checked by SHA-256.
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.gz binary
+*.ttf binary
