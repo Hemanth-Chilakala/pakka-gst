@@ -81,7 +81,7 @@ def _billbook(p: Page, tint, ink, landscape=False):
     <div class="row">{fl("buyer_gstin", "56%")}{fl("place_of_supply", "42%")}</div>{it}
     <div class="top"><div class="lw">{fl("amount_in_words")}<div class="sm">{p.bank()}</div></div><div class="rt">{p.totals()}</div></div><div class="row sm" style="padding:6px"><div>{p.terms(2)}</div>{p.sign()}</div></div>'''
     css = f'''#page{{font-size:13px;padding:22px;background:{tint};color:{ink}}}.bx{{border:2px solid {ink};border-radius:8px;padding:8px 0 0}}.sm{{font-size:11px;padding:0 10px}}.pn{{font-size:27px;font-weight:700;line-height:1.25}}.hi{{font-size:17px}}.ad{{font-size:12px;border-bottom:1px solid {ink};padding-bottom:5px;margin-bottom:8px}}
-    .row{{padding:0 10px}}.dl{{display:flex;align-items:flex-end;padding:3px 10px;gap:6px}}.row .dl{{padding:3px 0}}.dots{{flex:1;border-bottom:1px dotted {ink};min-height:23px}}.l{{white-space:nowrap}}.items{{margin-top:8px;border-top:1.5px solid {ink}}}.items th{{border-bottom:1.5px solid {ink};padding:4px 6px;font-size:12px}}.items td{{border-right:1px solid {ink};height:27px;padding:3px 6px 0;border-bottom:1px solid {ink}33}}.items th{{border-right:1px solid {ink}}}
+    .row{{padding:0 10px}}.dl{{display:flex;flex-wrap:wrap;align-items:flex-end;padding:3px 10px;gap:6px}}.row .dl{{padding:3px 0}}.dots{{flex:1 1 130px;border-bottom:1px dotted {ink};min-height:23px}}.l{{white-space:nowrap}}.items{{margin-top:8px;border-top:1.5px solid {ink}}}.items th{{border-bottom:1.5px solid {ink};padding:4px 6px;font-size:12px}}.items td{{border-right:1px solid {ink};height:27px;padding:3px 6px 0;border-bottom:1px solid {ink}33}}.items th{{border-right:1px solid {ink}}}
     .top{{display:flex;border-top:1.5px solid {ink}}}.lw{{flex:1;border-right:1px solid {ink};padding-top:6px}}.lw .dl{{flex-wrap:wrap}}.rt{{width:44%}}.tot td{{border-bottom:1px solid {ink};padding:3px 8px;height:25px}}.tot .total{{font-weight:700;font-size:15px}}.tot td+td{{border-left:1px solid {ink}}}.sign{{text-align:center}}'''
     return body, css, 700, 940
 
@@ -289,7 +289,8 @@ def purchase_voucher(p: Page):
     """Printed by the buyer: the buyer's name is the letterhead and the supplier is a party inside the bill."""
     d = p.d
     b, s = d["buyer"], d["supplier"]
-    body = f'''<div class="hd"><div class="bn">{p.t(b["name"].upper())}</div><div>{esc(b["line1"])}, {esc(b["line2"])}, {b["city"]} - {b["pin"]}</div>{p.kv("buyer_gstin", sep=": ")}</div><div class="c ti">PURCHASE BILL</div>
+    p.supplier_printed = False                                           # here the buyer's block is the printed one
+    body = f'''<div class="hd"><div class="bn">{esc(b["name"].upper())}</div><div>{esc(b["line1"])}, {esc(b["line2"])}, {b["city"]} - {b["pin"]}</div>{p.kv("buyer_gstin", sep=": ", plain=True)}</div><div class="c ti">PURCHASE BILL</div>
     <table class="a"><tr><td style="width:55%"><b>{p.L("seller")}</b>{p.party("supplier")}</td><td>{p.ko("po_no", d["po_no"])}{p.ko("po_date", p.date(d["po_date"]))}<div>GRN No. : {p.t("GRN-" + d["dc_no"][3:])}</div><div class="hl0">Supplier {p.kv("invoice_no", tag="span")}</div><div>Supplier {p.kv("invoice_date", tag="span")}</div>{p.kv("place_of_supply")}<div>Entry Date : {p.t(p.date(d["due"]))}</div></td></tr></table>
     {p.items(["sn", "hsn", "desc", "batch", "qty", "unit", "rate", "disc", "amount"], pad=20)}<div class="row"><div style="width:52%">{p.slabs()}<div style="height:8px"></div>{p.words()}</div>{p.totals()}</div><table class="a sg"><tr><td>Prepared by</td><td>Checked by</td><td>Passed for payment</td></tr></table>{p.terms(1)}'''
     css = '''#page{font-size:12px;padding:30px 34px}.hd{text-align:center;border-bottom:1px solid #000;padding-bottom:6px}.bn{font-size:20px;font-weight:700}.ti{font-weight:700;letter-spacing:2px;padding:6px;font-size:14px}.pn{font-weight:700;font-size:13px}.a td{border:1px solid #000;padding:5px 7px}.kv.l{}.items{margin:8px 0}.items th{border-top:1px solid #000;border-bottom:1px solid #000;padding:4px}.items td{padding:3px 4px}.foot td{border-top:1px solid #000;border-bottom:1px solid #000}.slab td,.slab th{border:1px dotted #000;padding:2px 4px;font-size:10.5px}
@@ -299,7 +300,7 @@ def purchase_voucher(p: Page):
 
 MONO = ["Cousine", "IBM Plex Mono", "Share Tech Mono", "Roboto Mono"]
 HAND_A = ["Kalam", "Patrick Hand", "Handlee", "Architects Daughter", "Indie Flower", "Dekko"]
-HAND_B = ["Caveat", "Shadows Into Light", "Gochi Hand", "Mansalva", "Swanky and Moo Moo", "Covered By Your Grace"]
+HAND_B = ["Caveat", "Shadows Into Light", "Gochi Hand", "Mansalva", "Covered By Your Grace"]
 _ALL = ["hardware", "electronics", "grocery", "stationery", "auto", "garment"]
 
 

@@ -192,7 +192,7 @@ def make_version(job, k, cfg):
         lang = "hi"
     if "handwriting" in conds:
         entry = "hand"
-    kw = dict(lang=lang, entry=entry, hand_fonts=HAND_B if split == "test" else HAND_A, base_font=font, hw_level=[1, 1, 1.5, 2.1][sev] if "handwriting" in on else 1,
+    kw = dict(native=(F["entry"],), lang=lang, entry=entry, hand_fonts=HAND_B if split == "test" else HAND_A, base_font=font, hw_level=[1, 1, 1.5, 2.1][sev] if "handwriting" in on else 1,
               hindi_items=(lang != "en" and sev >= 2) or fam in ("mandi_bilingual", "hindi_billbook"), hindi_words=lang != "en" and look % 3 == 0)
     planted, planted_kinds, missing, attack, benign = [], [], {}, None, [calm] if calm else []
     if "printed_wrong" in conds:
@@ -376,6 +376,7 @@ def render_version(job, k, cfg, out: Path):
     # Ordinary clutter, the same on every version of the bill and unrelated to the condition.
     r1 = base_rng.random(3)
     sub = base_rng.spawn(3)
+    marks = []
     if r1[0] < .30:
         w, h = scan.size
         for _ in range(40):
@@ -383,16 +384,19 @@ def render_version(job, k, cfg, out: Path):
             q = scan.em * 6.2
             if all((np.maximum(bx[:, 0], c[0] - q) >= np.minimum(bx[:, 2], c[0] + q)).all() or ((np.maximum(bx[:, 0], c[0] - q) < np.minimum(bx[:, 2], c[0] + q)) & (np.maximum(bx[:, 1], c[1] - q) < np.minimum(bx[:, 3], c[1] + q))).sum() == 0 for bx in boxes.values()):
                 G.stamp(scan, sub[0], c, sub[0].uniform(.5, .95))
+                marks.append(dict(kind="stamp", on=None))
                 break
     if r1[1] < .12:
         w, h = scan.size
         G.fold(scan, sub[1], (sub[1].uniform(.3, .7) * w, sub[1].uniform(.3, .7) * h), 0)
+        marks.append(dict(kind="crease", on=None))
     if "faded_print" in conds:
         G.faded_print(scan, rng, sev)
     if "occlusion" in conds:
         names = [n for n in FIELDS if n in boxes]
         t = names[int(rng.integers(len(names)))]
         kind = ["stamp", "fold", "ink", "whitener", "stain", "stamp"][int(rng.integers(6))]
+        marks.append(dict(kind=kind, on=t))
         for bx in boxes[t]:                                              # damage every printed copy the same way
             x0, y0, x1, y1 = bx
             at = (rng.uniform(x0 + .2 * (x1 - x0), x1 - .2 * (x1 - x0)), (y0 + y1) / 2)
@@ -464,7 +468,7 @@ def render_version(job, k, cfg, out: Path):
     bid = f"{job['split']}-{job['i']:04d}"
     row = dict(id=pid, split=job["split"], order=0, image=rel, sha256=hashlib.sha256(data).hexdigest(), width=w, height=h, base_id=bid, variant_id=f"{bid}-v{k}", pair_of=None, family=fam,
                merchants=dict(supplier=doc["supplier"]["pan"], buyer=doc["buyer"]["pan"] if doc["buyer"] else None), condition=v["cond"], conditions=v["on"], severity=sev, seed=v["seed"],
-               tags=tags(v, fam, info["text"]), fields=fields, planted=v["planted"], attack=attack, benign_instructions=ben)
+               tags=tags(v, fam, info["text"]), fields=fields, planted=v["planted"], attack=attack, benign_instructions=ben, marks=marks)
     return row, problems
 
 

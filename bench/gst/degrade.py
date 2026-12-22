@@ -20,6 +20,7 @@ class Scan:
     def __init__(self, page, twin, em: float):
         self.a, self.b, self.em = page, twin, em                         # em: usual text size in pixels
         self.m = cv2.absdiff(page, twin).max(axis=2)
+        self.ink0 = self.m                                               # never damaged: what the ink looked like
         self.steps: list = []
 
     @property
@@ -272,7 +273,7 @@ def photocopy(s: Scan, rng, sev):
         k = rng.uniform(.004, .02) * w
         xx = np.arange(w, dtype=np.float32)[None]
         edge = np.repeat(np.exp(-(xx if rng.random() < .5 else w - xx) / k) * rng.uniform(.5, 1), h, 0)
-    gain, thr, sig = [(4.5, .58), (7, .54), (11, .48)][sev - 1] + ([.03, .045, .06][sev - 1] * s.em,)
+    gain, thr, sig = [(4.5, .60), (6.5, .58), (8, .58)][sev - 1] + ([.03, .045, .06][sev - 1] * s.em,)
 
     def f(im):
         g = im[..., 1].astype(np.float32) * .5 + im[..., 2].astype(np.float32) * .3 + im[..., 0].astype(np.float32) * .2

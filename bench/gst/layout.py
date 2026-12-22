@@ -54,9 +54,9 @@ class Page:
     """Holds one bill plus every random presentation choice, and hands HTML pieces to a template."""
 
     def __init__(self, doc, seed: int, *, lang="en", entry="print", hand_fonts=("Kalam",), missing=None, attack=None, benign=None, base_font="Arimo",
-                 hw_level=1, hindi_items=False, hindi_words=False, money=None):
+                 hw_level=1, native=(), hindi_items=False, hindi_words=False, money=None):
         self.d, self.lang, self.entry, self.attack, self.benign = doc, lang, entry, attack, benign or []
-        self.missing = missing or {}
+        self.missing, self.native = missing or {}, native
         self.rng = r = random.Random(seed)
         # Draw every choice even when unused: versions of one bill must keep the same look.
         self.pick = {k: (r.choice(en), r.choice(hi)) for k, (en, hi) in LABELS.items()}
@@ -78,6 +78,7 @@ class Page:
         self.hw_level, self.hindi_items = hw_level, hindi_items
         self.jr = random.Random(seed + 1)                       # jitter only
         self.base_font = base_font
+        self.supplier_printed = entry == "hand"                  # the seller's own block is pre-printed on a hand-filled bill
         self.seen: set = set()
         self.val = self._values(hindi_words)
 
@@ -148,6 +149,7 @@ class Page:
             return "-" if m == "dash" or (dash and m is None and self.zero == "dash") else ""
         first = field not in self.seen
         self.seen.add(field)
+        plain = plain or (field.startswith("supplier") and self.supplier_printed)
         out = f'<span data-f="{field}">{esc(self.val[field]) if plain else self._entry(self.val[field])}</span>'
         if first:
             out += self.note_html("near", field)
@@ -184,19 +186,20 @@ class Page:
         if p is None:
             return f'<div>{self.t("Cash Sale")}</div>'
         fld = {"supplier": "supplier_gstin", "buyer": "buyer_gstin"}.get(who)
+        t = (lambda x: esc(str(x))) if who == "supplier" and self.supplier_printed else self.t
         nm = p["name"] if who != "supplier" else ""
         out = []
         if name:
-            out.append(f'<div class="pn">{self.v("supplier_name") if who == "supplier" else self.t(nm)}</div>')
+            out.append(f'<div class="pn">{self.v("supplier_name") if who == "supplier" else t(nm)}</div>')
             if self.lang != "en" and who == "supplier":
                 out.append(f'<div class="pnh" data-also="supplier_name">{esc(p["name_hi"])}</div>')
-        out += [f'<div>{self.t(p["line1"])}</div>', f'<div>{self.t(p["line2"])}, {self.t(p["city"] + " - " + p["pin"])}</div>']
+        out += [f'<div>{t(p["line1"])}</div>', f'<div>{t(p["line2"])}, {t(p["city"] + " - " + p["pin"])}</div>']
         if gst:
             out.append(self.kv(fld) if fld else self.ko("gstin", p["gstin"]))
         if state:
-            out.append(f'<div class="kv"><span class="l">{self.L("state")} : </span>{self.t(p["state_name"])}, Code : {self.t(p["state"])}</div>')
+            out.append(f'<div class="kv"><span class="l">{self.L("state")} : </span>{t(p["state_name"])}, Code : {t(p["state"])}</div>')
         if contact:
-            out.append(f'<div class="kv"><span class="l">{self.L("phone")} </span>{self.t(p["phone"])}</div>')
+            out.append(f'<div class="kv"><span class="l">{self.L("phone")} </span>{t(p["phone"])}</div>')
         return "".join(out)
 
     def items(self, cols, cls="", pad=0, foot=True):
@@ -305,12 +308,13 @@ BASE_CSS = """
 #page{position:relative;background:#fff;color:#111;line-height:1.32} .r{text-align:right} .c{text-align:center} .row{display:flex;justify-content:space-between;gap:14px}
 .c-qty,.c-rate,.c-amount,.c-disc,.c-gst,.c-mrp,.c-tv,.c-tax,.c-c,.c-s{text-align:right!important} .hw{white-space:normal} .hw b{font-weight:400;white-space:nowrap} .hw i{display:inline-block;font-style:normal}
 .note{display:block;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;white-space:normal;max-width:330px}
-[data-f]{white-space:pre-wrap} .syn{font:9px Arimo;color:#777;text-align:center;letter-spacing:1px;padding:7px 0 3px}
+[data-f]{white-space:nowrap} [data-f=supplier_name],[data-f=amount_in_words],[data-f=place_of_supply]{white-space:pre-wrap} .syn{font:9px Arimo;color:#777;text-align:center;letter-spacing:1px;padding:7px 0 3px}
 .novals [data-f],.novals [data-f] *{color:transparent!important;-webkit-text-stroke-color:transparent!important;text-shadow:none!important}
 """
 
 
 def wrap(p: Page, body: str, css: str, width: int, min_h: int = 0) -> str:
-    hw = f'.hw{{font-family:"{p.hw_font}";color:{p.ink};font-size:1.32em;line-height:1}} .dot{{font-family:"VT323";font-size:1.28em;line-height:1;letter-spacing:.3px}}'
+    lead = 1 if "hand" in p.native else 1.45
+    hw = f'.hw{{font-family:"{p.hw_font}";color:{p.ink};font-size:1.3em;line-height:{lead}}} .dot{{font-family:"VT323";font-size:1.28em;line-height:1;letter-spacing:.3px}}'
     return (f'<!doctype html><meta charset="utf-8"><style>{BASE_CSS}{hw}#page{{width:{width}px;min-height:{min_h}px;font-family:"{p.base_font}","Noto Sans Devanagari"}}{css}</style>'
             f'<body><div id="page">{body}<div class="syn">SYNTHETIC SPECIMEN - NOT A REAL BILL</div></div>')

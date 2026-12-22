@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--boxes", action="store_true")
     ap.add_argument("--crops", action="store_true")
     ap.add_argument("--range", default="0.4,2.2", help="score range for --crops")
+    ap.add_argument("--metric", default="score")
     a = ap.parse_args()
     rows, root = load(a.manifest)
     if a.where:
@@ -68,7 +69,7 @@ def main():
 
 def crops(rows, root, a):
     lo, hi = map(float, a.range.split(","))
-    got = [(f["legibility"]["score"], n, f, r) for r in rows for n, f in r["fields"].items() if f["present"] and lo <= f["legibility"]["score"] <= hi and f["box"]]
+    got = [(f["legibility"][a.metric], n, f, r) for r in rows for n, f in r["fields"].items() if f["present"] and lo <= f["legibility"][a.metric] <= hi and f["box"]]
     got.sort(key=lambda g: g[0])
     got = got[::max(1, len(got) // a.n)][:a.n]
     out = []
@@ -81,7 +82,7 @@ def crops(rows, root, a):
         t = np.full((92, 460, 3), 70, np.uint8)
         t[22:22 + min(70, c.shape[0]), 4:4 + c.shape[1]] = c[:70]
         g = f["legibility"]
-        cv2.putText(t, f"{s:.2f} c{g['contrast']} q{g['clarity']} k{g['ink_kept']} {r['condition'][:9]}{r['severity']} {f['printed'][:22].encode('ascii', '?').decode()}", (3, 14), 0, .38, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(t, f"{s:.2f} c{g['contrast']} q{g['clarity']} k{g['ink_kept']} d{g['detail']} {r['condition'][:9]}{r['severity']} {f['printed'][:22].encode('ascii', 'replace').decode()}", (3, 14), 0, .38, (255, 255, 255), 1, cv2.LINE_AA)
         out.append(t)
     while len(out) % a.cols:
         out.append(np.full_like(out[0], 70))
