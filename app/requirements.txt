@@ -1,5 +1,7 @@
-fastapi>=0.115.0
-uvicorn>=0.30.0
-python-multipart>=0.0.12
-pillow>=10.0.0
-pypdfium2>=4.30.0
+# Local review desk web app dependencies (exact pins shared with root requirements.txt).
+fastapi==0.168.4
+pydantic==2.14.4
+uvicorn==0.58.0
+python-multipart==0.0.37
+pillow==13.0.0
+pypdfium2==5.0.0

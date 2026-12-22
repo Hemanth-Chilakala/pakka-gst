@@ -1,0 +1,15 @@
+# Reading new bills locally with Patram 1.5 (bharatgenai/Patram1.5-7B).
+# On Windows or for a specific CUDA toolkit, install PyTorch from the matching
+# wheel index first (see docs/INSTALL.md), then install this file.
+# Optional multi-GPU / high-throughput Linux serving uses vllm==0.30.0 in a
+# separate venv with the weights' vllm_patch (see pakka/reader/vllm_engine.py).
+
+-r requirements.txt
+
+torch==2.10.0
+torchvision==0.25.0
+transformers==4.57.6
+accelerate==1.16.0
+safetensors==0.8.0
+einops==0.8.2
+huggingface-hub==0.36.2
