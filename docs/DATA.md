@@ -54,7 +54,7 @@ Only `evaluate.py --live` and `evals.collect` need these files. `python evaluate
 - **Splits:** the official test split (100 receipts) is the test set. `fit` and `calibrate` both come from the official train split, after removing 14 receipts
   that look almost the same as a test receipt. The official validation split is not used.
 - **Fields:** eight amounts. Present in the 100 test receipts: subtotal 65, discount 6, service charge 12, tax 43, total 95, cash 67, change 56, card 16.
-  A field without an annotation counts as not present, and any value accepted for it is an unsafe accept.
+  A field without an annotation counts as not present, and any value accepted for it is a wrong accept.
 - **Crop re-reads:** on receipts a closer look never replaces a value. The strict rule for that in the pipeline depends on GST labels. A closer look can only
   hold a value back or suggest another one to the reviewer.
 - **What we may release:** answers and transcripts, with attribution.
@@ -133,12 +133,14 @@ The thresholds must be fixed before the calibration pages are looked at, and the
 Until a plan is committed, no page outside the fit split is loaded, queued or answered. `evals.collect`, its `--check`, `evaluate.py` and `evaluate.py --live` test the plan
 file before anything else, whenever a role other than fit is asked for.
 
-Three more checks run before anything is fitted, certified or scored:
+Four more checks run before anything is fitted, certified or scored:
 
 - **Proof gate:** "proof" is among the vetoes of Pakka, and every value says whether it was proven. A gate that never ran would otherwise look like proof.
   A value without proof whose veto is missing or has no reason is an error, never an accept.
 - **One engine:** every model answer behind fit, calibrate and test comes from the same engine, number type and model revision, and from the ones behind the plan.
   Engines differ in some answers, so results never mix them. The report names the engine.
+- **Turned pages:** a page that lies on its side is turned upright before the first read. The evidence then names the upright image, and every whole-page call, that of the
+  native-abstention baseline included, must have been made on it.
 - **OCR words:** every file of OCR words that was used is there and unchanged, those of enlarged parts of a page included. Making the signals again
   (`python -m evals.collect --check`) stops if one is missing; it never goes on without it. For DUDE only the hashes are released, so that needs Tesseract and the PDFs.
 
@@ -180,7 +182,7 @@ ADOPT is the looser version. The same choice is used for the challenge set. On r
 **The choice.** It is made once per set, on the fit split only, as part of `--freeze-plan`:
 
 1. For each version, Pakka (with crop re-read) is fitted with the usual recipe and scored by cross-validation in five parts. All pages of one source document are in the same part.
-2. The pooled scores give the loosest threshold with at most 2% unsafe values among those accepted. Coverage is accepted values divided by all requested values, and
+2. The pooled scores give the loosest threshold with at most 2% wrong accepts (headline count, see below) among those accepted. Coverage is accepted values divided by all requested values, and
    0 if there is no such threshold.
 3. The looser version (LABEL, AGREE or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise the stricter one (STRICT or KEEP) is taken.
 4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
@@ -188,8 +190,16 @@ ADOPT is the looser version. The same choice is used for the challenge set. On r
 
 ## When is an answer right?
 
-Two truths are kept apart. **Transcription correct** compares with what is printed. **Safe to export** also needs the value to be present, legible and free of
-a known printed mistake. An accepted value that is not safe is an *unsafe accept*, the main error we count.
+**Two counts of errors, always shown side by side** *(the second count was the only one until 23 December 2026; the change was made after seeing results on fit and before
+calibrate or test was opened, see `docs/notes/disclosures.md`, item 15)*:
+
+- *Wrong accept, the headline.* The accepted value is not what is printed (misread), or nothing is printed there, or the page contradicts itself at that value (printed mistake).
+  The tables split the number into these three kinds. Weights, thresholds, their order, bets, the version rule below and the first certificate use this count.
+- *Strict count.* The same, plus right values of fields that are labelled not legible. The same frozen policy, with the same thresholds and bets, gets a certification attempt
+  of its own with this count. It is reported as passed or failed and changes nothing. It passes only if the threshold in use passes, not a stricter one.
+
+This holds for every system, baselines included. *Useful coverage* uses the strict count: right accepts among the values that are present, legible and valid.
+Beside coverage stand the share of values sent to a person and the share that ends as "not present", with how many of these really are not on the page.
 
 *Tightened on 22 December 2026 after an independent review, before any answer to a fit, calibrate or test page had been scored. Fixed from then on: once fit answers
 exist, a judge changes only for a clear bug, in a commit of its own and with a line in `docs/notes/disclosures.md`.* The rule has two halves, and both must hold:
