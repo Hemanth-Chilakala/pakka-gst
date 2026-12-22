@@ -286,7 +286,7 @@ def test_the_look_at_fit_never_opens_another_split_and_writes_no_plan(monkeypatc
     monkeypatch.setattr(collect, "collect", lambda names, tier, roles, *a: asked.append(tuple(roles)) or {"dude": (30, 0), "gst": (59, 1)})
     monkeypatch.setattr(tune.run, "load_fit", lambda n, tier, cache: asked.append(n) or f)
     (tmp_path / "cache").mkdir()
-    assert tune.main(["--only", "gst", "dude", "--cache", str(tmp_path / "cache"), "--jobs", str(tmp_path / "jobs")]) == 3
+    assert tune.main(["--tier", "S", "--only", "gst", "dude", "--cache", str(tmp_path / "cache"), "--jobs", str(tmp_path / "jobs")]) == 3
     out = capsys.readouterr().out
     assert asked == [("fit",), "dude"] and "gst 59 pages done, 1 waiting" in out and "Version: **" in out and "Token probability + rules (baseline)" in out
     assert not config.PLAN.exists() and not (tmp_path / "jobs").exists()

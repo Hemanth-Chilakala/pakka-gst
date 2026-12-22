@@ -29,8 +29,8 @@ def main(root: Path) -> int:
 
     import evaluate
     from eval_fake import FitOnlyModel, made_up_splits
-    from evals import collect, config
-    from pakka.reader import JobQueue, MissingGeneration
+    from evals import collect, config, tune
+    from pakka.reader import JobQueue
     from pakka.reader.cache import dumps
     from pakka.reader.keys import image_sha
 
@@ -71,6 +71,7 @@ def main(root: Path) -> int:
         raise SystemExit("answers are still missing after 6 passes")
 
     answers(("fit",), config.CACHE)
+    assert tune.main(["--tier", "S", "--cache", str(config.CACHE), "--jobs", str(queue.root)]) == 0 and not config.PLAN.exists()
     assert evaluate.main(["--freeze-plan", "--tier", "S"]) == 0
     answers(("calibrate", "test"), config.CACHE)
     ask = ["--tier", "S", "--out", str(root / "results"), "--only", *SETS]

@@ -1,10 +1,10 @@
 """Everything that may be looked at before the plan is frozen, from the fit split alone.
 
-    python -m evals.tune --cache ~/work/D/release --jobs ~/work/D/queue_crops
-    python -m evals.tune ... --backend cpu --model WEIGHTS          # also answers what is missing, until nothing is
+    python -m evals.tune --tier M --cache ~/work/D/release --jobs ~/work/D/queue_crops
+    python -m evals.tune ... --backend cuda --model WEIGHTS         # also answers what is missing here, until nothing is
 
 It collects the signals of the fit pages. Answers that are missing, usually the crop re-reads, are queued: answer them (`python -m
-pakka.reader.batch JOBS ...`) and run the same command again. Then it chooses the version of every set by the rule in docs/DATA.md and
+pakka.reader.batch JOBS ...`) with the engine that gave the first reads, because engines are never mixed, and run the same command again. Then it chooses the version of every set by the rule in docs/DATA.md and
 prints coverage and unsafe accepts by cross-validation over documents. It reads no other split and writes no plan;
 `python evaluate.py --freeze-plan` does that, and repeats the same choice.
 """
@@ -81,7 +81,7 @@ def dataset(pool, f: Frame) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tier", choices=["S", "M", "L"], default=config.DEFAULT_TIER)
+    ap.add_argument("--tier", choices=["S", "M", "L"], required=True, help="the tier the fit queue was built for")
     ap.add_argument("--only", nargs="+", choices=SETS, default=list(SETS))
     ap.add_argument("--cache", type=Path, default=config.CACHE)
     ap.add_argument("--jobs", type=Path, default=Path("jobs"))
@@ -105,14 +105,15 @@ def main(argv: list[str] | None = None) -> int:
             from pakka.reader import batch
 
             batch.main([str(a.jobs), "--backend", a.backend, "--model", str(a.model), "--cache", str(cache)] + (["--kv-gb", str(a.kv_gb)] if a.kv_gb else []))
+        from pakka.reader.cache import Cache
+
+        answers = Cache(cache)
         if waiting:
             from pakka.reader import JobQueue
 
-            print(f"\n{len(JobQueue(a.jobs).pending())} requests wait in {a.jobs}. Answer them into {cache}, then run this again:\n"
-                  f"  python -m pakka.reader.batch {a.jobs} --backend cpu --model WEIGHTS --cache {cache}")
-        from pakka.reader.cache import Cache
-
-        ready, answers = [n for n in a.only if not state[n][1]], Cache(cache)
+            print(f"\n{len(JobQueue(a.jobs).pending())} requests wait in {a.jobs}. Answer them into {cache} with the same engine as the answers there "
+                  f"({', '.join(answers.sources()) or 'none yet'}), then run this command again.")
+        ready = [n for n in a.only if not state[n][1]]
         frames = {n: run.load_fit(n, a.tier, answers) for n in ready}
         if frames:
             engine, revision = protocol.one_engine({n: f.cost for n, f in frames.items()})
