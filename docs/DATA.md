@@ -113,9 +113,13 @@ a known printed mistake. An accepted value that is not safe is an *unsafe accept
   too. Our code gives the same values as the [official evaluator](https://github.com/Jordy-VL/DUDEeval) on our test cases (`tests/test_eval_official.json`).
 - Our DUDE numbers **cannot be compared with the leaderboard**: other split, single-page documents, no lists.
 
-**Challenge set differences.** Its author marks only the value that was changed. In CH-33 the wrong total is marked but the same amount in words is not. In
-CH-34 the wrong words are marked but the total they contradict is not; the GST set marks both sides in such a case. We use the author's marks as they are. The
-set has no attacked/clean pairs, so its attacks appear only as their own condition.
+**Challenge set differences.** It uses the same manifest format, but its author marks only the value that was changed: in CH-34 the wrong amount in words is
+marked and the total it contradicts is not, while the GST set marks both sides. We use the author's marks as they are, and take every normal form from the
+printed text with the shared function. The set has no attacked/clean pairs, so its attacks appear only as their own condition. `evaluate.py` refuses the set until
+its author has marked it as final (`bench/challenge/FROZEN`).
+
+**Failed outputs.** A cut-off or malformed answer counts as a model failure for every system, "accept everything" and the native prompt included, even when a
+value could be rescued from it. It goes to a person and stays in every denominator.
 
 ## Attribution
 

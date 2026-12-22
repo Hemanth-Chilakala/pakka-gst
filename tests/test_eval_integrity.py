@@ -151,15 +151,15 @@ def test_a_gst_split_is_used_only_when_its_author_marked_it_final(tmp_path, monk
 
     row = {"id": "a", "sha256": "x", "fields": {}, "planted": [], "attack": None}
     (tmp_path / "fit.jsonl").write_text(json.dumps(row) + "\n")
-    monkeypatch.setattr(truth, "gst_folder", lambda d="gst": tmp_path)
+    monkeypatch.setattr(truth, "gst_folder", lambda: tmp_path)
     monkeypatch.setenv("PAKKA_GST", str(tmp_path))
     with pytest.raises(IntegrityError, match="not final yet"):
-        truth.check_final("fit")
+        truth.check_final("gst", "fit")
     (tmp_path / "fit.FROZEN").write_text(set_hash([row]) + "  2026-12-22\n")
-    truth.check_final("fit")
+    truth.check_final("gst", "fit")
     (tmp_path / "fit.jsonl").write_text(json.dumps(row | {"sha256": "y"}) + "\n")
     with pytest.raises(IntegrityError, match="not the split marked"):
-        truth.check_final("fit")
+        truth.check_final("gst", "fit")
 
 
 def test_nothing_from_an_unfrozen_test_set_is_queued(site):
@@ -226,18 +226,25 @@ def test_receipt_label_and_rules():
     assert [ok for _, ok in rules(v | {"subtotal": D("55,000")})][1]      # tax inside the prices
 
 
-def test_challenge_set_reads_the_other_authors_format(monkeypatch, tmp_path):
-    field = lambda v, **kw: {"printed": v, "canonical": v, "present": v is not None, "readable": True, "planted_mistake": False} | kw
-    bill = {"doc_id": "CH-1", "image": "a.jpg", "category": "planted_mistake", "fields": {
-        "total": field("1,180.00", planted_mistake=True), "igst": field(None), "invoice_no": field("A/1", readable=False), "cgst": field("90.00")}}
-    (tmp_path / "manifest.json").write_text(json.dumps({"bills": [bill]}))
-    (tmp_path / "a.jpg").write_bytes(b"one")
+def test_challenge_set_waits_for_its_author_and_uses_the_shared_normal_form(monkeypatch, tmp_path):
+    field = lambda v, legible=True, valid=True, norm=None: {"present": v is not None, "printed": v, "norm": norm, "also": [],
+                                                            "legible": legible if v else None, "printed_valid": valid if v else None}
+    row = {"id": "CH-1", "split": "challenge", "order": 0, "image": "a.jpg", "sha256": "x", "base_id": "CH-1", "pair_of": None, "family": "f",
+           "merchants": {}, "condition": "clean", "planted": [], "attack": None, "fields": {
+               "supplier_name": field("Rao & Sons Pvt. Ltd.", norm="rao & sons pvt. ltd."), "total": field("1,180.00", valid=False), "igst": field(None),
+               "invoice_no": field("A/1", legible=False)}}
+    (tmp_path / "manifest.jsonl").write_text(json.dumps(row) + "\n")
     monkeypatch.setattr(config, "CHALLENGE", tmp_path)
-    monkeypatch.delenv("PAKKA_CHALLENGE", raising=False)
+    monkeypatch.setattr(config, "FROZEN", tmp_path / "frozen.json")
+    for use in (truth.freeze, lambda d: truth.load(d, "S")):
+        with pytest.raises(IntegrityError, match="not final yet"):
+            use("challenge")
+    (tmp_path / "FROZEN").write_text(truth.test_hash("challenge") + "\n")
+    truth.freeze("challenge")
     (page,) = truth.load("challenge", "S")
     assert {n: (f["present"], f["legible"], f["valid"]) for n, f in page.fields.items()} == {
-        "total": (True, True, False), "igst": (False, True, True), "invoice_no": (True, False, True), "cgst": (True, True, True)}
-    assert truth.right("challenge", "total", page.fields["total"], "1180") and not truth.right("challenge", "igst", page.fields["igst"], "0")
-    before = truth.test_hash("challenge")
-    (tmp_path / "a.jpg").write_bytes(b"two")
-    assert truth.test_hash("challenge") != before
+        "supplier_name": (True, True, True), "total": (True, True, False), "igst": (False, False, True), "invoice_no": (True, False, True)}
+    assert truth.right("challenge", "supplier_name", page.fields["supplier_name"], "RAO & SONS PVT LTD")
+    (tmp_path / "manifest.jsonl").write_text(json.dumps(row | {"sha256": "y"}) + "\n")
+    with pytest.raises(IntegrityError, match="not the split marked"):
+        truth.load("challenge", "S")

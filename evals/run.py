@@ -19,9 +19,6 @@ def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
     pages = truth.load(dataset, tier)
     docs = evidence.read(config.EVIDENCE / f"{dataset}.jsonl.gz")
     cost = evidence.verify(dataset, pages, docs, cache)
-    for doc, d in docs.items():
-        if d.get("native_error") and doc in cost:
-            cost[doc]["native_error"] = True
     f = build(dataset, config.k_of(dataset, tier), pages, docs, cost)
     return {r: split(f, r) for r in config.ROLES if any(p.role == r for p in pages)}
 
@@ -103,7 +100,7 @@ def save(r: dict, f: Frame, folder: Path, tier: str) -> str:
     name = f.dataset
     folder.mkdir(parents=True, exist_ok=True)
     body = {k: v for k, v in r.items() if k != "outputs"} | {"tier": tier, "policies": {
-        k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} for k, o in r["outputs"].items()}}
+        k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} | (o.certification or {}) for k, o in r["outputs"].items()}}
     (folder / f"{name}.json").write_text(json.dumps(_json(body), indent=1, ensure_ascii=False, allow_nan=False, default=str) + "\n",
                                          encoding="utf-8", newline="\n")
     text = report.dataset_report(config.TITLES[name], r)

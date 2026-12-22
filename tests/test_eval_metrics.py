@@ -106,6 +106,17 @@ def test_upper_bound():
     assert 0 < M.upper_bound(a, few, 12) < .06 and M.upper_bound(a, many, 12) > .1
 
 
+def test_one_wholly_wrong_document_leaves_no_bound():
+    """Its factor is exactly 0 at every target with a bet of 1; rounding used to turn that into a bound of 0.4999995."""
+    for k in (1, 3, 8, 12):
+        a = np.full(5000, k)
+        w = np.zeros(5000)
+        w[0] = k
+        assert M.upper_bound(a, w, k) == 1.0 and M.log_evidence(a, w, .5, k) == -np.inf
+        assert M.upper_bound(a, w, k, bet=.5) < .01            # a smaller bet survives it
+        assert M.upper_bound(a, w / k * (k - .5), k) < .01     # and so does a document that is not wholly wrong
+
+
 def test_certification_rarely_accepts_a_bad_policy():
     """True unsafe rate exactly at the target, errors clustered inside bills: at most 5% may pass."""
     rng = np.random.default_rng(0)

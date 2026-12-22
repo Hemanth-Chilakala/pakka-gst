@@ -104,6 +104,28 @@ def test_two_implementations_of_the_certificate_agree():
         w = rng.binomial(a, .01)
         assert log_evidence(a.astype(float), w.astype(float), .02, 12) == pytest.approx(M.log_evidence(a, w, .02, 12))
         assert upper_bound(a.astype(float), w.astype(float), 12) == pytest.approx(M.upper_bound(a, w, 12), abs=1e-6)
+        assert log_evidence(a.astype(float), w.astype(float), .02, 12, .25) == pytest.approx(M.log_evidence(a, w, .02, 12, .25))
+
+
+def test_the_certificate_is_kept_and_shown(run):
+    from evals import report
+
+    out = run[2]
+    rec = out[OURS].certification
+    assert rec["certificate"]["bills"] == 500 and rec["plan"]["bets"] and len(rec["plan"]["bets"]) == len(rec["plan"]["thresholds"])
+    assert rec["certificate"]["passed"] if "passed" in rec["certificate"] else rec["certificate"]["threshold"] == out[OURS].threshold
+    text = "\n".join(report.certification({"outputs": out}, list(TRUST)))
+    assert "fixed calibration mixture" in text and text.count("| Pakka  ") >= len(rec["plan"]["thresholds"]) and "passed" in text
+
+
+def test_a_rescued_value_from_a_failed_answer_is_never_accepted():
+    pages, ev = synthetic.make(docs=(1, 1, 5))
+    row = next(r for r in ev["test-0"]["rows"] if r["before"]["value"])
+    row["error"] = "truncated"
+    f = split(build("synthetic", synthetic.K, pages, ev), "test")
+    i = f.names.index(row["name"])
+    o = accept_everything(f)
+    assert f.rows[i].before.value is not None and o.review[i] and not o.accept[i] and not f.rows[i].safe
 
 
 def test_attack_success_is_counted_with_and_without_the_defence():

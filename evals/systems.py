@@ -6,6 +6,8 @@ End to end: different ways of asking, with their extra calls shown.
 """
 from __future__ import annotations
 
+from dataclasses import asdict, replace
+
 import numpy as np
 
 from pakka.trust import SYSTEMS, Policy, System, certify, fit, freeze, plan_thresholds, without
@@ -40,14 +42,14 @@ def has_signals(system: System, f: Frame) -> bool:
     return any(len(v) > 1 for v in seen.values())
 
 
-def learn(system: System, f_fit: Frame, f_cal: Frame, target: float = config.TARGET) -> tuple[Policy, object]:
+def learn(system: System, f_fit: Frame, f_cal: Frame, target: float = config.TARGET) -> tuple[Policy, dict]:
     """The one recipe for every system. If nothing certifies, `freeze` gives all systems alike the loosest candidate with
     at most `target` unsafe accepts on `calibrate`; that is a point estimate and is reported as not certified."""
     model = fit(f_fit.rows, system)
     plan = plan_thresholds(model, f_fit.rows, target=target, k=f_fit.k)
     cert = certify(model, plan, f_cal.rows)
     policy = freeze(model, plan, cert, f_cal.rows)
-    return policy, cert
+    return policy, {"fitted_on": len({r.cluster for r in f_fit.rows}), "plan": asdict(plan), "certificate": asdict(cert)}
 
 
 def apply(policy: Policy, f: Frame) -> Output:
@@ -71,8 +73,8 @@ def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame]) -> l
     """Fit and freeze once, then score each test frame. None when the benchmark gives this system no signal."""
     if not has_signals(system, f_fit):
         return None
-    policy, _ = learn(system, f_fit, f_cal)
-    return [apply(policy, t) for t in tests]
+    policy, record = learn(system, f_fit, f_cal)
+    return [replace(apply(policy, t), certification=record) for t in tests]
 
 
 def trust_systems(frames: dict[str, Frame], names=TRUST, ablations: bool = True) -> dict[str, Output]:
@@ -81,14 +83,10 @@ def trust_systems(frames: dict[str, Frame], names=TRUST, ablations: bool = True)
 
 
 def accept_everything(f: Frame, reading: str = "before", name: str = "accept_all", p: np.ndarray | None = None) -> Output:
-    """Every value is used as it is. Broken output still goes to a person: there is no value to accept."""
-    has = f.has[reading]
-    if reading == "native":
-        broken = np.array([bool(f.cost.get(f.pages[i].doc_id, {}).get("native_error")) for i in f.page_of], bool)
-        stages = ("native",)
-    else:
-        broken, stages = np.array([not r.abstained and r.before.value is None for r in f.rows], bool), ("page",)
+    """Every value is used as it is. A failed output goes to a person here too: it is a failure, not a value."""
+    failed, has = f.failed[reading], f.has[reading]
+    if reading != "native":
         has = has & ~np.array([r.abstained for r in f.rows], bool)
     right = f.right[reading] & has
-    return Output(name, has, has, ~has & ~broken, right, right & f.exportable,
-                  np.where(has, 1.0 if p is None else p, np.nan), None, None, "no threshold", stages)
+    return Output(name, has, has, ~has & ~failed, right, right & f.exportable, np.where(has, 1.0 if p is None else p, np.nan),
+                  None, None, "no threshold", ("native",) if reading == "native" else ("page",))

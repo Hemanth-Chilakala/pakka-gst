@@ -10,7 +10,7 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
     rows       one FieldRow per requested field: readings, signals and vetoes before and after the crop re-read
     open_rows  the same with the injection defence switched off; only on flagged GST test pages, elsewhere nothing changes
     native     name -> value from the native-abstention prompt (null = it declined); missing if not run
-    native_error   set when that answer could not be parsed
+    native_failed  names for which that answer was cut off, malformed or missing: they go to a person
 """
 from __future__ import annotations
 

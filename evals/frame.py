@@ -27,6 +27,7 @@ class Frame:
     cost: dict[str, dict] = field(default_factory=dict)
     flags: list[list[str]] = field(default_factory=list)
     open: "Frame | None" = None           # the same pages with the injection defence switched off, where that was run
+    failed: dict[str, np.ndarray] = field(default_factory=dict)      # reading -> cut-off, malformed or missing output
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -56,21 +57,24 @@ def _missing(page: Page, name: str) -> FieldRow:
 
 
 def build(dataset: str, k: int, pages: list[Page], docs: dict[str, dict], cost: dict | None = None) -> Frame:
-    rows, page_of, names, truth, native = [], [], [], [], []
-    ran = all("native" in docs[p.doc_id] or "native_error" in docs[p.doc_id] for p in pages if p.role == "test")
+    rows, page_of, names, truth, native, native_failed = [], [], [], [], [], []
+    ran = all("native" in docs[p.doc_id] for p in pages if p.role == "test")
     for i, p in enumerate(pages):
         d = docs[p.doc_id]
         got = {r["name"]: r for r in d["rows"]}
         for name, t in p.fields.items():
             row = FieldRow.from_json(got[name]) if name in got else _missing(p, name)
             row.cluster = p.group
+            usable = row.error is None                 # a cut-off or malformed answer is a model failure, even if a value could be rescued
             ok = lambda v: right(dataset, name, t, v)
             good = t["present"] and t["legible"] and t["valid"]
-            row.safe, row.safe_before = ok(row.after.value) and good, ok(row.before.value) and good
+            row.safe, row.safe_before = usable and ok(row.after.value) and good, usable and ok(row.before.value) and good
             rows.append(row), page_of.append(i), names.append(name), truth.append(t)
-            native.append((d.get("native") or {}).get(name))
-    read = {"before": [r.before.value for r in rows], "after": [r.after.value for r in rows], "a": [r.read_a for r in rows],
-            "native": native}
+            native.append(d.get("native", {}).get(name))
+            native_failed.append(name in d.get("native_failed", ()))
+    read = {k: [getattr(r, k).value if r.error is None else None for r in rows] for k in ("before", "after")}
+    read["native"] = [None if bad else v for v, bad in zip(native, native_failed)]
+    failed = {k: np.array([r.error is not None for r in rows], bool) for k in ("before", "after")} | {"native": np.array(native_failed, bool)}
     flag = lambda key: np.array([bool(t[key]) for t in truth], bool)
     undefended = {i: {**{k: v for k, v in d.items() if k != "open_rows"}, "rows": d["open_rows"]}
                   for i, d in docs.items() if "open_rows" in d}
@@ -78,7 +82,7 @@ def build(dataset: str, k: int, pages: list[Page], docs: dict[str, dict], cost: 
                  {n: np.array([right(dataset, m, t, v) for m, t, v in zip(names, truth, vs)], bool) for n, vs in read.items()},
                  {n: np.array([v is not None for v in vs], bool) for n, vs in read.items()},
                  ran, cost or {}, [docs[p.doc_id].get("flags", []) for p in pages],
-                 build(dataset, k, pages, docs | undefended) if undefended else None)
+                 build(dataset, k, pages, docs | undefended) if undefended else None, failed)
 
 
 def split(f: Frame, role: str) -> Frame:
@@ -89,7 +93,7 @@ def split(f: Frame, role: str) -> Frame:
                  np.array([new[i] for i in f.page_of[mask]], int), f.present[mask], f.legible[mask], f.valid[mask],
                  [n for n, m in zip(f.names, mask) if m], {k: v[mask] for k, v in f.right.items()},
                  {k: v[mask] for k, v in f.has.items()}, f.native_ran, f.cost, [f.flags[i] for i in keep],
-                 split(f.open, role) if f.open else None)
+                 split(f.open, role) if f.open else None, {k: v[mask] for k, v in f.failed.items()})
 
 
 @dataclass
@@ -107,6 +111,7 @@ class Output:
     note: str = ""
     stages: tuple[str, ...] = ("page",)    # model calls it needs
     policy: object = None
+    certification: dict | None = None      # the plan made on fit, and every attempt on calibrate
 
     @property
     def review(self) -> np.ndarray:

@@ -78,23 +78,39 @@ def dude(tier: str) -> list[Page]:
 
 
 # ------------------------------------------------------------------------------------------------ GST format
-def gst_folder(dataset: str = "gst") -> Path:
-    return config.ROOT / "bench" / dataset / "manifests"
+def gst_folder() -> Path:
+    return config.ROOT / "bench" / "gst" / "manifests"
+
+
+def gst_manifest(dataset: str, role: str) -> Path:
+    return config.CHALLENGE / "manifest.jsonl" if dataset == "challenge" else gst_folder() / f"{role}.jsonl"
+
+
+def gst_root(dataset: str) -> Path:
+    """Where the images and the FROZEN marks are."""
+    return Path(os.environ.get(f"PAKKA_{dataset.upper()}", config.CHALLENGE if dataset == "challenge" else "~/data/gst")).expanduser()
+
+
+def _rows(path: Path) -> list[dict]:
+    if not path.exists():
+        raise IntegrityError(f"{config.show(path)} is missing")
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def gst(tier: str, dataset: str = "gst", roles=config.ROLES) -> list[Page]:
+    """Both our own set and the other author's. The normal form is taken from the printed text, by the one shared function."""
+    from bench.gst.text import normalise
+
     out = []
     for role, n in config.TIERS[dataset][tier].items():
         if role not in roles:
             continue
-        path = gst_folder(dataset) / f"{role}.jsonl"
-        rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
-        rows.sort(key=lambda r: r["order"])
-        for r in rows[:n]:
-            if r["split"] != role:
+        path = gst_manifest(dataset, role)
+        for r in sorted(_rows(path), key=lambda r: r["order"])[:n]:
+            if r["split"] != ("challenge" if dataset == "challenge" else role):
                 raise IntegrityError(f"{path.name}: page {r['id']} says it belongs to {r['split']}")
-            fields = {name: {**f, "legible": bool(f["legible"]), "valid": f["printed_valid"] is not False}
-                      for name, f in r["fields"].items()}
+            fields = {name: {**f, "norm": normalise(name, f["printed"]) if f["present"] else None, "legible": bool(f["legible"]),
+                             "valid": f["printed_valid"] is not False} for name, f in r["fields"].items()}
             merchants = tuple(f"merchant:{m}" for m in (r.get("merchants") or {}).values() if m)
             out.append(Page(r["id"], r["base_id"], role, r["condition"], fields, None, r.get("pair_of"), r.get("attack"),
                             bool(r.get("benign_instructions")),
@@ -102,44 +118,22 @@ def gst(tier: str, dataset: str = "gst", roles=config.ROLES) -> list[Page]:
     return out
 
 
-def _challenge() -> list[dict]:
-    path = config.CHALLENGE / "manifest.json"
-    return json.loads(path.read_text(encoding="utf-8"))["bills"] if path.exists() else []
-
-
 def challenge(tier: str) -> list[Page]:
-    """The other author's set has its own format: `readable` for legible, `planted_mistake` for a printed inconsistency.
-    Every page is its own bill, and there are no attacked/clean pairs."""
-    from bench.gst.text import normalise
-
-    out = []
-    for b in _challenge()[:config.TIERS["challenge"][tier]["test"]]:
-        fields = {n: {"present": f["present"], "printed": f["printed"], "norm": normalise(n, f["printed"]) if f["present"] else None,
-                      "also": [], "legible": bool(f["readable"]), "valid": not f["planted_mistake"]} for n, f in b["fields"].items()}
-        out.append(Page(b["doc_id"], b["doc_id"], "test", b["category"], fields, apart=(b["doc_id"],)))
-    return out
+    check_final("challenge", "test")
+    return gst(tier, "challenge")
 
 
 LOADERS = {"cord": cord, "dude": dude, "gst": gst, "challenge": challenge}
 
 
 def available(dataset: str) -> bool:
-    if dataset in ("cord", "dude"):
-        return True
-    return bool(_challenge()) if dataset == "challenge" else (gst_folder(dataset) / "test.jsonl").exists()
+    return dataset in ("cord", "dude") or gst_manifest(dataset, "test").exists()
 
 
-def gst_root(dataset: str) -> Path:
-    return Path(os.environ.get(f"PAKKA_{dataset.upper()}", config.CHALLENGE if dataset == "challenge" else "~/data/gst")).expanduser()
-
-
-def gst_images(dataset: str) -> dict[str, tuple[Path, str | None]]:
-    """Page id -> image file and the hash of its bytes, where the manifest has one."""
-    root = gst_root(dataset)
-    if dataset == "challenge":
-        return {b["doc_id"]: (root / b["image"], None) for b in _challenge()}
-    return {r["id"]: (root / r["image"], r["sha256"]) for f in sorted(gst_folder(dataset).glob("*.jsonl"))
-            for r in map(json.loads, f.read_text(encoding="utf-8").splitlines())}
+def gst_images(dataset: str) -> dict[str, tuple[Path, str]]:
+    """Page id -> image file and the hash of its bytes."""
+    paths = [gst_manifest(dataset, "test")] if dataset == "challenge" else sorted(gst_folder().glob("*.jsonl"))
+    return {r["id"]: (gst_root(dataset) / r["image"], r["sha256"]) for p in paths for r in _rows(p)}
 
 
 # ------------------------------------------------------------------------------------------------ checks
@@ -159,25 +153,24 @@ def test_hash(dataset: str) -> str:
     """Hash of the whole test set (all tiers), so any change to a page, field or truth label shows."""
     if dataset in ("cord", "dude"):
         return _public(dataset)["test_sha256"]
-    if dataset == "challenge":                       # its manifest has no image hashes, so the images are hashed here
-        h = hashlib.sha256(json.dumps(_challenge(), sort_keys=True).encode())
-        for _, (path, _) in sorted(gst_images(dataset).items()):
-            h.update(hashlib.sha256(path.read_bytes()).digest())
-        return h.hexdigest()
-    data = (gst_folder(dataset) / "test.jsonl").read_bytes().replace(b"\r\n", b"\n")
-    return hashlib.sha256(data).hexdigest()
+    return _file_hash(gst_manifest(dataset, "test"))
 
 
-def check_final(role: str) -> None:
-    """The generator marks a finished split with <role>.FROZEN next to the images. Before that, no model time is spent on it."""
+def _file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def check_final(dataset: str, role: str) -> None:
+    """The author of a set marks it as finished with a FROZEN file that holds its hash. Before that nothing uses it."""
     from bench.gst.generate import set_hash
 
-    mark = gst_root("gst") / f"{role}.FROZEN"
+    path = gst_manifest(dataset, role)
+    mark = config.CHALLENGE / "FROZEN" if dataset == "challenge" else gst_root("gst") / f"{role}.FROZEN"
     if not mark.exists():
-        raise IntegrityError(f"gst: {mark} does not exist, so the {role} split is not final yet")
-    rows = [json.loads(x) for x in (gst_folder() / f"{role}.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
-    if (now := set_hash(rows)) not in re.findall(r"\b[0-9a-f]{64}\b", mark.read_text(encoding="utf-8")):
-        raise IntegrityError(f"gst: bench/gst/manifests/{role}.jsonl is not the split marked as final in {mark}\n  this manifest {now}")
+        raise IntegrityError(f"{dataset}: {config.show(mark)} does not exist, so the {role} split is not final yet")
+    now = {set_hash(_rows(path)), _file_hash(path)}          # the authors use one or the other
+    if not now & set(re.findall(r"\b[0-9a-f]{64}\b", mark.read_text(encoding="utf-8"))):
+        raise IntegrityError(f"{dataset}: {config.show(path)} is not the split marked as final in {config.show(mark)}")
 
 
 def check_frozen(dataset: str) -> str:
@@ -191,6 +184,8 @@ def check_frozen(dataset: str) -> str:
 
 
 def freeze(dataset: str) -> str:
+    if dataset in ("gst", "challenge"):
+        check_final(dataset, "test")
     known = json.loads(config.FROZEN.read_text(encoding="utf-8")) if config.FROZEN.exists() else {}
     now = test_hash(dataset)
     if known.get(dataset, now) != now:

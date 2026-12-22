@@ -53,16 +53,15 @@ def _native(reader: Recorder, dataset: str, page, truth_page) -> dict:
     reader.stage = "native"
     if dataset == "dude":
         gens = ask_all(reader, [([page], qa_native(q), QA_TOKENS) for q in truth_page.question.values()])
-        vals = {i: None if is_abstention(g.text) else g.text.strip() for i, g in zip(truth_page.question, gens)}
-        out = {"native": vals}
+        out = {"native": {i: None if is_abstention(g.text) else g.text.strip() for i, g in zip(truth_page.question, gens)},
+               "native_failed": [i for i, g in zip(truth_page.question, gens) if g.truncated or not g.text.strip()]}
     else:
         prompt, n = (RECEIPT_NATIVE, RECEIPT_TOKENS) if dataset == "cord" else (GST_NATIVE, GST_TOKENS)
         (g,) = ask_all(reader, [([page], prompt, n)])
         found, broken = json_values(g.text)
         got = {f: getattr(field_value(found, f), "value", None) for f in truth_page.fields}
-        out = {"native": {f: None if is_abstention(v) else v for f, v in got.items()}}
-        if g.truncated or broken:
-            out = {"native": {f: None for f in truth_page.fields}, "native_error": "truncated" if g.truncated else broken}
+        out = {"native": {f: None if is_abstention(v) else v for f, v in got.items()},
+               "native_failed": [f for f in got if g.truncated or broken or field_value(found, f) is None]}
     reader.stage = None
     return out
 
@@ -172,7 +171,7 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
         if "test" in roles:
             truth.check_frozen(name)                 # no test item reaches the model before its set is final
         for role in roles if name == "gst" else ():
-            truth.check_final(role)
+            truth.check_final(name, role)
         pages = truth.load(name, tier, roles)
         if name == "cord":
             unpack_cord({p.doc_id for p in pages})

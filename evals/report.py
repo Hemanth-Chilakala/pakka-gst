@@ -1,6 +1,8 @@
 """Results as Markdown. The same text is printed and written to results/, so the README can only quote what was printed."""
 from __future__ import annotations
 
+import math
+
 from . import config
 from .summary import Stat
 from .systems import LABELS, OURS, PRIMARY_BASELINE
@@ -42,6 +44,41 @@ def status(o) -> str:
     return "fixed" if o.certified is None else "certified" if o.certified else "not certified"
 
 
+def certification(r: dict, names: list[str]) -> list[str]:
+    """Every planned threshold, in the order fixed on fit, and what the calibrate split said."""
+    rows, bills = [], 0
+    for k in names:
+        rec = r["outputs"][k].certification
+        if not rec:
+            continue
+        plan, cert = rec["plan"], rec["certificate"]
+        bills, n = cert["bills"], len(plan["thresholds"])
+        if not n:
+            rows.append([LABELS.get(k, k), "none planned", *[""] * 6, "not certified"])
+        for i, t in enumerate(plan["thresholds"]):
+            head = [LABELS.get(k, k), f"{i + 1} of {n}", f"{t:.3f}", f"{plan['bets'][i]:g}" if plan["bets"] else "1"]
+            if i < len(cert["trials"]):
+                x = cert["trials"][i]
+                rows.append(head + [f"{x['accepted']:g}", f"{x['unsafe']:g}", f"{math.exp(min(x['log_evidence'], 50)):.3g}",
+                                    bound(x["upper_bound"]), "passed" if x["passed"] else "failed"])
+            elif k in (OURS, PRIMARY_BASELINE):          # the full plan of every system is in the JSON file
+                rows.append(head + ["", "", "", "", "not tried"])
+    if not rows:
+        return []
+    need = 1 / plan["alpha"]
+    return ["### Certification on the calibrate split", "",
+            f"{bills} independent documents. Threshold order and bet sizes were chosen on the fit split and fixed before the calibrate split was "
+            f"opened. An attempt passes when its evidence reaches {need:g} (one-sided {1 - plan['alpha']:.0%}); testing stops at the first failure, and the last "
+            "threshold that passed is used. The full plans are in the JSON file. Accepted and unsafe are averages over the versions of a document.", "",
+            f"**What a pass means:** at most {plan['target']:.0%} unsafe accepts on this fixed calibration mixture of templates and conditions, and nothing beyond it. "
+            "It is no promise for other templates, other conditions or real bills; the test table above is the evidence for unseen ones.", "",
+            table(["System", "Attempt", "Threshold", "Bet", "Accepted", "Unsafe", "Evidence", "Upper bound", "Outcome"], rows), ""]
+
+
+def bound(x: float | None) -> str:
+    return "undefined" if x is None else "no bound" if x > .9999 else pct(Stat(x))
+
+
 def dataset_report(title: str, r: dict) -> str:
     st, outs = r["stats"], r["outputs"]
     n = r["sizes"]
@@ -58,7 +95,7 @@ def dataset_report(title: str, r: dict) -> str:
     def block(names):
         return table(["System", "Accepted automatically", "Unsafe among accepted", "Upper bound", "Useful coverage", "Sent to a person",
                       "Said not present", "AURC", "Threshold"],
-                     [[LABELS.get(k, k), pct(s["coverage"]), pct(s["unsafe_rate"], counts=True), pct(s["unsafe_upper_bound"]),
+                     [[LABELS.get(k, k), pct(s["coverage"]), pct(s["unsafe_rate"], counts=True), bound(s["unsafe_upper_bound"].value),
                        pct(s["useful_coverage"]), pct(s["review_share"]), pct(s["abstain_share"]), num(s["aurc"]),
                        status(outs[k])] for k in names if (s := st.get(k))])
 
@@ -70,6 +107,10 @@ def dataset_report(title: str, r: dict) -> str:
         word = "**Primary comparison, fixed in advance**" if r["dataset"] == "gst" else "Same comparison on this benchmark"
         out += [f"{word}: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen 2% threshold: "
                 f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}; AURC: {num(d['aurc'])}.", ""]
+    if not n.get("policy_from"):
+        out += certification(r, r["trust"])
+    else:
+        out += [f"Certificates and their limits: see {n['policy_from']}. They do not extend to this set.", ""]
     if r["end_to_end"]:
         out += ["### End to end, with cost", "",
                 table(["System", "Accepted automatically", "Unsafe among accepted", "Whole pages without a person",

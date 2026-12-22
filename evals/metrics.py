@@ -42,32 +42,35 @@ def ratio(num: np.ndarray, den: np.ndarray, w: np.ndarray) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------------ certification
-def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, r: float, k: int) -> float:
-    """Log of the product over documents of 1 + (r*A - W) / ((1-r)*K).
+def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, r: float, k: int, bet: float = 1.0) -> float:
+    """Log of the product over documents of 1 + b * (r*A - W) / ((1-r)*K).
 
     Its expectation is at most 1 if the true unsafe rate is r or more, whatever the dependence inside a document, so
     a product of 20 rejects "rate >= r" at the 5% level (SPEC section 4)."""
     a, u = np.asarray(accepted, float), np.asarray(unsafe, float)
     if (a > k).any() or (u > a).any() or (u < 0).any():
         raise ValueError("need 0 <= unsafe <= accepted <= K in every document")
+    if bet == 1 and (u >= k).any():       # K fields accepted and all wrong: the factor is exactly 0, at every r. Rounding would hide it.
+        return -np.inf
     with np.errstate(divide="ignore"):
-        return float(np.log1p((r * a - u) / ((1 - r) * k)).sum())
+        return float(np.log1p(bet * (r * a - u) / ((1 - r) * k)).sum())
 
 
-def certified(accepted, unsafe, r: float, k: int, alpha: float = 0.05) -> bool:
-    return log_evidence(accepted, unsafe, r, k) >= np.log(1 / alpha)
+def certified(accepted, unsafe, r: float, k: int, alpha: float = 0.05, bet: float = 1.0) -> bool:
+    return log_evidence(accepted, unsafe, r, k, bet) >= np.log(1 / alpha)
 
 
-def upper_bound(accepted, unsafe, k: int, alpha: float = 0.05) -> float:
-    """Smallest rate the same test rejects: a one-sided (1-alpha) upper bound. 1.0 when nothing was accepted."""
+def upper_bound(accepted, unsafe, k: int, alpha: float = 0.05, bet: float = 1.0) -> float:
+    """Smallest rate the same test rejects: a one-sided (1-alpha) upper bound. 1.0 means no bound: nothing was accepted,
+    there are too few documents, or (with a bet of 1) one document was accepted whole and is wholly wrong."""
     if not np.sum(accepted):
         return 1.0
     lo, hi = 0.0, 1.0 - 1e-9
-    if not certified(accepted, unsafe, hi, k, alpha):
+    if not certified(accepted, unsafe, hi, k, alpha, bet):
         return 1.0
     for _ in range(50):
         mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if certified(accepted, unsafe, mid, k, alpha) else (mid, hi)
+        lo, hi = (lo, mid) if certified(accepted, unsafe, mid, k, alpha, bet) else (mid, hi)
     return hi
 
 
