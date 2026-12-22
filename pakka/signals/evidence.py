@@ -55,7 +55,7 @@ class Evidence:
 
 
 # ---------------------------------------------------------------------------- places of each kind
-_AMOUNT = re.compile(r"(?<![\w.,/\-])-?(?:₹|Rs\.?|INR)?\s?(\d[\d,]*(?:\.\d{1,3})?)(?:/-)?(?![\w/]|[.,\-]\d|\s?%)", re.I)
+AMOUNT = re.compile(r"(?<![\w.,/\-])-?(?:₹|Rs\.?|INR)?\s?(\d[\d,]*(?:\.\d{1,3})?)(?:/-)?(?![\w/]|[.,\-]\d|\s?%)", re.I)
 _DATE = re.compile(r"(?<!\d)(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}(?:st|nd|rd|th)?[-/. ]{1,2}(?:\d{1,2}|[A-Za-z]{3,9}|[ऀ-ॿ]{2,8})\.?[-/., ']{1,2}"
                    r"(?:\d{4}|\d{2})|[A-Za-z]{3,9}\.? \d{1,2},? \d{4})(?!\d)")
 _GSTIN = re.compile(r"(?<![A-Za-z0-9])(?:[A-Z0-9](?: ?[A-Z0-9]){14}|[A-Z0-9]{12,17})(?![A-Za-z0-9])")
@@ -88,7 +88,7 @@ def _gstin_like(g: str) -> bool:
     return min(off(g[i:i + 15].ljust(15, "?")) for i in range(max(1, len(g) - 14))) <= 3 or off("?" + g) <= 4
 
 
-def _amount_label(segs, seg, a, box):
+def amount_label(segs, seg, a, box):
     left = left_label(segs, seg, a, box, AMOUNT_KEYS)
     above = above_label(segs, seg, box, AMOUNT_KEYS)
     lk, ak = left and left[0], above and above[0]
@@ -103,7 +103,7 @@ def _amount_label(segs, seg, a, box):
     return lk, left, True
 
 
-def _spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
+def find_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
     kind = FIELD_TYPE.get(field, "text")
     if kind == "amount":
         return _amount_spots(field, segs)
@@ -192,13 +192,13 @@ def _amount_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
     own = {"taxable_value": "taxable"}.get(field, field)
     out = []
     for seg in segs:
-        for m in _AMOUNT.finditer(seg.text):
+        for m in AMOUNT.finditer(seg.text):
             a, b = m.span(1)
             value = parse_amount(m[1])
             if value is None:
                 continue
             box = seg.span_box(a, b)
-            label, hit, strong = _amount_label(segs, seg, a, box)
+            label, hit, strong = amount_label(segs, seg, a, box)
             if label == "rate":
                 continue
             score = (OWN if strong else UNLABELLED) if label == own else UNLABELLED if label in (None, "amount") else OTHER
@@ -272,7 +272,7 @@ def _squash(text: str) -> tuple[str, list[int]]:
     return "".join(text[i] for i in keep).casefold(), keep
 
 
-def _find_text(field: str, value: str, segs: Sequence[Seg]) -> list[Spot]:
+def find_text(field: str, value: str, segs: Sequence[Seg]) -> list[Spot]:
     """Exact occurrences of a name, number or answer, ignoring only case, spaces and light punctuation."""
     out, kind = [], FIELD_TYPE.get(field, "text")
     want = normalise(field, value)
@@ -342,12 +342,12 @@ def _similar(field: str, want: str, spots: Sequence[Spot], segs: Sequence[Seg]) 
 
 def evidence(field: str, value: str | None, segs: Sequence[Seg]) -> Evidence:
     """Where one source shows `value`, how well the label fits, and which other values compete with it."""
-    spots = _spots(field, segs)
+    spots = find_spots(field, segs)
     want = normalise(field, value) if value else ""
     mine = [s for s in spots if want and s.norm == want]
     kind = FIELD_TYPE.get(field, "text")
     if want and kind in ("id", "name", "text"):
-        mine = _find_text(field, value, segs) or mine
+        mine = find_text(field, value, segs) or mine
     if want and kind == "state" and not mine:
         mine = [Spot(s.text, want, UNLABELLED, None, s.box, s.box, s, (0, len(s.text)))
                 for s in segs if len(s.text) > 3 and parse_state(re.sub(r"\d+", " ", s.text)) == want]

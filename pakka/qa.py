@@ -19,7 +19,7 @@ from .pipeline import Config, DocRows, ask_all, log_odds
 from .prompts import CROP_TOKENS, QA_GROUNDED_TOKENS, QA_TOKENS, qa_direct, qa_grounded
 from .signals.beliefs import belief, field_value, is_abstention, json_values
 from .signals.crop import crop_box, cut
-from .signals.evidence import OTHER, OWN, UNLABELLED, _find_text
+from .signals.evidence import OTHER, OWN, UNLABELLED, find_text
 from .signals.injection import instruction_like
 from .signals.labels import same_column, same_row
 from .signals.layout import Box, Seg, segments_from_words, union
@@ -49,10 +49,10 @@ def agreement(a: str, b: str | None) -> float:
 
 def _support(answer: str, label: str | None, segs: list[Seg]) -> tuple[float, Box | None]:
     """How well the page shows the answer: next to the stated label, printed anywhere, or not at all."""
-    spots = _find_text("answer", answer, segs)
+    spots = find_text("answer", answer, segs)
     if not spots:
         return 0.0, None
-    names = [s.box for s in _find_text("answer", label, segs)] if label and not is_abstention(label) else []
+    names = [s.box for s in find_text("answer", label, segs)] if label and not is_abstention(label) else []
 
     def near(box: Box) -> bool:
         line = box[3] - box[1]
@@ -125,9 +125,9 @@ class QA:
 
         row.doubtful = not a.truncated and (bool(before.blocks) or agree < OWN or not support >= self.config.doubt_evidence
                                             or not signals["belief"] >= log_odds(log(self.config.doubt_belief)))
-        aim = box or next((s.box for s in _find_text("answer", second or label or "", segs or [])), None)
+        aim = box or next((s.box for s in find_text("answer", second or label or "", segs or [])), None)
         if self.config.crop and row.doubtful and aim is not None:    # without a place to look there is nothing to enlarge
-            wide = union([aim, *(s.box for s in _find_text("answer", label, segs)[:1])]) if label and not is_abstention(label) else aim
+            wide = union([aim, *(s.box for s in find_text("answer", label, segs)[:1])]) if label and not is_abstention(label) else aim
             region = crop_box(page.size, "answer", wide, None)
             (g,) = ask_all(self.reader, [([cut(page, region, hide)], qa_direct(question), CROP_TOKENS)])
             used.append(g)

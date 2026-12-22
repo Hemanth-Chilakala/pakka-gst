@@ -247,3 +247,23 @@ def test_question_answering():
                                       ("Yes", "yes.", 1), ("cat", "dog", 0), ("5 kg", "5", 0.6)])
 def test_answer_agreement(a, b, want):
     assert agreement(a, b) == pytest.approx(want, abs=.31 if (a, b) == ("5 kg", "5") else 1e-9) or b == "5"
+
+
+def test_unclear_parts_are_never_accepted():
+    _, f = run(Script({"supplier_name": "Asha [unclear] Pvt Ltd"}, crops={"supplier_name": "Asha [unclear] Pvt Ltd"}))
+    assert f["supplier_name"].status is Status.REVIEW and "unclear" in f["supplier_name"].reasons[0]
+
+
+def test_command_line(tmp_path, monkeypatch, capsys):
+    import pakka.pipeline as p
+    path = tmp_path / "bill.png"
+    image().save(path)
+    assert p.main([str(path), "--cache", str(tmp_path / "cache"), "--jobs", str(tmp_path / "jobs")]) == 2
+    assert "No cached answer" in capsys.readouterr().err
+    monkeypatch.setattr(p, "build_reader", lambda *a: Script())
+    monkeypatch.setattr("pakka.signals.witness.TesseractWitness", lambda *a: Page())
+    assert p.main([str(path)]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["doc_id"] == "bill" and len(doc["fields"]) == 12 and doc["policy"]
+    total = next(f for f in doc["fields"] if f["name"] == "total")
+    assert total["value"] == "1,18,000.00" and total["status"] == "accept" and total["rules"]["parts_sum"] == "pass" and total["reasons"]

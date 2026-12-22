@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Sequence
 
 from ..rules import Evidence as RuleContext, parse_amount
-from .evidence import _amount_label, _AMOUNT
+from .evidence import amount_label, AMOUNT
 from .labels import AMOUNT_KEYS, classify, same_row
 from .layout import Seg
 
@@ -45,13 +45,13 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
     adjustments: list[Decimal] = []
     charges, rates = False, set()
     for seg in segs:
-        for m in _AMOUNT.finditer(seg.text):
+        for m in AMOUNT.finditer(seg.text):
             a, b = m.span(1)
             value = parse_amount(m[1])
             if value is None:
                 continue
             box = seg.span_box(a, b)
-            key, hit, strong = _amount_label(segs, seg, a, box)
+            key, hit, strong = amount_label(segs, seg, a, box)
             if strong and key in (*_SIGN, "round_off") and value:
                 negative = re.search(r"[-−(]\s*(₹|Rs\.?)?\s*$", seg.text[:a]) or re.search(r"\bless\b", seg.text, re.I)
                 if key == "round_off":
@@ -62,9 +62,9 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
             elif not strong and key in ("taxable", "amount") and hit:
                 lines.setdefault((key != "taxable", hit[1]), []).append((value, seg))
         labels = classify(seg.text, AMOUNT_KEYS)
-        if labels and labels[0][0] in _SIGN and not _AMOUNT.search(seg.text):
+        if labels and labels[0][0] in _SIGN and not AMOUNT.search(seg.text):
             row = [s for s in segs if s is not seg and same_row(s.box, seg.box)]
-            if row and not any(_AMOUNT.search(s.text) or classify(s.text, AMOUNT_KEYS) for s in row):
+            if row and not any(AMOUNT.search(s.text) or classify(s.text, AMOUNT_KEYS) for s in row):
                 charges = True                          # a charge is printed, but its amount was not read
         if {k for k, _, _ in labels} & {"cgst", "sgst", "igst"} and _PERCENT.search(seg.text):
             r = _rate(segs, seg)

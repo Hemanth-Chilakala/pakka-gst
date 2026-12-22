@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from math import exp, isnan, log, nan
 from typing import Sequence
 
@@ -24,7 +25,7 @@ from .rules import blame, blocked, parse_amount, passes, run_rules
 from .signals.beliefs import JsonValue, belief, field_value, is_abstention, json_values
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
-from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, evidence, label_box
+from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, evidence, find_spots, label_box
 from .signals.injection import instruction_like
 from .signals.layout import Seg, segments_from_transcript, segments_from_words
 from .signals.normalise import FIELD_TYPE, normalise, same
@@ -85,8 +86,7 @@ def clean_reply(name: str, text: str) -> str | None:
         return None
     kind = FIELD_TYPE[name]
     if kind in ("gstin", "date", "amount"):             # "The GSTIN is 27..." -> the one value of that kind in it
-        from .signals.evidence import _spots
-        found = {s.norm: s.text for s in _spots(name, [Seg(text, (0, 0, 1, 1), list(range(len(text))))])}
+        found = {s.norm: s.text for s in find_spots(name, [Seg(text, (0, 0, 1, 1), list(range(len(text))))])}
         if len(found) == 1:
             return next(iter(found.values()))
     return re.sub(r"^[A-Za-z .]{0,30}:\s*", "", text.split("\n")[0]).strip() or None
@@ -150,6 +150,7 @@ class _Sheet:
         self.spans: dict[str, JsonValue | None] = {n: field_value(found, n) for n in GST_FIELDS}
         self.values = {n: v.value if v and not is_abstention(v.value) else None for n, v in self.spans.items()}
         self.rules = run_rules(self.values, self.context)
+        self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
 
     # ------------------------------------------------------------------------------------------ first look
     def view(self, name: str, value: str | None, rules, crop: dict | None = None) -> tuple[View, Evidence, Evidence | None]:
@@ -168,6 +169,8 @@ class _Sheet:
             return view, in_text, on_page
         if self.error:
             view.blocks["output"] = ["Patram's answer was cut off." if self.error == "truncated" else "Patram's answer was not well formed."]
+        elif re.search(r"\bunclear\b|\billegible\b|\[\?+\]|\ufffd", value, re.I):
+            view.blocks["output"] = ["Patram marked part of this value as unclear."]
         if hard := blocked(rules).get(name):
             view.blocks["rules"] = hard
         if in_text.conflict:
@@ -197,7 +200,6 @@ class _Sheet:
         spot = on_page and (on_page.spot or on_page.near)
         label = label_box(name, self.page_segs) if self.page_segs is not None else None
         row.box = tuple(int(v) for v in spot.value_box) if spot else None
-        self.aims = getattr(self, "aims", {})
         self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
         s = view.signals
         row.doubtful = not self.error and (
@@ -276,7 +278,6 @@ class _Sheet:
 # ---------------------------------------------------------------------------------------------- helpers
 def _close(value: str | None, norm: str) -> bool:
     """Nearly the same characters: more likely OCR noise than another value."""
-    from difflib import SequenceMatcher
     a = re.sub(r"\W", "", str(value or "")).upper()
     b = re.sub(r"\W", "", norm).upper()
     return SequenceMatcher(None, a, b, autojunk=False).ratio() >= 0.8
