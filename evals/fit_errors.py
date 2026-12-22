@@ -30,13 +30,12 @@ from pakka.signals.beliefs import json_values
 from pakka.signals.evidence import evidence
 from pakka.signals.layout import Page as Segments, segments_from_words
 from pakka.signals.upright import turned
-from pakka.signals.witness import TesseractWitness
 from pakka.trust import SYSTEMS, default_policy
 from pakka.trust.model import answered, vetoes
 from pakka.trust.proof import SUMS
 from pakka.types import Generation, RuleOutcome, Status
 
-from . import collect, config, protocol, truth
+from . import collect, config, ocr, protocol, truth
 from .frame import Frame, build
 from .prompts import RECEIPT_A, receipt_crop
 from .receipts import Receipts
@@ -72,7 +71,8 @@ class Asked:
 
 
 def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
-    reader, witness = Asked(ReplayReader(cache)), TesseractWitness(Path(cache) / "witness")
+    reader, witness = Asked(ReplayReader(cache)), ocr.witnesses(dataset, Path(cache) / "witness")
+    first, witness = witness[0], witness if len(witness) > 1 else witness[0]
     image, cfg = collect.image_of(dataset, p).convert("RGB"), Config(crop=crops)
     rows, flags = [], []
     if dataset == "dude":
@@ -94,7 +94,7 @@ def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
     out = {"doc_id": p.doc_id, "rows": [r.to_json() for r in rows], "flags": sorted(set(flags))}
     if dataset == "gst":                             # what the OCR engine has at this field, for the list
         turn = next((int(x.rsplit("_", 1)[1]) for x in flags if x.startswith("page_turned_")), 0)
-        segs = Segments(segments_from_words(witness.words(turned(image, turn)) or []))
+        segs = Segments(segments_from_words(first.words(turned(image, turn)) or []))
         out["ocr"] = {r.name: _ocr(evidence(r.name, r.after.value, segs)) for r in rows if r.after.value}
     return out, reader.seen
 

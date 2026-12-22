@@ -32,9 +32,9 @@ from pakka.reader import MissingGeneration, ReplayReader
 from pakka.reader.keys import image_sha
 from pakka.signals.beliefs import field_value, is_abstention, json_values
 from pakka.signals.upright import turned
-from pakka.signals.witness import CONFIG as WITNESS, LOOK, TesseractWitness
+from pakka.signals.witness import TesseractWitness
 
-from . import config, evidence, protocol, truth
+from . import config, evidence, ocr, protocol, truth
 from .prompts import GST_NATIVE, GST_TOKENS, RECEIPT_NATIVE, RECEIPT_TOKENS, RECEIPT_WORDS, qa_native
 from .receipts import Receipts
 
@@ -70,19 +70,18 @@ class Words:
     """Passes OCR requests through and notes which stored files a page used. The pipeline treats missing OCR words as missing
     evidence and goes on; that would quietly change decisions on a machine without Tesseract, so here it stops."""
 
-    def __init__(self, witness):
-        self.witness, self.used = witness, {}
+    def __init__(self, witness, engine: ocr.Engine = ocr.ENGINES["tesseract"], used: dict | None = None):
+        self.witness, self.engine, self.used = witness, engine, {} if used is None else used
         if hasattr(witness, "look"):
-            self.look = lambda image: self._get("look", LOOK, "an enlarged part of a page", image)
+            self.look = lambda image: self._get("look", engine.look, "an enlarged part of a page", image)
 
     def words(self, image):
-        return self._get("words", WITNESS, "a page", image)
+        return self._get("words", self.engine.words, "a page", image)
 
     def _get(self, how: str, settings: str, what: str, image):
         got, path = getattr(self.witness, how)(image), Path(self.witness.dir) / f"{image_sha(image)}.{settings}.json"
         if got is None or not path.exists():
-            raise truth.IntegrityError(f"no OCR words for {what} ({path.name[:12]}...): fetch the complete cache/witness, or install Tesseract with the "
-                                       "eng and hin data")
+            raise truth.IntegrityError(f"no OCR words of {self.engine.title} for {what} ({path.name[:12]}...): fetch the complete cache/witness, or {self.engine.install}")
         self.used[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         return got
 
@@ -121,7 +120,12 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
         raise truth.IntegrityError(f"{dataset}/{truth_page.doc_id}: this image has other pixels than the frozen one. "
                                    "Check the pinned versions in docs/DATA.md.")
     rec, missing, rows, flags, native = Recorder(reader, page, sha), None, [], [], {}
-    witness = Words(witness) if witness else None
+    used: dict[str, str] = {}
+    engines, given = ocr.engines(dataset), witness if isinstance(witness, (list, tuple)) else [witness] if witness else []
+    if given and len(given) != len(engines):
+        raise truth.IntegrityError(f"{dataset}: {len(given)} OCR engines were passed, and this set uses {len(engines)} ({', '.join(e.title for e in engines)})")
+    words = [Words(w, e, used) for w, e in zip(given, engines)]
+    witness = words if len(words) > 1 else words[0] if words else None         # an adapter that knows one engine only gets that one
     try:
         if dataset == "dude":
             qa = QA(rec, witness)
@@ -152,7 +156,7 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
             missing = missing or e
     if missing:
         raise missing
-    return {"doc_id": truth_page.doc_id, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(witness.used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
+    return {"doc_id": truth_page.doc_id, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
             "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **({"turned": rec.turned} if rec.turned else {}), **native}
 
 
@@ -202,7 +206,7 @@ def _work(dataset: str, cache: str, jobs: str | None, page) -> tuple[str, dict |
     if _READER is None:
         _READER = ReplayReader(cache, jobs=jobs)
     try:
-        return "ok", one(dataset, image_of(dataset, page), page, _READER, TesseractWitness(Path(cache) / "witness"))
+        return "ok", one(dataset, image_of(dataset, page), page, _READER, ocr.witnesses(dataset, Path(cache) / "witness"))
     except MissingGeneration:
         return "missing", page.doc_id
 
@@ -275,8 +279,8 @@ def check(names: list[str], tier: str) -> int:
     bad = Counter()
     for name in names:
         docs = evidence.read(config.EVIDENCE / f"{name}.jsonl.gz")
-        # Released words only. Tesseract is asked just where they may not be released; other words then show as a difference.
-        reader, witness = ReplayReader(config.CACHE), TesseractWitness(config.CACHE / "witness", live=name in config.WITHHELD)
+        # Released words only. The OCR engines are asked just where they may not be released; other words then show as a difference.
+        reader, witness = ReplayReader(config.CACHE), ocr.witnesses(name, config.CACHE / "witness", live=name in config.WITHHELD)
         for p in truth.load(name, tier):
             again = json.loads(json.dumps(one(name, image_of(name, p), p, reader, witness)))
             bad[name] += json.dumps(again, sort_keys=True) != json.dumps(docs[p.doc_id], sort_keys=True)

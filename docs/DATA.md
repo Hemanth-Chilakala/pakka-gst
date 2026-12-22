@@ -142,7 +142,9 @@ Four more checks run before anything is fitted, certified or scored:
 - **Turned pages:** a page that lies on its side is turned upright before the first read. The evidence then names the upright image, and every whole-page call, that of the
   native-abstention baseline included, must have been made on it.
 - **OCR words:** every file of OCR words that was used is there and unchanged, those of enlarged parts of a page included. Making the signals again
-  (`python -m evals.collect --check`) stops if one is missing; it never goes on without it. For DUDE only the hashes are released, so that needs Tesseract and the PDFs.
+  (`python -m evals.collect --check`) stops if one is missing; it never goes on without it. For DUDE only the hashes are released, so that needs the OCR engines and the PDFs.
+  Bills are read by two engines, Tesseract first and then RapidOCR (`docs/notes/witness_rapid.md`); `evals/config.py` lists the engines of every set, and the plan records them.
+  The evidence must name the page words of each of them. Page words can be made ahead: `python -m evals.ocr --tier M --roles calibrate`. Outside fit that waits for the plan too.
 
 `python evaluate.py --other-engine DIR` is an optional extra: it applies the same frozen policy to a second set of answers for the same pages and counts the
 decisions that change. It writes its own files and does not touch the results.

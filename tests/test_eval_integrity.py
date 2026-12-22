@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 import evaluate
 from eval_fake import SHARES, FakeModel, FitOnlyModel, FitPage, NotFit, made_up_splits, schema_answer
-from evals import collect, config, evidence, protocol, truth
+from evals import collect, config, evidence, ocr, protocol, truth
 from evals.receipts import Receipts, look, proofs, rules
 from evals.truth import IntegrityError, Page
 from pakka.reader import JobQueue, ReplayReader
@@ -22,12 +22,12 @@ GOLD = {"subtotal": ["50,000"], "discount": [], "service_charge": [], "tax": ["5
 
 
 class Witness:
-    def __init__(self, folder):
-        self.dir = folder
+    def __init__(self, folder, engine="tesseract"):
+        self.dir, self.settings = folder, ocr.ENGINES[engine].words
 
     def words(self, image):
         self.dir.mkdir(exist_ok=True)
-        (self.dir / f"{collect.image_sha(image)}.{collect.WITNESS}.json").write_text("[]")
+        (self.dir / f"{collect.image_sha(image)}.{self.settings}.json").write_text("[]")
         return [Word(w, (10 + 150 * j, 10 + 30 * i, 100 + 150 * j, 30 + 30 * i), 95.0, 10 * i + j)
                 for i, row in enumerate(LINES) for j, w in enumerate(row)]
 
@@ -173,18 +173,51 @@ def test_every_file_of_ocr_words_that_was_used_is_released(site, capsys):
 
 def test_missing_ocr_words_stop_a_replay_instead_of_changing_it(tmp_path):
     """As on a machine without Tesseract: the page was read, the enlarged part was not."""
-    from pakka.signals.witness import LOOK, TesseractWitness
-
     page, part = receipt("page"), receipt("part")
-    for im, settings in ((page, collect.WITNESS), (part, LOOK)):
-        (tmp_path / f"{collect.image_sha(im)}.{settings}.json").write_text('[["A", 1, 2, 3, 4, 95.0, 0]]')
-    replay = collect.Words(TesseractWitness(tmp_path, live=False))
-    assert replay.words(page)[0].text == replay.look(part)[0].text == "A" and len(replay.used) == 2
-    for ask, im, what in ((replay.look, page, "an enlarged part of a page"), (replay.words, part, "a page")):
-        with pytest.raises(IntegrityError, match=f"no OCR words for {what} "):
-            ask(im)
-    assert TesseractWitness(tmp_path, live=False).look(page) is None         # the pipeline alone would go on without them
+    for engine in ocr.ENGINES.values():
+        for im, settings in ((page, engine.words), (part, engine.look)):
+            (tmp_path / f"{collect.image_sha(im)}.{settings}.json").write_text('[["A", 1, 2, 3, 4, 95.0, 0]]')
+        replay = collect.Words(engine.kind(tmp_path, live=False), engine)
+        assert replay.words(page)[0].text == replay.look(part)[0].text == "A" and len(replay.used) == 2
+        for ask, im, what in ((replay.look, page, "an enlarged part of a page"), (replay.words, part, "a page")):
+            with pytest.raises(IntegrityError, match=f"no OCR words of {engine.title} for {what} "):
+                ask(im)
+        assert engine.kind(tmp_path, live=False).look(page) is None          # the pipeline alone would go on without them
     assert not hasattr(collect.Words(Witness(tmp_path)), "look")
+
+
+def test_a_bill_needs_the_words_of_both_engines(tmp_path):
+    """One engine less would give other decisions, so it stops: before the page is read, while it is read, and when the release is checked."""
+    page = Page("d", "d", "fit", "clean", {})
+    both = [Witness(tmp_path), Witness(tmp_path, "rapid")]
+    for given in (both[:1], both[0]):
+        with pytest.raises(IntegrityError, match=r"gst: 1 OCR engines were passed, and this set uses 2 \(Tesseract, RapidOCR\)"):
+            collect.one("gst", receipt(0), page, None, given)
+    files = ocr.page_files("gst", "im")
+    assert files == [f"im.{ocr.ENGINES['tesseract'].words}.json", f"im.{ocr.ENGINES['rapid'].words}.json"] and ocr.page_files("synthetic", "im") == files[:1]
+    (tmp_path / "witness").mkdir()
+    for f in files:
+        (tmp_path / "witness" / f).write_text("[]")
+    words = [{"file": f, "sha256": hashlib.sha256(b"[]").hexdigest()} for f in files]
+    evidence._check_words("gst", "d", "im", words, tmp_path)
+    for left, name in ((words[:1], "RapidOCR"), (words[1:], "Tesseract"), ([], "Tesseract, RapidOCR")):
+        with pytest.raises(IntegrityError, match=f"which OCR words of the page it used \\({name}\\)"):
+            evidence._check_words("gst", "d", "im", left, tmp_path)
+    evidence._check_words("gst", "d", "im", words[:1], tmp_path, 1)
+    old = [words[0], words[1] | {"file": "im.v0-older-settings.json"}]
+    with pytest.raises(IntegrityError, match="RapidOCR"):
+        evidence._check_words("gst", "d", "im", old, tmp_path)
+    (tmp_path / "witness" / files[1]).unlink()
+    with pytest.raises(IntegrityError, match="are missing in cache/witness"):
+        evidence._check_words("gst", "d", "im", words, tmp_path)
+
+
+def test_page_words_outside_fit_wait_for_the_plan(monkeypatch, tmp_path, capsys):
+    """The command that is ready for calibrate and test reads no page before a plan is committed."""
+    monkeypatch.setattr(config, "PLAN", tmp_path / "none.json")
+    monkeypatch.setattr(truth, "load", lambda *a: pytest.fail("a page was loaded"))
+    for role in ("calibrate", "test"):
+        assert ocr.main(["--tier", "M", "--roles", role, "--cache", str(tmp_path)]) == 1 and "Freeze the plan" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------------------------- the proof gate
@@ -591,7 +624,7 @@ def test_gst_intervals_resample_bills_not_pages():
 
 
 # ---------------------------------------------------------------------------------------------- may a crop replace a value?
-def test_a_bill_is_stored_both_ways_only_where_a_crop_replaced_a_value(monkeypatch):
+def test_a_bill_is_stored_both_ways_only_where_a_crop_replaced_a_value(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     from pakka.trust import FieldRow, View
@@ -614,7 +647,7 @@ def test_a_bill_is_stored_both_ways_only_where_a_crop_replaced_a_value(monkeypat
     field = {"total": {"present": True, "legible": True, "valid": True, "norm": "2.00", "also": [], "printed": "2.00"}}
     docs, pages = {}, [Page(d, d, "test", "injection", field) for d in ("same", "changes")]
     for p in pages:
-        docs[p.doc_id] = collect.one("gst", receipt(p.doc_id), p, None, Witness(config.ROOT))
+        docs[p.doc_id] = collect.one("gst", receipt(p.doc_id), p, None, [Witness(tmp_path), Witness(tmp_path, "rapid")])
     value = lambda key: docs["changes"][key][0]["after"]["value"]
     assert "kept_rows" not in docs["same"] and "open_kept_rows" not in docs["same"] and "open_rows" in docs["same"]
     assert (value("rows"), value("kept_rows"), value("open_rows"), value("open_kept_rows")) == ("2.00", "1.00", "2.00", "1.00")
@@ -637,7 +670,7 @@ def test_a_page_that_was_turned_upright_is_one_page_and_not_a_crop(tmp_path, mon
     monkeypatch.setattr("pakka.pipeline.turn_needed", lambda page, witness: 90 if witness.words(page) and page.size == (400, 300) else 0)
     field = {"present": True, "legible": True, "valid": True, "norm": "55000.00", "also": [], "printed": "55,000"}
     page, image = Page("d", "d", "test", "clean", {"total": field}), receipt(0).resize((400, 300))
-    witness, model = Witness(tmp_path / "witness"), FakeModel(lambda prompt, shas, rng: '{"total": "55,000"}' if "JSON" in prompt else "TOTAL 55,000", 1000)
+    witness, model = [Witness(tmp_path / "witness"), Witness(tmp_path / "witness", "rapid")], FakeModel(lambda prompt, shas, rng: '{"total": "55,000"}' if "JSON" in prompt else "TOTAL 55,000", 1000)
     for _ in range(5):
         reader = ReplayReader(tmp_path, jobs=tmp_path / "jobs")
         try:
@@ -656,10 +689,15 @@ def test_a_page_that_was_turned_upright_is_one_page_and_not_a_crop(tmp_path, mon
     assert of["page"] == of["second"] == of["native"] == [[d["turned"]["image"]]] and all(im != [d["turned"]["image"]] for im in of["crop"])
     pages = [Page("d", "d", "test", "clean", {"total": field}, image_sha=d["images"][0])]
     evidence.verify("gst", pages, {"d": d}, cache)
-    for broken, said in (({"flags": []}, "whether the page was turned"), ({"turned": d["turned"] | {"image": d["images"][0]}}, "another image"),
+    witness[1].words(image)                                 # also when RapidOCR had read the page as it lay
+    extra = [{"file": ocr.page_files("gst", d["images"][0])[1], "sha256": hashlib.sha256(b"[]").hexdigest()}]
+    for broken, said in (({"flags": []}, "whether the page was turned"), ({"turned": d["turned"] | {"image": d["images"][0]}}, "RapidOCR"),
+                         ({"turned": d["turned"] | {"image": d["images"][0]}, "witness": d["witness"] + extra}, "another image"),
                          ({"witness": [w for w in d["witness"] if d["turned"]["image"] not in w["file"]]}, "which OCR words")):
         with pytest.raises(IntegrityError, match=said):
             evidence.verify("gst", pages, {"d": d | broken}, cache)
+    names = {w["file"] for w in d["witness"]}
+    assert names == {f"{d['images'][0]}.{ocr.ENGINES['tesseract'].words}.json", *ocr.page_files("gst", d["turned"]["image"])}       # RapidOCR sees the upright page only
     with pytest.raises(IntegrityError, match="whether the page was turned"):
         evidence.verify("gst", pages, {"d": {k: v for k, v in d.items() if k != "turned"}}, cache)
     assert Pipeline is collect.Pipeline
