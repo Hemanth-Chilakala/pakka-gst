@@ -116,6 +116,43 @@ def test_cli_defaults_to_localhost():
     assert args.demo is True
 
 
+def test_pipeline_runner_passes_real_today_to_config(monkeypatch):
+    from datetime import date as real_date
+
+    import app.runner as runner_mod
+    from pakka.pipeline import Config, REFERENCE_DATE
+
+    captured: dict[str, object] = {}
+
+    class _FakePipeline:
+        def __init__(self, reader, witness=None, policy=None, config=None):
+            captured["config"] = config
+
+        def run(self, image, doc_id="document"):
+            return _sample_doc_result(doc_id)
+
+    class _FakeDate:
+        @staticmethod
+        def today():
+            return real_date(2027, 4, 15)
+
+    monkeypatch.setattr(runner_mod, "date", _FakeDate)
+
+    r = object.__new__(runner_mod.PipelineRunner)
+    r._reader = object()
+    r._witness = None
+    r._policy = None
+    r._pipeline_cls = _FakePipeline
+    r._config_cls = Config
+    r.policy_note = ""
+
+    doc = r.run_bill(Image.new("RGB", (64, 64), (255, 255, 255)), "live_date_check")
+    assert doc.doc_id == "live_date_check"
+    assert isinstance(captured["config"], Config)
+    assert captured["config"].today == real_date(2027, 4, 15)
+    assert captured["config"].today != REFERENCE_DATE
+
+
 def test_demo_loads_12_simulated_bills_and_sets_security_headers():
     app = create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)
     with TestClient(app) as client:

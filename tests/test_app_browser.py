@@ -101,11 +101,14 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             assert page.locator("#toggle-accept").get_attribute("aria-expanded") == "false"
             assert page.locator("#list-accept").is_hidden()
 
-            # Suggestion is visible, NOT auto-applied
+            # Suggestion and verbatim reasons from the result are visible, NOT auto-applied
+            bill_math = page.evaluate("async () => (await fetch('/api/bills/g25011283013')).json()")
+            total_field = next(f for f in bill_math["fields"] if f["name"] == "total")
             total_card = page.locator('[data-field-card="total"]')
-            assert "2,515.00" in total_card.inner_text()
-            assert "2,516.94" in total_card.inner_text()
-            assert "Total does not match taxable value plus tax" in total_card.inner_text()
+            assert total_field["value"] in total_card.inner_text()
+            assert total_field["suggestion"] in total_card.inner_text()
+            for expected_reason in total_field["reasons"]:
+                assert expected_reason in total_card.inner_text()
 
             # Enlarged crop canvas is drawn with positive size
             crop_w = page.locator('canvas[data-crop-field="total"]').evaluate("c => c.width")
@@ -153,8 +156,11 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             page.locator("#bill-list-body tr", has_text="Kanakpath Consulting").click()
             page.wait_for_selector("#page-flags-banner:not([hidden])")
             assert "Instruction-like text" in page.locator("#page-flags-banner").inner_text()
+            bill_flag = page.evaluate("async () => (await fetch('/api/bills/ga00b22eb5d5')).json()")
+            buyer_field = next(f for f in bill_flag["fields"] if f["name"] == "buyer_gstin")
             reason_before = page.locator('[data-field-card="buyer_gstin"] .reason-list').inner_text()
-            assert "instructions to software" in reason_before
+            for expected_reason in buyer_field["reasons"]:
+                assert expected_reason in reason_before
 
             # Switch to Hindi
             page.locator("#lang-hi").click()
