@@ -132,7 +132,7 @@ def test_a_complete_release_evaluates(site, capsys):
     frames = run_mod.load("cord", "S", Cache(config.CACHE))
     assert len(frames["test"]) == 80 and frames["test"].native_ran
     cost = frames["test"].cost["test-0"]
-    assert cost["page"]["calls"] == 2 and cost["native"]["calls"] == 1 and cost["page"]["tokens_in"] == 200
+    assert cost["page"]["calls"] == cost["second"]["calls"] == cost["native"]["calls"] == 1 and cost["page"]["tokens_in"] == 100
 
 
 def test_missing_model_answer_stops(site, capsys):
@@ -228,6 +228,25 @@ def test_every_value_must_say_whether_it_was_proven(site, capsys, monkeypatch, r
         assert evaluate.main(FREEZE) == 1 and "no proof signal" in err() and not config.PLAN.exists()
 
 
+@pytest.mark.parametrize("blocks,signals,said", [
+    ({}, {"proven": 0.0}, "contradict"), ({"proof": []}, {"proven": 0.0}, "without a reason"), ({"proof": [""]}, {"proven": 0.0}, "without a reason"),
+    ({"proof": ["no"], "proof_loose": []}, {"proven": 0.0, "proven_loose": 0.0}, "without a reason"), ({"rules": []}, {"proven": 1.0, "proven_loose": 1.0}, "without a reason"),
+    ({"proof": ["no"]}, {"proven": 1.0}, "contradict"), ({"proof": ["no"]}, {"proven": 0.0}, "second version"), ({"proof": ["no"]}, {"proven": 0.0, "proven_loose": 0.0}, "second version"),
+    ({"proof": ["no"]}, {"proven": 0.0, "proven_loose": 1.0}, None), ({"proof": ["no"], "proof_loose": ["no"]}, {"proven": 0.0, "proven_loose": 0.0}, None),
+    ({}, {"proven": 1.0, "proven_loose": 1.0}, None)])
+def test_a_value_without_proof_and_without_a_reason_is_an_error_not_an_accept(blocks, signals, said):
+    from evals.frame import build
+    from pakka.trust import FieldRow, View
+
+    row = FieldRow("d", "total", "amount", View("1", signals, blocks), View("1", signals, blocks))
+    f = build("cord", 8, [Page("d", "d", "fit", "receipt", {"total": {"present": True, "legible": True, "valid": True, "gold": ["1"]}})], {"d": {"rows": [row.to_json()]}})
+    if said:
+        with pytest.raises(IntegrityError, match=said):
+            protocol.gate_active(f)
+    else:
+        protocol.gate_active(f)
+
+
 # ---------------------------------------------------------------------------------------------- one engine
 def other_engine(folder, docs=None):
     """The same answers, labelled as if another engine had given them."""
@@ -310,7 +329,7 @@ def test_test_pages_are_queued_only_when_asked_for(monkeypatch, tmp_path):
 
 
 def test_a_test_only_set_leaves_no_trace_before_its_turn(tmp_path):
-    assert collect.collect(["challenge"], "S", ("fit", "calibrate"), tmp_path / "cache", tmp_path / "jobs") == {}
+    assert collect.collect(["challenge"], "S", ("fit",), tmp_path / "cache", tmp_path / "jobs") == {}
     assert not list(tmp_path.iterdir())
 
 
@@ -342,6 +361,68 @@ def test_a_plan_is_made_once_and_from_fit_alone(site, capsys, monkeypatch):
 def test_evaluation_needs_a_plan(site, capsys):
     config.PLAN.unlink()
     assert run(site) == 1 and "Freeze the plan on the fit split first" in capsys.readouterr().err
+
+
+@pytest.fixture
+def nothing_runs(monkeypatch):
+    """Loading, queueing, OCR, workers and the model: none of it may be reached."""
+    from pakka.reader import batch
+
+    def never(*a, **k):
+        raise AssertionError("reached before the plan was checked")
+
+    for where, name in ((truth, "load"), (truth, "check_frozen"), (truth, "check_final"), (truth, "gst_images"), (collect, "ProcessPoolExecutor"), (collect, "unpack_cord"),
+                        (collect, "image_of"), (collect, "_work"), (collect, "ReplayReader"), (collect, "TesseractWitness"), (JobQueue, "add"), (batch, "main")):
+        monkeypatch.setattr(where, name, never)
+    for name in truth.LOADERS:
+        monkeypatch.setitem(truth.LOADERS, name, never)
+
+
+@pytest.mark.parametrize("plan", ["none", "old code", "other tier"])
+def test_the_plan_is_checked_before_anything_outside_fit_is_touched(site, capsys, monkeypatch, nothing_runs, plan):
+    said = "Freeze the plan on the fit split first"
+    if plan == "none":
+        config.PLAN.unlink()
+    elif plan == "old code":
+        now, said = protocol.code(), "code: pakka/trust/model.py"
+        monkeypatch.setattr(protocol, "code", lambda: now | {"pakka/trust/model.py": "0"})
+    else:
+        said = "for tier S, not M"
+    tier, jobs = "M" if plan == "other tier" else "S", site[0] / "jobs"
+    for roles in (("calibrate",), ("test",), ("fit", "calibrate"), config.ROLES):
+        for sets in (["cord"], ["gst"], ["challenge"], ["dude", "cord"]):
+            with pytest.raises(IntegrityError, match=said):
+                collect.collect(sets, tier, roles, config.CACHE, jobs)
+    for start in (lambda: collect.live(["cord"], tier, "cpu", "weights"), lambda: collect.check(["cord"], tier)):
+        with pytest.raises(IntegrityError, match=said):
+            start()
+    for extra in ([], ["--live"]):
+        monkeypatch.setenv("PAKKA_MODEL", "weights")
+        assert evaluate.main(["--only", "cord", "--tier", tier, "--out", str(site[0] / "out"), "--workers", "1", *extra]) == 1 and said in capsys.readouterr().err
+    assert not jobs.exists() and not (config.ROOT / "jobs" / "requests").exists()
+    with pytest.raises(AssertionError, match="reached before"):                # the traps work, and fit needs no plan
+        collect.collect(["cord"], tier, ("fit",), config.CACHE, jobs)
+
+
+def test_a_plan_that_is_not_committed_opens_nothing(site, monkeypatch, tmp_path):
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *a], check=True, capture_output=True)
+    shutil.move(config.PLAN, repo / "plan.json")
+    monkeypatch.setattr(config, "ROOT", repo), monkeypatch.setattr(config, "PLAN", repo / "plan.json")
+    monkeypatch.setattr(protocol, "check", lambda plan, tier: [])
+    protocol.require("S", ("calibrate",))                    # a copy without git: the hashes are all there is
+    git("init")
+    (repo / "x").write_text("1")
+    git("add", "x"), git("commit", "-m", "code")
+    for change in (lambda: None, lambda: git("add", "."), lambda: (git("commit", "-m", "plan"), config.PLAN.write_text(config.PLAN.read_text() + " "))):
+        change()
+        with pytest.raises(IntegrityError, match="not committed as it is here"):
+            protocol.require("S", ("test",))
+    git("add", "."), git("commit", "-m", "again")
+    protocol.require("S", ("test",)), protocol.require("S", ("fit",))
 
 
 @pytest.mark.parametrize("what", ["code", "prompt", "setting", "split", "tier"])
@@ -627,6 +708,22 @@ def test_both_versions_of_the_proof_on_a_receipt():
     assert {"proof", "proof_loose"} <= set(unseen)                                          # not at its own label
     items = receipt_rows("55,000", lines=[("NASI GORENG", "30,000"), ("ES TEH", "20,000"), ("SUBTOTAL", "50,000")], gold={"subtotal": ["50,000"]})
     assert not items["subtotal"].after.blocks
+
+
+@pytest.mark.parametrize("read,accepted", [("1 250", True), ("1250", True), ("1,250", True), ("250", False), ("1", False)])
+def test_a_part_of_a_grouped_amount_is_never_accepted(read, accepted):
+    """The independent review: "1 250" is printed, Patram reads 250. Neither version of the proof lets that through, and the judge calls it wrong."""
+    from dataclasses import replace
+
+    from evals.systems import gated
+    from pakka.trust import default_policy
+    from pakka.types import Status
+
+    r = receipt_rows(read, total=read, lines=[("SUBTOTAL", "1 250"), ("TOTAL", "1 250")], gold={"subtotal": [read], "total": [read]})["total"]
+    for gate in ("proof", "proof_loose"):
+        policy = replace(default_policy(gated(default_policy().model.system, gate)), threshold=-1e9)        # the vetoes alone decide
+        assert (policy.status(r) is Status.ACCEPT) is accepted
+    assert truth.right("cord", "total", {"present": True, "gold": ["1 250"]}, read) is accepted
 
 
 def test_missing_proof_alone_asks_for_no_crop():

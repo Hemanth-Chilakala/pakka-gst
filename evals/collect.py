@@ -5,7 +5,7 @@
     (repeat both until nothing is missing: the crop re-reads depend on the first answers)
 
     python evaluate.py --freeze-plan --tier S            # then commit evals/frozen_plan.json
-    python -m evals.collect --tier S --roles calibrate   # stores nothing of these splits unless a plan is frozen
+    python -m evals.collect --tier S --roles calibrate   # opens nothing of these splits unless a plan is committed
     python -m evals.collect --tier S --roles test
     python -m evals.collect --check                      # recompute the released evidence and compare
 
@@ -25,7 +25,7 @@ from functools import partial
 from pathlib import Path
 
 from pakka.pipeline import Config, Pipeline, ask_all
-from pakka.prompts import QA_TOKENS
+from pakka.prompts import QA_TOKENS, READ_B, qa_grounded
 from pakka.qa import QA
 from pakka.reader import MissingGeneration, ReplayReader
 from pakka.reader.keys import image_sha
@@ -37,6 +37,9 @@ from .prompts import GST_NATIVE, GST_TOKENS, RECEIPT_NATIVE, RECEIPT_TOKENS, REC
 from .receipts import Receipts
 
 
+GROUNDED = qa_grounded("").partition("Question:")[0]
+
+
 class Recorder:
     """Passes calls through and notes which cached answers a page used."""
 
@@ -45,7 +48,7 @@ class Recorder:
 
     def generate(self, images, prompt, **kw):
         g = self.reader.generate(images, prompt, **kw)
-        stage = self.stage or ("page" if image_sha(images[0]) == self.sha else "crop")
+        stage = self.stage or ("crop" if image_sha(images[0]) != self.sha else "second" if prompt == READ_B or prompt.startswith(GROUNDED) else "page")
         self.calls.setdefault(g.cache_key, stage)
         return g
 
@@ -194,7 +197,8 @@ def _work(dataset: str, cache: str, jobs: str | None, page) -> tuple[str, dict |
 def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs: Path | None = None, workers: int = 3) -> dict:
     """One pass. Returns {set: (pages done, pages waiting for the model)}; writes evidence for sets that are complete.
 
-    Requests of any split may be queued, but signals outside the fit split are stored only when a plan is frozen and still valid."""
+    For any split but fit, the committed plan is checked before a page is loaded or a request is queued."""
+    protocol.require(tier, roles)
     out = {}
     for name in names:
         if "test" in roles:
@@ -211,8 +215,6 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
         done = [r for s, r in res if s == "ok"]
         out[name] = (len(done), len(pages) - len(done))
         if len(done) == len(pages):
-            if set(roles) - {"fit"}:
-                protocol.check(protocol.read(config.PLAN), tier)
             path = cache / "evidence" / f"{name}.jsonl.gz"
             old = evidence.read(path) if path.exists() else {}
             evidence.write(path, list({**old, **{d["doc_id"]: d for d in done}}.values()))
@@ -242,6 +244,7 @@ def live(names: list[str], tier: str, backend: str | None = None, model: str | N
     backend, model = backend or os.environ.get("PAKKA_BACKEND", "cuda"), model or os.environ.get("PAKKA_MODEL")
     if not model:
         raise truth.IntegrityError("--live needs the Patram 1.5 weights: set PAKKA_MODEL to their folder (and PAKKA_BACKEND=cpu without a GPU)")
+    protocol.require(tier, config.ROLES)
     jobs = config.ROOT / "jobs"
     for turn in range(6):
         state = collect(names, tier, config.ROLES, jobs=jobs)
@@ -255,6 +258,7 @@ def live(names: list[str], tier: str, backend: str | None = None, model: str | N
 
 def check(names: list[str], tier: str) -> int:
     """Recompute from images and cached answers, and compare with the released evidence."""
+    protocol.require(tier, config.ROLES)
     bad = Counter()
     for name in names:
         docs = evidence.read(config.EVIDENCE / f"{name}.jsonl.gz")

@@ -134,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("SYNTHETIC smoke test of the evaluation code. These numbers are not results.\n")
                 print(quick(a.out / "quick", pool))
             else:
+                protocol.require(tier, config.ROLES)          # before anything is loaded, queued or answered
                 names = a.only or [n for n in ORDER if (config.EVIDENCE / f"{n}.jsonl.gz").exists()]
                 if a.live:
                     from evals import collect

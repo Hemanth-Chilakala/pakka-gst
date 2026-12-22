@@ -102,8 +102,13 @@ def gate_active(f: Frame) -> None:
             at, proven = f"{f.dataset}/{r.doc_id}, {r.name}", v.signals.get("proven")
             if proven not in (0.0, 1.0):
                 raise IntegrityError(f"{at}: the value has no proof signal, so the proof gate did not run. Collect the signals again with the current code.")
+            if empty := [k for k, why in v.blocks.items() if not why or not all(why)]:
+                raise IntegrityError(f"{at}: the veto {empty[0]!r} is recorded without a reason. It would hold nothing back, so this record is broken.")
             if bool(proven) == ("proof" in v.blocks) or ("proof_loose" in v.blocks and proven):
                 raise IntegrityError(f"{at}: the proof signal and the proof veto contradict each other")
+            loose = v.signals.get("proven_loose")
+            if f.dataset == "cord" and loose not in (0.0, 1.0) or loose is not None and bool(loose) == ("proof_loose" in v.blocks):
+                raise IntegrityError(f"{at}: the record does not say whether the second version of the proof ran, or its veto says something else")
     for other in (f.open, f.kept):
         if other is not None:
             gate_active(other)
@@ -204,6 +209,19 @@ def check(plan: dict, tier: str) -> list[str]:
     _stop(plan, [*_changed("code", apart(was), apart(now)), *_changed("prompts", plan["prompts"], prompts()),
                  *_changed("settings", plan["settings"], settings(tier)), *_changed("splits", plan["splits"], splits(names))])
     return [k for k in sorted(DISPLAY) if was.get(k) != now.get(k)]
+
+
+def require(tier: str, roles) -> None:
+    """Before any page outside the fit split is loaded, queued or answered: a plan exists, it is committed, and it is still the one for
+    this code, these prompts, settings and splits."""
+    if not set(roles) - {"fit"}:
+        return
+    plan = read(config.PLAN)
+    if Path(config.PLAN).is_relative_to(config.ROOT) and _git("rev-parse", "HEAD") is not None:       # a copy without git cannot tell
+        path = str(config.PLAN)
+        if not _git("log", "-1", "--format=%h", "--", path) or _git("status", "--porcelain", "--", path):
+            raise IntegrityError(f"{plan['path']} is not committed as it is here. Commit the frozen plan before the calibrate or test split is opened.")
+    check(plan, tier)
 
 
 def check_fit(plan: dict, name: str, f: Frame) -> dict[str, dict]:

@@ -4,7 +4,7 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
 
     doc_id     page
     images     pixel hash of the page image given to the model
-    calls      [{"key": cache key, "stage": "page" | "crop" | "native" | "open"}]
+    calls      [{"key": cache key, "stage": "page" (first read) | "second" | "crop" | "native" | "open"}]
     witness    [{"file", "sha256"}]: every file of OCR words in cache/witness that was used, of the page and of enlarged parts
     flags      page flags, for example instruction-like text
     rows       one FieldRow per requested field: readings, signals and vetoes before and after the crop re-read
@@ -92,7 +92,7 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
                 raise IntegrityError(f"{dataset}/{p.doc_id}: model call {c['key'][:12]} ({c['stage']}) is not in the cache")
             if record_key(rec) != c["key"]:
                 raise IntegrityError(f"{dataset}/{p.doc_id}: cached call {c['key'][:12]} does not match its own key")
-            if c["stage"] in ("page", "native") and rec["im"] != d["images"]:
+            if c["stage"] in ("page", "second", "native") and rec["im"] != d["images"]:
                 raise IntegrityError(f"{dataset}/{p.doc_id}: call {c['key'][:12]} was made on another image")
             s = per.setdefault(c["stage"], {"calls": 0, "tokens_in": 0, "tokens_out": 0, "seconds": 0.0})
             s["calls"] += 1
