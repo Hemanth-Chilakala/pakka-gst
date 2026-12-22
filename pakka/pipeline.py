@@ -121,8 +121,10 @@ def clean_reply(name: str, text: str) -> str | None:
 
 
 class Pipeline:
-    def __init__(self, reader: Reader, witness: Witness | None = None, policy: Policy | None = None, config: Config = Config()):
-        self.reader, self.witness, self.policy, self.config = reader, witness, (policy or default_policy()).check("gst"), config
+    def __init__(self, reader: Reader, witness: Witness | Sequence[Witness] | None = None, policy: Policy | None = None, config: Config = Config()):
+        """`witness`: one OCR engine or several. The first one also says where the crops are cut, so adding a second changes no crop."""
+        self.reader, self.policy, self.config = reader, (policy or default_policy()).check("gst"), config
+        self.witnesses = tuple(w for w in (witness if isinstance(witness, (list, tuple)) else [witness]) if w is not None)
 
     def run(self, image: Image, doc_id: str = "document") -> DocResult:
         raw = self.examine(image, doc_id)
@@ -150,34 +152,44 @@ class _Sheet:
 
     def __init__(self, pipe: Pipeline, page: Image, a: Generation, b: Generation):
         self.cfg, self.page, self.a, self.b, self.pipe = pipe.config, page, a, b, pipe
-        words = pipe.witness.words(page) if pipe.witness else None
+        found = [(w, words) for w in pipe.witnesses if (words := w.words(page)) is not None]
+        self.engines = [w for w, _ in found]
         self.flags: list[str] = []
         self.notice: str | None = None                  # why nothing on this page may be accepted
         self.hide = []
         text_segs = segments_from_transcript(finished_part(b.text) if b.truncated else b.text)
-        page_segs = segments_from_words(words) if words is not None else None
-        kind = other_document(text_segs, page_segs or ()) or other_document(page_segs or (), text_segs)
+        pages = [segments_from_words(words) for _, words in found]
+        kind = next((k for p in pages or [[]] if (k := other_document(text_segs, p) or other_document(p, text_segs))), None)
         if kind:
             self.flags.append("not_a_purchase_bill")
             self.notice = f"The page says that it is {kind if kind.startswith('some') else ('an ' if kind[0] in 'aeiou' else 'a ') + kind}. Only purchase bills are exported."
-        elif second_document(text_segs) or second_document(page_segs or [], self.cfg.witness_sure):
+        elif second_document(text_segs) or any(second_document(p, self.cfg.witness_sure) for p in pages):
             self.flags.append("several_documents")
             self.notice = "The page seems to show more than one bill, so it is not certain which one a value belongs to."
         self.injected: list[Seg] = []
         self.masked = True                              # every instruction line can be painted over in a crop
         if self.cfg.defend:
-            bad_b, bad_w = instruction_like(text_segs), instruction_like(page_segs or [])
-            for i in bad_b:
-                bad_w |= locate(text_segs[i].text, page_segs or [])
-            self.injected = [text_segs[i] for i in bad_b] + [page_segs[i] for i in bad_w]
-            self.hide = [page_segs[i].box for i in bad_w]
-            self.masked = _covered([text_segs[i].text for i in bad_b], [page_segs[i].text for i in bad_w])
+            bad_b = instruction_like(text_segs)
+            self.injected = [text_segs[i] for i in bad_b]
+            for k, page_segs in enumerate(pages):
+                bad_w = instruction_like(page_segs)
+                for i in bad_b:
+                    bad_w |= locate(text_segs[i].text, page_segs)
+                lines = [page_segs[i] for i in bad_w]
+                if not k:                               # only the first engine decides what a crop hides
+                    self.hide = [s.box for s in lines]
+                    self.masked = _covered([s.text for s in self.injected], [s.text for s in lines])
+                elif any(not any(_overlaps(s.box, b) for b in self.hide) for s in lines):
+                    self.masked = False
+                self.injected += lines
+                pages[k] = [s for i, s in enumerate(page_segs) if i not in bad_w]
+            if bad_b and not pages:
+                self.masked = _covered([s.text for s in self.injected], [])
             text_segs = [s for i, s in enumerate(text_segs) if i not in bad_b]
-            page_segs = [s for i, s in enumerate(page_segs) if i not in bad_w] if page_segs is not None else None
         if self.injected:
             self.flags.append("instruction_like_text")
-        self.text_segs, self.page_segs = Page(text_segs), Page(page_segs) if page_segs is not None else None
-        if page_segs is None:
+        self.text_segs, self.pages = Page(text_segs), [Page(p) for p in pages]        # one list of text pieces per OCR engine
+        if not pages:
             self.flags.append("no_witness")
         self.complete = not b.truncated and bool(text_segs)
         self.context = rule_context(text_segs) if self.complete else None
@@ -205,7 +217,7 @@ class _Sheet:
         self.found: dict[tuple[str, str | None], tuple[Evidence, Evidence | None]] = {}
         self.blocks: dict[tuple, str | None] = {}
         self.cuts: dict[tuple, Image] = {}
-        self.looks: dict[str, list[Seg]] = {}                     # what the OCR engine sees in that enlarged part
+        self.looks: dict[str, list[Page]] = {}                    # what each OCR engine sees in that enlarged part
 
     # ------------------------------------------------------------------------------------------ first look
     @cached_property
@@ -235,7 +247,7 @@ class _Sheet:
             e = evidence(n, self.values[n], self.text_segs)
             shown = {r.norm: r.text for r in e.rivals}
             if e.score < OWN and (shown or self.values[n] is not None and n in ("cgst", "sgst", "igst")):
-                if self.values[n] is not None and self.page_segs is not None and evidence(n, self.values[n], self.page_segs).score == OWN:
+                if self.values[n] is not None and any(evidence(n, self.values[n], p).score == OWN for p in self.pages):
                     return {}
                 other[n] = list(shown.values()) or [None]
         single = [{n: text} for n, texts in other.items() for text in texts]
@@ -264,7 +276,7 @@ class _Sheet:
         the value and at least two more lines after it. Never for sums and what stands below them."""
         if self.complete or not self.text_segs:
             return self.complete
-        if FIELD_TYPE[name] in ("amount", "words") or self.page_segs is None:       # the rest of the page is known from the OCR engine only
+        if FIELD_TYPE[name] in ("amount", "words") or not self.pages:       # the rest of the page is known from the OCR engine only
             return False
         last = max((s.seg.box[3] for s in (*in_text.spots, *in_text.rivals)), default=float("inf"))
         return len({s.box[1] for s in self.text_segs if s.box[1] >= last}) >= 2
@@ -273,9 +285,31 @@ class _Sheet:
         """This value in both sources: Read B and the OCR words. Computed once per value."""
         if (name, value) not in self.found:
             every = name in self.touched                # for these no label outranks another: every rival counts
-            self.found[name, value] = (evidence(name, value, self.text_segs, every),
-                                       evidence(name, value, self.page_segs, every) if self.page_segs is not None else None)
+            self.found[name, value] = (evidence(name, value, self.text_segs, every), self.join([evidence(name, value, p, every) for p in self.pages], self.pages))
         return self.found[name, value]
+
+    def join(self, seen: list[Evidence], pages: Sequence[Sequence[Seg]]) -> Evidence | None:
+        """What several OCR engines see of one value. It is there when one of them shows it whole.
+
+        What another engine shows instead counts when that engine is sure of it and it stands where the value stands, or where the first
+        engine sees nothing at all. If the first engine reads something harmless in that place, the other one read the place wrongly."""
+        if len(seen) < 2:
+            return seen[0] if seen else None
+        best = max(range(len(seen)), key=lambda i: (seen[i].score, -len(seen[i].rivals), -i))
+        e = seen[best]
+        if e.spot is None or e.score < UNLABELLED:       # nobody shows it where it belongs: whatever stands there instead counts
+            return replace(e, rivals=tuple(r for x in [e, *seen[:best], *seen[best + 1:]] for r in x.rivals), slip=next((x.slip for x in seen if x.slip), None))
+        def against(r: Spot) -> bool:
+            here = any(_overlaps(r.value_box, s.value_box) for s in e.spots or (e.spot,))
+            return r.conf >= self.cfg.witness_sure and (here or not any(_overlaps(r.value_box, s.box) for s in pages[best]))
+        more = [r for i, x in enumerate(seen) if i != best for r in x.rivals if against(r)]
+        slip = e.slip or next((x.slip for i, x in enumerate(seen) if i != best and x.slip and against(x.slip)), None)
+        return replace(e, rivals=(*e.rivals, *more), slip=slip)
+
+    def segs_of(self, name: str, spots: Sequence[Spot]) -> Sequence[Seg]:
+        """The text pieces among which these places stand: one engine's page, or its enlarged look."""
+        lists = [*self.pages, *self.looks.get(name, [])]
+        return next((p for p in lists if spots and any(s is spots[0].seg for s in p)), lists[0] if lists else ())
 
     @property
     def block(self) -> str | None:
@@ -283,9 +317,8 @@ class _Sheet:
         amounts = tuple(self.values[n] for n in AMOUNT_FIELDS)
         if amounts not in self.blocks:
             rest = reconcile(self.values, self.text_segs, bool(self.context and self.context.reverse_charge), self.slipped) if self.complete else None
-            if rest is None and self.complete and self.page_segs is not None:
-                rest = contradictions(self.values, self.text_segs, self.page_segs, self.cfg.line_sure) \
-                    or rate_against(self.values, self.text_segs, self.page_segs, self.cfg.line_sure)
+            for p in self.pages if self.complete else ():
+                rest = rest or contradictions(self.values, self.text_segs, p, self.cfg.line_sure) or rate_against(self.values, self.text_segs, p, self.cfg.line_sure)
             self.blocks[amounts] = rest
         return self.blocks[amounts]
 
@@ -329,7 +362,7 @@ class _Sheet:
     def other_words(self) -> str | None:
         """Another amount in words that the OCR engine reads on the page."""
         total = parse_amount(self.values["total"])
-        for s in find_spots("amount_in_words", self.page_segs or ()):
+        for s in (s for p in self.pages for s in find_spots("amount_in_words", p)):
             said = parse_amount_words(s.text)
             if s.score == OWN and s.conf >= self.cfg.line_sure and said is not None and total is not None and abs(said - total) >= 1 \
                     and not _fragment("amount_in_words", self.values["amount_in_words"] or "", s.text):
@@ -380,11 +413,12 @@ class _Sheet:
             blocks["injection"] = ["This value appears only in a line that gives instructions to software." if hit else
                                    "The page has a line that gives instructions to software about this field, so this needs a closer look."]
         if name not in self.aims:
-            spot = on_page and (on_page.spot or on_page.near)
-            label = label_box(name, self.page_segs) if self.page_segs is not None else None
+            first = on_page if len(self.pages) < 2 else evidence(name, value, self.pages[0], name in self.touched)      # a second engine moves no crop
+            spot = first and (first.spot or first.near)
+            label = label_box(name, self.pages[0]) if self.pages else None
             self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
         shown = self.closer(name, value, on_page) if readable and in_text.score == OWN and not in_text.rivals else on_page
-        if name == "place_of_supply" and shown and shown.spot and shown.score < OWN and all(in_address(s, self.page_segs or ()) for s in shown.spots):
+        if name == "place_of_supply" and shown and shown.spot and shown.score < OWN and all(in_address(s, self.segs_of(name, shown.spots)) for s in shown.spots):
             shown = replace(shown, score=0.0, spot=None, spots=())
         sums = kind in ("amount", "words")
         facts = Facts(readable, in_text, shown, rules, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown), self.link(name, value, in_text),
@@ -404,18 +438,17 @@ class _Sheet:
             return None
         if FIELD_TYPE[name] == "amount" and (signed := self.other_sign(name, value)):
             return signed
-        rest = around(name, value, in_text.spots, self.text_segs) or strangers(name, value, self.text_segs) or strangers(name, value, self.page_segs or (), self.text_flat)
-        if rest is None and self.page_segs is not None and in_text.spots:
-            rest = page_says(FIELD_TYPE[name], self.page_segs)
+        rest = around(name, value, in_text.spots, self.text_segs) or strangers(name, value, self.text_segs) or next((r for p in self.pages if (r := strangers(name, value, p, self.text_flat))), None)
+        if rest is None and in_text.spots:
+            rest = next((r for p in self.pages if (r := page_says(FIELD_TYPE[name], p))), None)
         if rest is None and shown is not None:
-            here = self.page_segs if not shown.spots or any(s is shown.spots[0].seg for s in self.page_segs) else self.looks.get(name, [])
-            rest = around(name, value, shown.spots, here)
+            rest = around(name, value, shown.spots, self.segs_of(name, shown.spots))
         return rest
 
     def other_sign(self, name: str, value: str) -> str | None:
         """The OCR engine reads the same figure with a minus, in brackets or in another currency, and nowhere without."""
         want = normalise(name, value)
-        same_figure = [s for s in find_spots(name, self.page_segs or ()) if normalise(name, re.sub(r"^\D+", "", s.norm)) == want.lstrip("-")]
+        same_figure = [s for p in self.pages for s in find_spots(name, p) if normalise(name, re.sub(r"^\D+", "", s.norm)) == want.lstrip("-")]
         if any(s.norm == want for s in same_figure):
             return None
         # Tesseract does not know the rupee sign and reads it as "$" or "€", but never with confidence.
@@ -434,15 +467,12 @@ class _Sheet:
         read every character of it, that is what the rules are for, but it must see something there that can only be this value."""
         if shown is None or shown.spot is not None:
             return shown is not None
-        if _visible(name, value, self.page_segs or (), self.text_flat):
-            return True
-        return _visible(name, value, self.second_sight(name), self.text_flat)
+        return any(_visible(name, value, p, self.text_flat) for p in self.pages) or any(_visible(name, value, p, self.text_flat) for p in self.second_sight(name))
 
-    def second_sight(self, name: str) -> list[Seg]:
-        """What the OCR engine reads in the enlarged part of the page where this field stands."""
-        look = getattr(self.pipe.witness, "look", None)
+    def second_sight(self, name: str) -> list[Page]:
+        """What each OCR engine reads in the enlarged part of the page where this field stands."""
         if name not in self.looks:
-            self.looks[name] = Page(segments_from_words(look(self.crop(name)) or []) if look else [])
+            self.looks[name] = [Page(segments_from_words(look(self.crop(name)) or []) if look else []) for look in (getattr(w, "look", None) for w in self.engines)]
         return self.looks[name]
 
     def closer(self, name: str, value: str, on_page: Evidence | None) -> Evidence | None:
@@ -451,8 +481,9 @@ class _Sheet:
         This can only complete a proof. It changes no signal and no veto, and so never decides which crops Patram reads again."""
         if on_page is None or on_page.spot or _real_rivals(name, value, on_page) or FIELD_TYPE[name] not in ("id", "date", "state"):
             return on_page
-        again = evidence(name, value, self.second_sight(name), name in self.touched)
-        return again if again.spot else on_page
+        looks = self.second_sight(name)
+        again = self.join([evidence(name, value, p, name in self.touched) for p in looks], looks)
+        return again if again and again.spot else on_page
 
     def witness_veto(self, name: str, value: str, in_text: Evidence, on_page: Evidence) -> str | None:
         """What the OCR engine sees that no score may outvote. OCR noise on a value it also reads correctly is not a reason."""
@@ -524,25 +555,27 @@ class _Sheet:
 
         One objection to the first reading does not count: a GSTIN of the wrong length, when Read B shows the crop value too.
         Then the page is fine and only that reading is wrong. Any other broken rule may be printed that way."""
-        if not self.cfg.adopt_crop or self.page_segs is None or not self.seen(name, crop):
+        if not self.cfg.adopt_crop or not self.pages or not self.seen(name, crop):
             return False
         broken = {r.rule for r in run_rules(self.first, self.context, self.cfg.today) if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
         text = evidence(name, crop, self.text_segs)
         if broken and not (broken == {f"{name}:format"} and text.score == OWN and not text.rivals and self.complete):
             return False
-        page = evidence(name, crop, self.page_segs)
-        if not _printed(name, crop, self.page_segs) or _printed(name, self.first[name], self.page_segs):
+        page = self.find(name, crop)[1]
+        if not any(_printed(name, crop, p) for p in self.pages) or any(_printed(name, self.first[name], p) for p in self.pages):
             return False
         return (page.score == OWN and not page.rivals and page.slip is None
                 and name not in blocked(run_rules({**self.values, name: crop}, self.context, self.cfg.today)))
 
     def seen(self, name: str, crop: str) -> bool:
         """The OCR engine finds this value inside the part of the page that was shown. On an empty crop Patram may invent one."""
-        spot = evidence(name, crop, self.page_segs).spot if self.page_segs is not None else None
-        if spot is None:
-            return False
-        (x0, y0, x1, y1), (a, b, c, d) = spot.value_box, self.aims[name]
-        return a <= (x0 + x1) / 2 <= c and b <= (y0 + y1) / 2 <= d
+        a, b, c, d = self.aims[name]
+        for p in self.pages:
+            if spot := evidence(name, crop, p).spot:
+                x0, y0, x1, y1 = spot.value_box
+                if a <= (x0 + x1) / 2 <= c and b <= (y0 + y1) / 2 <= d:
+                    return True
+        return False
 
     def second_look(self, rows: list[FieldRow], replies: dict[str, Generation]) -> None:
         """Fold the crop re-reads in. `before` stays as it was; `after` is a new view."""
@@ -607,6 +640,12 @@ class _Sheet:
 
 
 # ---------------------------------------------------------------------------------------------- helpers
+def _overlaps(a, b) -> bool:
+    """Two engines never draw the same box. They mean the same place when the boxes share a good part of the smaller one."""
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    return w > 0 and h > 0 and w * h >= 0.3 * min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+
+
 def _close(value: str | None, norm: str) -> bool:
     """Nearly the same characters: more likely OCR noise than another value."""
     a = re.sub(r"\W", "", str(value or "")).upper()

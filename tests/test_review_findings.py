@@ -42,8 +42,8 @@ def drawn(text, conf=95.0):
     return out
 
 
-def look(a, b, ocr=None, crop=None, *, cut=(), lp=None, conf=95.0, config=Config(), policy=None):
-    """a: fields of Read A (or its raw text). b: Read B. ocr: what the witness sees (as b). crop: re-reads (as a)."""
+def look(a, b, ocr=None, crop=None, *, cut=(), lp=None, conf=95.0, config=Config(), policy=None, more=()):
+    """more: what further OCR engines see, as (text, confidence). a: fields of Read A (or its raw text). b: Read B. ocr: what the witness sees (as b). crop: re-reads (as a)."""
     raw = a if isinstance(a, str) else json.dumps(dict.fromkeys(GST_FIELDS) | a, ensure_ascii=False)
     first = generation(raw, truncated="a" in cut)
     for t in first.tokens if lp is not None else ():
@@ -66,7 +66,11 @@ def look(a, b, ocr=None, crop=None, *, cut=(), lp=None, conf=95.0, config=Config
         seen = drawn(shown)
     page.words = lambda image: [type(w)(w.text, w.box, conf, w.line) for w in seen]
     size = max([800] + [w.box[2] + 40 for w in seen]), max([900] + [w.box[3] + 40 for w in seen])
-    doc = Pipeline(Reader(), page, policy or open_policy(), config).run(Image.new("RGB", size, "white"))
+    others = []
+    for text, sure in more:
+        others.append(Page([(t, 40 + 40 * i) for i, t in enumerate(text.split("\n")) if t]))
+        others[-1].words = lambda image, ws=others[-1].words(None), sure=sure: [type(w)(w.text, w.box, sure, w.line) for w in ws]
+    doc = Pipeline(Reader(), [page, *others] if more else page, policy or open_policy(), config).run(Image.new("RGB", size, "white"))
     return {f.name: f for f in doc.fields if f.value is not None or f.error}
 
 
