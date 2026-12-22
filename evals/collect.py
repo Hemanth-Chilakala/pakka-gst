@@ -31,6 +31,7 @@ from pakka.qa import QA
 from pakka.reader import MissingGeneration, ReplayReader
 from pakka.reader.keys import image_sha
 from pakka.signals.beliefs import field_value, is_abstention, json_values
+from pakka.signals.upright import turned
 from pakka.signals.witness import CONFIG as WITNESS, LOOK, TesseractWitness
 
 from . import config, evidence, protocol, truth
@@ -44,12 +45,23 @@ GROUNDED = qa_grounded("").partition("Question:")[0]
 class Recorder:
     """Passes calls through and notes which cached answers a page used."""
 
-    def __init__(self, reader, page_sha: str):
-        self.reader, self.sha, self.calls, self.stage = reader, page_sha, {}, None
+    def __init__(self, reader, page, page_sha: str):
+        self.reader, self.page, self.sha, self.calls, self.stage = reader, page, page_sha, {}, None
+        self.upright, self.turned = page, None       # the page as Patram sees it, and its hash and turn if the pipeline turned it
+
+    def _whole(self, image) -> bool:
+        """Is this the page itself, as it came in or turned upright?"""
+        sha = image_sha(image)
+        if not self.turned and sha != self.sha and sorted(image.size) == sorted(self.page.size):
+            for degrees in (90, 180, 270):
+                if image_sha(turned(self.page, degrees)) == sha:
+                    self.upright, self.turned = image, {"degrees": degrees, "image": sha}
+        return sha == self.sha or bool(self.turned) and sha == self.turned["image"]
 
     def generate(self, images, prompt, **kw):
+        whole = self._whole(images[0])               # noted even if the answer is missing: the other prompts need the same page
         g = self.reader.generate(images, prompt, **kw)
-        stage = self.stage or ("crop" if image_sha(images[0]) != self.sha else "second" if prompt == READ_B or prompt.startswith(GROUNDED) else "page")
+        stage = self.stage or ("crop" if not whole else "second" if prompt == READ_B or prompt.startswith(GROUNDED) else "page")
         self.calls.setdefault(g.cache_key, stage)
         return g
 
@@ -108,7 +120,7 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
     if truth_page.image_sha and sha != truth_page.image_sha:
         raise truth.IntegrityError(f"{dataset}/{truth_page.doc_id}: this image has other pixels than the frozen one. "
                                    "Check the pinned versions in docs/DATA.md.")
-    rec, missing, rows, flags, native = Recorder(reader, sha), None, [], [], {}
+    rec, missing, rows, flags, native = Recorder(reader, page, sha), None, [], [], {}
     witness = Words(witness) if witness else None
     try:
         if dataset == "dude":
@@ -135,13 +147,13 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
         missing = e
     if truth_page.role == "test":
         try:
-            native |= _native(rec, dataset, page, truth_page)
+            native |= _native(rec, dataset, rec.upright, truth_page)          # the baselines get the upright page too
         except MissingGeneration as e:
             missing = missing or e
     if missing:
         raise missing
     return {"doc_id": truth_page.doc_id, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(witness.used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
-            "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **native}
+            "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **({"turned": rec.turned} if rec.turned else {}), **native}
 
 
 # ------------------------------------------------------------------------------------------------ images

@@ -20,6 +20,8 @@ PLAN = ROOT / "evals" / "frozen_plan.json"          # what was fixed on the fit 
 
 TARGET = 0.02
 DESCRIPTIVE = 0.01
+ERRORS = {"wrong": "accepted and not as printed, or nothing is printed there, or the page contradicts itself at that value",       # the headline: weights, thresholds, first certificate
+          "strict": "the same, or the field is labelled not legible, even when the value is right"}                              # tested and shown beside it, every time
 SAMPLES = 2000
 ROLES = ("fit", "calibrate", "test")
 DEFAULT_TIER = "S"

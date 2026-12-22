@@ -24,7 +24,7 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
             for j in range(K):
                 name, gold = f"f{j}", str(rng.integers(100, 999))
                 present = rng.random() < .85
-                fields[name] = {"present": present, "gold": gold if present else None, "legible": True,
+                fields[name] = {"present": present, "gold": gold if present else None, "legible": zlib.crc32(f"{doc}/{name}/faint".encode()) % 25 > 0,      # no random draw, as below
                                 "valid": rng.random() < .999}
                 good = present and rng.random() < 1 / (1 + np.exp(hard - base))
                 none = rng.random() < (.02 if present else .7)
@@ -35,7 +35,8 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
                 sig = {"belief": useful * (5 * good) + rng.normal(1, 2), "agree": agree,
                        "evidence": float(rng.random() < (.5 + .45 * useful if good else .5 - .35 * useful)),
                        "rule_pass": float(rng.random() < (.5 + .3 * useful if good else .5)), "rule_fail": 0.0,
-                       "rivals": 0.0, "crop_same": 0.0, "crop_diff": 0.0, "crop_changed": 0.0, "clarity": float(np.clip(.6 - .2 * hard + rng.normal(0, .1), 0, 1))}
+                       "rivals": 0.0, "crop_same": 0.0, "crop_diff": 0.0, "crop_changed": 0.0, "clarity": float(np.clip(.6 - .2 * hard + rng.normal(0, .1), 0, 1)),
+                       "twins": float(zlib.crc32(f"{doc}/{name}/twins".encode()) % (30 if good else 6) == 0)}
                 sig["lp_mean"], sig["lp_margin"] = -float(np.log1p(np.exp(-sig["belief"] - 1))), max(0.0, sig["belief"] + rng.normal(0, 1))
                 blocks = {"output": ["broken"]} if broken else {} if agree else {"agreement": ["reads differ"]}
                 lack = zlib.crc32(f"{doc}/{name}".encode()) % 20              # both versions of the proof gate; no random draw, so all else stays the same

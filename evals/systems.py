@@ -11,7 +11,7 @@ from dataclasses import asdict, replace
 
 import numpy as np
 
-from pakka.trust import SYSTEMS, Plan, Policy, System, TrustModel, certify, fit, freeze, plan_thresholds, without
+from pakka.trust import SYSTEMS, Certificate, Plan, Policy, System, TrustModel, certify, fit, freeze, plan_thresholds, without
 from pakka.trust.model import FEATURES, answered, cluster_of, out_of_fold, vetoes
 
 from . import config, protocol
@@ -75,31 +75,33 @@ def as_chosen(f: Frame, pick: dict | None) -> Frame:
     return f.kept if pick and pick["chosen"] == "KEEP" and f.kept is not None else f
 
 
-def loosest(score: np.ndarray, free: np.ndarray, unsafe: np.ndarray, target: float) -> float | None:
-    """The loosest threshold with at most `target` unsafe among the accepted, or None."""
+def loosest(score: np.ndarray, free: np.ndarray, wrong: np.ndarray, target: float) -> float | None:
+    """The loosest threshold with at most `target` wrong among the accepted, or None."""
     for t in np.unique(score[free]):
         on = free & (score >= t)
-        if unsafe[on].sum() <= target * on.sum() + 1e-9:
+        if wrong[on].sum() <= target * on.sum() + 1e-9:
             return float(t)
     return None
 
 
-def cross_validated(system: System, f: Frame) -> tuple[list, np.ndarray, np.ndarray, np.ndarray]:
-    """(rows with a value, their scores from models that did not see their document, no veto, unsafe)"""
-    rows = [r for r in f.rows if answered(r, system)]
+def cross_validated(system: System, f: Frame) -> tuple[list, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(rows with a value, their scores from models that did not see their document, no veto, wrong, unsafe by the strict definition)"""
+    at = [i for i, r in enumerate(f.rows) if answered(r, system)]
+    rows = [f.rows[i] for i in at]
     safe = "safe" if system.stage == "after" else "safe_before"
+    wrong = np.array([not getattr(r, safe) for r in rows], bool)
     return (rows, np.round(out_of_fold(system, rows, fit(rows, system).ridge), 6), np.array([not vetoes(r, system) for r in rows], bool),
-            np.array([not getattr(r, safe) for r in rows], bool))
+            wrong, wrong | ~f.legible[at])
 
 
 def choose_version(f_fit: Frame, target: float = config.TARGET) -> dict | None:
     """Which version this set uses, by the rule in docs/DATA.md. None where there is no choice."""
     out = {}
     for name, (f, gate) in versions(f_fit).items():
-        _, score, free, unsafe = cross_validated(gated(SYSTEMS[OURS], gate), f)
-        t = loosest(score, free, unsafe, target)
+        _, score, free, wrong, strict = cross_validated(gated(SYSTEMS[OURS], gate), f)
+        t = loosest(score, free, wrong, target)
         on = free & (score >= t) if t is not None else np.zeros(len(score), bool)
-        out[name] = {"gate": gate, "accepted": int(on.sum()), "unsafe": int(unsafe[on].sum()), "requested": len(f), "coverage": float(on.sum() / len(f))}
+        out[name] = {"gate": gate, "accepted": int(on.sum()), "wrong": int(wrong[on].sum()), "strict": int(strict[on].sum()), "requested": len(f), "coverage": float(on.sum() / len(f))}
     if not out:
         return None
     strict, loose = out
@@ -121,13 +123,34 @@ def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict
 
 def learn(system: System, frozen: dict, f_fit: Frame, f_cal: Frame) -> Policy:
     """The one recipe for every system: test the frozen thresholds on `calibrate`. If none passes, `freeze` gives all systems
-    alike the loosest candidate whose unsafe share there is within the target, labelled "empirical, not certified"."""
-    model = TrustModel(system, frozen["weights"], frozen["ridge"], frozenset(cluster_of(r) for r in f_fit.rows), TASKS.get(f_fit.dataset))
-    plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in frozen.items() if k in Plan.__dataclass_fields__})
+    alike the loosest candidate whose share of wrong accepts there is within the target, labelled "empirical, not certified"."""
+    model, plan = _frozen(system, frozen, f_fit)
     return freeze(model, plan, certify(model, plan, f_cal.rows), f_cal.rows)
 
 
-def apply(policy: Policy, f: Frame) -> Output:
+def strict_test(system: System, frozen: dict, f_fit: Frame, f_cal: Frame) -> Certificate:
+    """The same weights, thresholds, order and bets, tested once more with the strict definition of an error. It never changes the policy."""
+    model, plan = _frozen(system, frozen, f_fit)
+    return certify(model, plan, f_cal.strict_rows())
+
+
+def strict_verdict(o: Output) -> str:
+    """Did the threshold in use pass under the strict definition too? A pass at a stricter threshold is no pass for this policy."""
+    cert = o.strict_certificate
+    if cert is None:
+        return "not tested"
+    if not cert.passed or o.threshold is None:
+        return "failed"
+    return "passed" if cert.threshold <= o.threshold else f"failed; it passed only down to {cert.threshold:.3f}"
+
+
+def _frozen(system: System, frozen: dict, f_fit: Frame) -> tuple[TrustModel, Plan]:
+    model = TrustModel(system, frozen["weights"], frozen["ridge"], frozenset(cluster_of(r) for r in f_fit.rows), TASKS.get(f_fit.dataset))
+    plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in frozen.items() if k in Plan.__dataclass_fields__})
+    return model, plan
+
+
+def apply(policy: Policy, f: Frame, strict: Certificate | None = None) -> Output:
     system, reading = policy.model.system, policy.model.system.stage
     has = f.has[reading] & ~np.array([r.abstained for r in f.rows], bool)
     free = np.array([not vetoes(r, system) for r in f.rows], bool)
@@ -136,8 +159,8 @@ def apply(policy: Policy, f: Frame) -> Output:
     abstain = np.array([r.abstained for r in f.rows], bool)
     right = f.right[reading] & has
     p = np.where(has, policy.trust(f.rows), np.nan)
-    return Output(system.name, has & free, accept, abstain, right, right & f.exportable, p, policy.threshold,
-                  policy.certified, policy.note, reads(system, f.dataset), policy)
+    return Output(system.name, has & free, accept, abstain, right, right & f.present & f.valid, p, policy.threshold,
+                  policy.certified, policy.note, reads(system, f.dataset), policy, right & f.exportable, strict)
 
 
 def wanted(names=TRUST, ablations: bool = True, gate: str = "proof") -> list[System]:
@@ -152,8 +175,8 @@ def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame], froz
         entry = frozen.get(system.name)
     if entry is None:
         return None
-    policy = learn(system, entry, f_fit, f_cal)
-    return [apply(policy, t) for t in tests]
+    policy, strict = learn(system, entry, f_fit, f_cal), strict_test(system, entry, f_fit, f_cal)
+    return [apply(policy, t, strict) for t in tests]
 
 
 def trust_systems(frames: dict[str, Frame], names=TRUST, ablations: bool = True) -> dict[str, Output]:
@@ -167,5 +190,5 @@ def accept_everything(f: Frame, reading: str = "before", name: str = "accept_all
     if reading != "native":
         has = has & ~np.array([r.abstained for r in f.rows], bool)
     right = f.right[reading] & has
-    return Output(name, has, has, ~has & ~failed, right, right & f.exportable, np.where(has, 1.0 if p is None else p, np.nan),
-                  None, None, "no threshold", ("native",) if reading == "native" else ("page",))
+    return Output(name, has, has, ~has & ~failed, right, right & f.present & f.valid, np.where(has, 1.0 if p is None else p, np.nan),
+                  None, None, "no threshold", ("native",) if reading == "native" else ("page",), strict=right & f.exportable)

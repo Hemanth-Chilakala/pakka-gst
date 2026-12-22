@@ -23,6 +23,13 @@ def _f(x) -> float | None:
     return float(x) if np.isfinite(x) else None
 
 
+def error_kinds(f: Frame, o: Output, among: np.ndarray | None = None) -> dict[str, float]:
+    """The wrong accepts by kind; every one has exactly one. And, apart from them, the right accepts that only the strict definition counts."""
+    on = o.accept if among is None else o.accept & among
+    return {"misread": float((on & f.present & ~o.right).sum()), "not_printed": float((on & ~f.present).sum()),
+            "printed_mistake": float((on & f.present & o.right & ~o.safe).sum()), "only_strict": float((on & o.safe & ~o.strict).sum())}
+
+
 class Scorer:
     """Holds one set of resampled documents, shared by all systems so that differences are paired."""
 
@@ -83,32 +90,35 @@ class Scorer:
         def put(name, pair):
             out[name], boot[name] = pair
 
-        unsafe, wrong = ~o.safe, ~o.right
+        wrong, strict = ~o.safe, ~o.strict           # the two definitions of an error, see config.ERRORS
         put("coverage", self.ratio(o.accept, everything))
-        put("useful_coverage", self.ratio(o.accept & o.safe, self.exportable))
-        put("unsafe_rate", self.risk(unsafe, o.accept))
-        put("silent_error_rate", self.risk(wrong, o.accept))
+        put("useful_coverage", self.ratio(o.accept & o.strict, self.exportable))
+        put("wrong_rate", self.risk(wrong, o.accept))
+        put("strict_rate", self.risk(strict, o.accept))
+        put("silent_error_rate", self.risk(~o.right, o.accept))
+        out |= {name: Stat(None, num=n, den=float(o.accept.sum()), how="count") for name, n in error_kinds(f, o).items()}
         put("review_share", self.ratio(o.review, everything))
         put("abstain_share", self.ratio(o.abstain, everything))
         put("correct_abstentions", self.ratio(o.abstain & ~f.present, ~f.present))
+        put("abstentions_right", self.ratio(o.abstain & ~f.present, o.abstain))
         put("false_abstentions", self.ratio(o.abstain & f.present, f.present))
         reviewed = np.bincount(self.d, o.review, self.n_docs) > 0
-        flawed = np.bincount(self.d, (o.accept & unsafe) | (o.abstain & f.present), self.n_docs) > 0
+        flawed = np.bincount(self.d, (o.accept & wrong) | (o.abstain & f.present), self.n_docs) > 0
         put("straight_through", self.ratio(self._docsum(~reviewed), self._docsum(np.ones(self.n_docs))))
         put("straight_through_and_right",
             self.ratio(self._docsum(~reviewed & ~flawed), self._docsum(np.ones(self.n_docs))))
         w = self.w[:, self.g]
         # A field the system never offers counts as an error at the end of the curve, so abstaining cannot improve it.
-        rank, loss = np.where(o.offered, np.nan_to_num(o.p, nan=0.0), -1.0), np.where(o.offered, unsafe, True)
+        rank, loss = np.where(o.offered, np.nan_to_num(o.p, nan=0.0), -1.0), np.where(o.offered, wrong, True)
         put("aurc", self._curve(lambda w: M.aurc(rank, loss, w), w))
         ok = o.offered & np.isfinite(o.p)
         put("ece", self._curve(lambda w: M.ece(o.p[ok], o.safe[ok], w[..., ok]), w))
         for t in (0.02, 0.01):
-            put(f"oracle_coverage_at_{t:.0%}",
-                self._curve(lambda w, t=t: M.coverage_at_risk(rank, unsafe, o.offered, t, w), w))
-        out["unsafe_upper_bound"] = Stat(self.bound(unsafe, o.accept) if o.accept.any() else None,
-                                         num=float((o.accept & unsafe).sum()), den=float(o.accept.sum()),
-                                         how="one-sided 95%, any dependence inside a document")
+            for name, bad in (("oracle", wrong), ("strict_oracle", strict)):
+                put(f"{name}_coverage_at_{t:.0%}", self._curve(lambda w, t=t, bad=bad: M.coverage_at_risk(rank, bad, o.offered, t, w), w))
+        for name, bad in (("wrong_upper_bound", wrong), ("strict_upper_bound", strict)):
+            out[name] = Stat(self.bound(bad, o.accept) if o.accept.any() else None, num=float((o.accept & bad).sum()), den=float(o.accept.sum()),
+                             how="one-sided 95%, any dependence inside a document")
         for name in ("calls", "tokens_in", "tokens_out", "seconds"):
             per = [sum(f.cost.get(p.doc_id, {}).get(s, {}).get(name, 0) for s in o.stages) for p in f.pages]
             out[f"{name}_per_page"] = Stat(float(np.mean(per)) if f.cost else None, how="mean over pages")

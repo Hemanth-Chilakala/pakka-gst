@@ -1,7 +1,7 @@
 """Truth and pipeline evidence side by side, one row per requested field or question. Nothing is ever dropped."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -52,6 +52,10 @@ class Frame:
         """Present, legible and without a known printed inconsistency."""
         return self.present & self.legible & self.valid
 
+    def strict_rows(self) -> list[FieldRow]:
+        """The same rows, labelled by the strict definition: a field that is not legible is never safe."""
+        return [r if ok else replace(r, safe=False, safe_before=False) for r, ok in zip(self.rows, self.legible)]
+
 
 def _missing(page: Page, name: str) -> FieldRow:
     """The pipeline returned nothing for a requested field: it goes to a person, and it stays in every denominator."""
@@ -70,7 +74,7 @@ def build(dataset: str, k: int, pages: list[Page], docs: dict[str, dict], cost: 
             row.cluster = p.group
             usable = row.error is None                 # a cut-off or malformed answer is a model failure, even if a value could be rescued
             ok = lambda v: right(dataset, name, t, v)
-            good = t["present"] and t["legible"] and t["valid"]
+            good = t["present"] and t["valid"]          # the headline definition; the strict one also needs t["legible"], see `strict_rows`
             row.safe, row.safe_before = usable and ok(row.after.value) and good, usable and ok(row.before.value) and good
             rows.append(row), page_of.append(i), names.append(name), truth.append(t)
             native.append(d.get("native", {}).get(name))
@@ -110,13 +114,19 @@ class Output:
     accept: np.ndarray
     abstain: np.ndarray      # it reported that there is no value to read
     right: np.ndarray        # the value matches what is printed (False without a value)
-    safe: np.ndarray         # right, and the field is exportable
+    safe: np.ndarray         # right, and the page does not contradict itself there: accepting anything else is a wrong accept
     p: np.ndarray            # trust, 0 to 1; nan without a value
     threshold: float | None = None
     certified: bool | None = None
     note: str = ""
     stages: tuple[str, ...] = ("page",)    # model calls it needs
     policy: object = None
+    strict: np.ndarray | None = None       # safe, and the field is legible: the strict definition
+    strict_certificate: object = None      # the same plan tested on calibrate with the strict definition
+
+    def __post_init__(self):
+        if self.strict is None:
+            self.strict = self.safe
 
     @property
     def review(self) -> np.ndarray:

@@ -1,7 +1,7 @@
 """What the model and the gate do on the fit split, value by value. For finding faults in the code; it tunes nothing and reads no other split.
 
     python -m evals.fit_errors --tier M --cache ~/work/D/release --out docs/notes/fit_errors.md             # before any crop re-read
-    python -m evals.fit_errors ... --crops                                                                  # with them, once all are answered
+    python -m evals.fit_errors ... --crops                                                                  # with them; a value whose crop is not answered yet is held
 
 "open" accepts every value that no veto holds back, whatever its score. A wrong value there is a hole in the vetoes and the proof gate.
 """
@@ -23,21 +23,22 @@ from pathlib import Path
 import numpy as np
 
 from pakka.pipeline import Config, Pipeline
-from pakka.prompts import READ_A
+from pakka.prompts import CROP_TOKENS, READ_A, crop_question
 from pakka.qa import QA
-from pakka.reader import ReplayReader
+from pakka.reader import MissingGeneration, ReplayReader
 from pakka.signals.beliefs import json_values
 from pakka.signals.evidence import evidence
 from pakka.signals.layout import Page as Segments, segments_from_words
+from pakka.signals.upright import turned
 from pakka.signals.witness import TesseractWitness
 from pakka.trust import SYSTEMS, default_policy
 from pakka.trust.model import answered, vetoes
 from pakka.trust.proof import SUMS
-from pakka.types import RuleOutcome, Status
+from pakka.types import Generation, RuleOutcome, Status
 
 from . import collect, config, protocol, truth
 from .frame import Frame, build
-from .prompts import RECEIPT_A
+from .prompts import RECEIPT_A, receipt_crop
 from .receipts import Receipts
 from .report import table
 from .systems import OURS, PRIMARY_BASELINE, cross_validated, gated, loosest
@@ -52,10 +53,16 @@ class Asked:
     """Passes answers through and counts the ones that broke."""
 
     def __init__(self, reader):
-        self.reader, self.seen = reader, Counter()
+        self.reader, self.seen, self.waiting = reader, Counter(), set()
 
     def generate(self, images, prompt, **kw):
-        g = self.reader.generate(images, prompt, **kw)
+        try:
+            g = self.reader.generate(images, prompt, **kw)
+        except MissingGeneration:
+            if kw.get("max_new_tokens") != CROP_TOKENS:
+                raise                                # a first read of a page: there is nothing to look at without it
+            self.waiting.add(prompt)
+            return Generation("", [], 0, 0.0, "", backend="none")
         kind = "first read" if prompt in (READ_A, RECEIPT_A) else "transcript" if kw.get("max_new_tokens", 0) > 700 else "short answer"
         self.seen[kind, "answers"] += 1
         self.seen[kind, "cut off"] += g.truncated
@@ -70,17 +77,33 @@ def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
     rows, flags = [], []
     if dataset == "dude":
         for item, question in p.question.items():
+            reader.waiting.clear()
             got = QA(reader, witness, config=cfg).examine(image, question, p.doc_id, p.group)
+            late = {r.name for r in got.rows if reader.waiting}
+            _hold(got.rows, late)
+            reader.seen["crop", "not answered yet"] += len(late)
             got.rows[0].name = item
             rows, flags = rows + got.rows, flags + got.flags
     else:
         got = (Receipts if dataset == "cord" else Pipeline)(reader, witness, config=cfg).examine(image, p.doc_id, p.group)
         rows, flags = got.rows, got.flags
+        ask = receipt_crop if dataset == "cord" else crop_question
+        late = {r.name for r in rows if reader.waiting and ask(r.name) in reader.waiting}
+        _hold(rows, late)
+        reader.seen["crop", "not answered yet"] += len(late)
     out = {"doc_id": p.doc_id, "rows": [r.to_json() for r in rows], "flags": sorted(set(flags))}
     if dataset == "gst":                             # what the OCR engine has at this field, for the list
-        segs = Segments(segments_from_words(witness.words(image) or []))
+        turn = next((int(x.rsplit("_", 1)[1]) for x in flags if x.startswith("page_turned_")), 0)
+        segs = Segments(segments_from_words(witness.words(turned(image, turn)) or []))
         out["ocr"] = {r.name: _ocr(evidence(r.name, r.after.value, segs)) for r in rows if r.after.value}
     return out, reader.seen
+
+
+def _hold(rows: list, late: set[str]) -> None:
+    """Without its closer look a value is not decided, so it is held back like any value that goes to a person."""
+    for r in rows:
+        if r.name in late:
+            r.after.blocks["crop"] = ["The closer look is not answered yet."]
 
 
 def _ocr(e) -> str:
@@ -105,36 +128,53 @@ def readings(f: Frame, key: np.ndarray) -> list[list]:
 
 
 def policies(f: Frame) -> list[list]:
-    """Pakka under three policies and the baseline at the same unsafe share. Scores come from models that did not see the document."""
-    base_rows, base_score, base_free, base_unsafe = cross_validated(SYSTEMS[PRIMARY_BASELINE], f)
+    """Pakka under three policies and the baseline at the same share of wrong values. Scores come from models that did not see the document."""
+    base_rows, base_score, base_free, base_wrong, base_strict = cross_validated(SYSTEMS[PRIMARY_BASELINE], f)
     n, out = len(f), []
 
     def baseline(rate: float) -> str:
-        t = loosest(base_score, base_free, base_unsafe, rate)
+        t = loosest(base_score, base_free, base_wrong, rate)
         on = base_free & (base_score >= t) if t is not None else np.zeros(len(base_rows), bool)
-        return f"{share(int(on.sum()), n)}, {int(base_unsafe[on].sum())} unsafe"
+        return f"{share(int(on.sum()), n)}, {int(base_wrong[on].sum())} wrong, {int(base_strict[on].sum())} strict"
 
-    t = loosest(base_score, base_free, base_unsafe, config.TARGET)
-    base_on = base_free & (base_score >= t) if t is not None else np.zeros(len(base_rows), bool)
+    def within(score, free, bad) -> np.ndarray:
+        t = loosest(score, free, bad, config.TARGET)
+        return free & (score >= t) if t is not None else np.zeros(len(score), bool)
 
-    def add(name: str, accepted: int, unsafe: int) -> None:
-        out.append([name, share(accepted, n), unsafe, f"{unsafe / accepted:.2%}" if accepted else "-", baseline(unsafe / accepted) if accepted else "-"])
+    base_on = within(base_score, base_free, base_wrong)
+
+    gone = sum(r.abstained for r in f.rows)
+
+    def add(name: str, accepted: int, wrong: int, strict: int) -> None:
+        of = lambda x: f"{x} ({x / accepted:.2%})" if accepted else "-"
+        out.append([name, share(accepted, n), share(n - gone - accepted, n), of(wrong), of(strict), baseline(wrong / accepted) if accepted else "-"])
+
+    def counts(on, wrong, strict) -> tuple[int, int, int]:
+        return int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())
 
     for title, gate in (("", "proof"),) if f.dataset == "gst" else ((" (strict proof)", "proof"), (f" ({config.VERSIONS[f.dataset][1]} proof)", "proof_loose")):
         ours = gated(SYSTEMS[OURS], gate)
-        rows, score, free, unsafe = cross_validated(ours, f)
-        t = loosest(score, free, unsafe, config.TARGET)
-        on = free & (score >= t) if t is not None else np.zeros(len(rows), bool)
-        add(f"Pakka{title}, loosest threshold with at most 2% unsafe", int(on.sum()), int(unsafe[on].sum()))
-        add(f"Pakka{title}, the same, each fifth of the pages with the threshold of the others", *held_out(rows, score, free, unsafe, config.TARGET))
+        rows, score, free, wrong, strict = cross_validated(ours, f)
+        on = within(score, free, wrong)
+        add(f"Pakka{title}, loosest threshold with at most 2% wrong", *counts(on, wrong, strict))
+        add(f"Pakka{title}, the same, each fifth of the pages with the threshold of the others", *held_out(rows, score, free, wrong, strict, config.TARGET))
+        add(f"Pakka{title}, loosest threshold with at most 2% by the strict count", *counts(within(score, free, strict), wrong, strict))
         hand = default_policy(ours)
         on = np.array([hand.status(r) is Status.ACCEPT for r in rows], bool)
-        add(f"Pakka{title}, hand-set default policy", int(on.sum()), int(unsafe[on].sum()))
-        add(f"Pakka{title}, open", int(free.sum()), int(unsafe[free].sum()))
-    add("token_rules, loosest threshold with at most 2% unsafe", int(base_on.sum()), int(base_unsafe[base_on].sum()))
-    add("token_rules, the same, each fifth of the pages with the threshold of the others", *held_out(base_rows, base_score, base_free, base_unsafe, config.TARGET))
-    add("token_rules, open", int(base_free.sum()), int(base_unsafe[base_free].sum()))
+        add(f"Pakka{title}, hand-set default policy", *counts(on, wrong, strict))
+        add(f"Pakka{title}, open", *counts(free, wrong, strict))
+    add("token_rules, loosest threshold with at most 2% wrong", *counts(base_on, base_wrong, base_strict))
+    add("token_rules, the same, each fifth of the pages with the threshold of the others", *held_out(base_rows, base_score, base_free, base_wrong, base_strict, config.TARGET))
+    add("token_rules, loosest threshold with at most 2% by the strict count", *counts(within(base_score, base_free, base_strict), base_wrong, base_strict))
+    add("token_rules, open", *counts(base_free, base_wrong, base_strict))
     return out
+
+
+def said_absent(f: Frame) -> str:
+    """The abstentions. They are the same under every policy: a missing value is Patram's answer, not a decision of the policy."""
+    gone = np.array([r.abstained for r in f.rows], bool)
+    return (f"Said not present, under every policy: {share(int(gone.sum()), len(f))}, rightly in {int((gone & ~f.present).sum())} cases; "
+            f"{int((~f.present).sum())} of the requested values are not on the page.")
 
 
 def proof_of(r) -> str:
@@ -148,7 +188,7 @@ def proof_of(r) -> str:
 
 
 def why_wrong(t: dict, right: bool) -> str:
-    return "not on the page" if not t["present"] else "misread" if not right else "not legible" if not t["legible"] else "printed mistake, read as printed"
+    return "not on the page" if not t["present"] else "misread" if not right else "printed mistake, read as printed" if not t["valid"] else "read as printed, not legible (strict only)"
 
 
 def label_error(true: str, read: str | None, other: str | None) -> str:
@@ -198,15 +238,16 @@ def wrong_short(f: Frame, gate: str) -> list[list]:
 
 
 def wrong_accepts(f: Frame, docs: dict, images: dict) -> list[list]:
+    """Everything that no veto holds back and the strict definition calls an error; what only that one counts comes last."""
     system, out = SYSTEMS[OURS], []
     for i, r in enumerate(f.rows):
-        if not answered(r, system) or r.safe or vetoes(r, system):
+        if not answered(r, system) or r.safe and f.legible[i] or vetoes(r, system):
             continue
         p = f.pages[f.page_of[i]]
         t = p.fields[r.name]
         out.append([p.doc_id, images[p.doc_id], p.condition, r.name, why_wrong(t, bool(f.right["after"][i])), r.after.value, r.read_b or "-", docs[p.doc_id]["ocr"].get(r.name, "-"),
                     t["printed"] or "-", proof_of(r), f"{np.exp(r.after.signals['lp_min']):.2f}"])
-    return out
+    return sorted(out, key=lambda x: x[4].endswith("(strict only)"))
 
 
 def _plain(reason: str) -> str:
@@ -214,7 +255,7 @@ def _plain(reason: str) -> str:
 
 
 def reasons(f: Frame, gate: str = "proof") -> tuple[int, int, dict, dict]:
-    """(safe values, held back, reason -> field -> count, reason -> times it was the only one)"""
+    """(right values, held back, reason -> field -> count, reason -> times it was the only one)"""
     system, n, held = gated(SYSTEMS[OURS], gate), 0, 0
     by, alone = defaultdict(Counter), Counter()
     for r in f.rows:
@@ -233,7 +274,7 @@ def reasons(f: Frame, gate: str = "proof") -> tuple[int, int, dict, dict]:
 def reason_table(f: Frame, gate: str = "proof", top: int = 10) -> str:
     n, held, by, alone = reasons(f, gate)
     rows = [[k, sum(c.values()), alone[k], ", ".join(f"{a} {b}" for a, b in c.most_common())] for k, c in sorted(by.items(), key=lambda kv: -sum(kv[1].values()))[:top]]
-    return f"{n} safe values, {held} of them held back. A value can have several reasons.\n\n" + table(["Reason", "Values", "No other kind of veto", "Per field"], rows)
+    return f"{n} right values, {held} of them held back. A value can have several reasons.\n\n" + table(["Reason", "Values", "No other kind of veto", "Per field"], rows)
 
 
 def per_field(f: Frame, top: int = 10) -> str:
@@ -243,7 +284,7 @@ def per_field(f: Frame, top: int = 10) -> str:
         rows = sorted(((c[name], k) for k, c in by.items() if c[name]), reverse=True)[:top]
         safe = sum(r.safe is True and r.name == name for r in f.rows)
         free = sum(r.safe is True and r.name == name and answered(r, SYSTEMS[OURS]) and not vetoes(r, SYSTEMS[OURS]) for r in f.rows)
-        out += [f"### {name}: {free} of {safe} safe values pass", ""] + [f"- {c}: {k}" for c, k in rows] + [""]
+        out += [f"### {name}: {free} of {safe} right values pass", ""] + [f"- {c}: {k}" for c, k in rows] + [""]
     return "\n".join(out)
 
 
@@ -255,8 +296,8 @@ def families(f: Frame, family: dict) -> str:
     for k in sorted(set(key.tolist())):
         m = key == k
         out.append([k, len({f.page_of[i] for i in np.flatnonzero(m)}), share(int((f.right["before"] & f.present & m).sum()), int((f.present & m).sum())),
-                    share(int((free & safe & m).sum()), int((safe & m).sum())), int((free & ~safe & m).sum())])
-    return table(["Template", "Pages", "Read right", "Safe values that pass the vetoes", "Wrong values that pass"], out)
+                    share(int((free & safe & m).sum()), int((safe & m).sum())), int((free & ~safe & m).sum()), int((free & ~(safe & f.legible) & m).sum())])
+    return table(["Template", "Pages", "Read right", "Right values that pass the vetoes", "Wrong values that pass", "Strict count"], out)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -280,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
             protocol.gate_active(frames[name])
     g, manifest = frames["gst"], {r["id"]: r for r in truth._rows(truth.gst_manifest("gst", "fit"))}
     stage = "with crop re-reads" if a.crops else "before any crop re-read"
-    kinds = ("answers", "cut off", "not well formed", "empty")
+    kinds = ("answers", "cut off", "not well formed", "empty", "not answered yet")
     out = [f"# Fit split, {stage}", "", "Made by `python -m evals.fit_errors`. Development data only: none of these numbers is a result.", "", "## Broken answers", "",
            table(["Set", "Kind of call", *kinds], [[n, k, *(c[k, x] for x in kinds)] for n, c in seen.items() for k in sorted({k for k, _ in c})]), "",
            table(["Set", "Pages", "Values", "Values without a usable answer", "Of these: field missing in the answer"],
@@ -288,16 +329,17 @@ def main(argv: list[str] | None = None) -> int:
            "## Patram alone on GST, no checks", ""]
     head = ["Printed values read right", "Wrong", "No value given", "Value given though none is printed"]
     out += [table(["Field", *head], readings(g, np.array(g.names))), "", table(["Condition", *head], readings(g, g.condition)), "", "## Policies", "",
-            "Accepted share of all requested values. The last column is token_rules at the loosest threshold with no larger unsafe share.", ""]
+            "Shares of all requested values. Wrong (headline): not as printed, nothing printed, or a printed mistake. Strict: also right values of fields labelled not legible. "
+            "The last column is token_rules at the loosest threshold with no larger share of wrong values.", ""]
     for n, f in frames.items():
-        out += [f"### {config.TITLES[n]}", "", f"Read right: {share(int(f.right['before'].sum()), int(f.present.sum()))} of printed values.", "",
-                table(["Policy", "Accepted", "Unsafe", "Unsafe share", "token_rules at that share"], policies(f)), ""]
+        out += [f"### {config.TITLES[n]}", "", f"Read right: {share(int(f.right['before'].sum()), int(f.present.sum()))} of printed values. {said_absent(f)}", "",
+                table(["Policy", "Accepted", "Sent to a person", "Wrong", "Strict", "token_rules at that share"], policies(f)), ""]
     print("\n".join(out))
     wrong = wrong_accepts(g, docs["gst"], {k: r["family"] for k, r in manifest.items()})
     family = {k: r["family"] for k, r in manifest.items()}
     planted = [f"- {p.doc_id}: " + "; ".join(f"{x['type']} on {', '.join(x['fields'])}" for x in manifest[p.doc_id]["planted"]) for p in g.pages
                if manifest[p.doc_id]["planted"] and any(w[0] == p.doc_id and w[4].startswith("printed") for w in wrong)]
-    lists = ["## Wrong GSTINs", "", gstins(g), "", "## Transcripts that never ended", "", cut_transcripts(g, family), "", "## Per template, GST", "", families(g, {k: r["family"] for k, r in manifest.items()}), "", f"## Wrong values that no veto holds back, GST ({len(wrong)})", "",
+    lists = ["## Wrong GSTINs", "", gstins(g), "", "## Transcripts that never ended", "", cut_transcripts(g, family), "", "## Per template, GST", "", families(g, {k: r["family"] for k, r in manifest.items()}), "", f"## Wrong values that no veto holds back, GST ({sum(not w[4].endswith('(strict only)') for w in wrong)}, by the strict count {len(wrong)})", "",
              "Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.", "",
              table(["Page", "Template", "Condition", "Field", "Kind", "Read A", "Read B", "OCR", "Printed", "Proof", "Weakest token"], wrong) if wrong else "None.", "",
              *(["The printed mistakes among them:", "", *planted, ""] if planted else []), "## Why right values are held back, GST", "", reason_table(g), "", per_field(g)]

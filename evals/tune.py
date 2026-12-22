@@ -5,7 +5,7 @@
 
 It collects the signals of the fit pages. Answers that are missing, usually the crop re-reads, are queued: answer them (`python -m
 pakka.reader.batch JOBS ...`) with the engine that gave the first reads, because engines are never mixed, and run the same command again. Then it chooses the version of every set by the rule in docs/DATA.md and
-prints coverage and unsafe accepts by cross-validation over documents. It reads no other split and writes no plan;
+prints coverage and wrong accepts, by both definitions, by cross-validation over documents. It reads no other split and writes no plan;
 `python evaluate.py --freeze-plan` does that, and repeats the same choice.
 """
 from __future__ import annotations
@@ -33,24 +33,24 @@ from .systems import LABELS, OURS, PRIMARY_BASELINE, TRUST, as_chosen, choose_ve
 SETS = ("gst", "cord", "dude")
 
 
-def held_out(rows: list, score: np.ndarray, free: np.ndarray, unsafe: np.ndarray, target: float) -> tuple[int, int]:
-    """Accepted and unsafe when the threshold for each fifth of the documents comes from the other four."""
+def held_out(rows: list, score: np.ndarray, free: np.ndarray, wrong: np.ndarray, strict: np.ndarray, target: float) -> tuple[int, int, int]:
+    """Accepted, wrong and strictly unsafe when the threshold for each fifth of the documents comes from the other four."""
     fold, on = _folds(rows), np.zeros(len(rows), bool)
     for k in np.unique(fold):
-        t = loosest(score[fold != k], free[fold != k], unsafe[fold != k], target)
+        t = loosest(score[fold != k], free[fold != k], wrong[fold != k], target)
         if t is not None:
             on |= (fold == k) & free & (score >= t)
-    return int(on.sum()), int(unsafe[on].sum())
+    return int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())
 
 
 def look(system: System, f: Frame, target: float = config.TARGET) -> dict | None:
     if not has_signals(system, f):
         return None
-    rows, score, free, unsafe = cross_validated(system, f)
-    t = loosest(score, free, unsafe, target)
+    rows, score, free, wrong, strict = cross_validated(system, f)
+    t = loosest(score, free, wrong, target)
     on = free & (score >= t) if t is not None else np.zeros(len(rows), bool)
-    return {"requested": len(f), "answered": len(rows), "wrong": int(unsafe.sum()), "vetoed_right": int((~free & ~unsafe).sum()), "vetoed_wrong": int((~free & unsafe).sum()),
-            "chosen": (int(on.sum()), int(unsafe[on].sum())), "held_out": held_out(rows, score, free, unsafe, target)}
+    return {"requested": len(f), "answered": len(rows), "wrong": int(wrong.sum()), "vetoed_right": int((~free & ~wrong).sum()), "vetoed_wrong": int((~free & wrong).sum()),
+            "chosen": (int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())), "held_out": held_out(rows, score, free, wrong, strict, target)}
 
 
 def crops(f: Frame) -> str:
@@ -71,10 +71,10 @@ def dataset(pool, f: Frame) -> str:
             for name, (g, gate) in versions(f).items()]
     g = as_chosen(f, pick)
     jobs += [(LABELS[n] + (" (baseline)" if n == PRIMARY_BASELINE else ""), pool.submit(look, gated(SYSTEMS[n], run.gate_of(pick)), g)) for n in TRUST if n != OURS]
-    rows = [[name, of(x["chosen"], x["requested"]), x["chosen"][1], of(x["held_out"], x["requested"]), x["held_out"][1], x["vetoed_right"], x["vetoed_wrong"]]
+    rows = [[name, of(x["chosen"], x["requested"]), *x["chosen"][1:], of(x["held_out"], x["requested"]), *x["held_out"][1:], x["vetoed_right"], x["vetoed_wrong"]]
             for name, j in jobs if (x := j.result())]
     a, b = pick["versions"].values()
-    out += [table(["System", "Accepted", "Unsafe", "Accepted, threshold from other documents", "Unsafe", "Correct values held by a veto", "Wrong values held by a veto"], rows), "",
+    out += [table(["System", "Accepted", "Wrong", "Strict", "Accepted, threshold from other documents", "Wrong", "Strict", "Correct values held by a veto", "Wrong values held by a veto"], rows), "",
             f"Version: **{pick['chosen']}**. {' against '.join(pick['versions'])}: {a['coverage']:.1%} against {b['coverage']:.1%}; the looser one needs {100 * config.VERSION_MARGIN:g} points more.", ""]
     return "\n".join(out)
 

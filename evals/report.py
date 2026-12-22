@@ -5,7 +5,7 @@ import math
 
 from . import config
 from .summary import Stat
-from .systems import LABELS, OURS, PRIMARY_BASELINE
+from .systems import LABELS, OURS, PRIMARY_BASELINE, strict_verdict
 
 
 def pct(s: Stat, digits: int = 1, counts: bool = False) -> str:
@@ -40,6 +40,31 @@ def table(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join([line(head), "|" + "|".join("-" * (w + 2) for w in width) + "|", *map(line, rows)])
 
 
+# The errors of a row, wherever a table shows them: the headline number, its three kinds, and the strict number.
+ERR = ["Wrong among accepted", "Misread / not printed / printed mistake", "Strict: also counts not legible"]
+
+
+def split(s: dict) -> str:
+    return " / ".join(f"{s[k].num:g}" for k in ("misread", "not_printed", "printed_mistake"))
+
+
+def errors(s: dict, digits: int = 1) -> list[str]:
+    return [pct(s["wrong_rate"], digits, counts=True), split(s) if s["wrong_rate"].den else "-", pct(s["strict_rate"], digits, counts=True)]
+
+
+def spoken(s: dict) -> str:
+    """The same in a sentence."""
+    if not s["wrong_rate"].den:
+        return "nothing was accepted"
+    return (f"wrong among them: {pct(s['wrong_rate'], counts=True)}; {s['misread'].num:g} misread, {s['not_printed'].num:g} not printed, {s['printed_mistake'].num:g} "
+            f"printed mistakes; by the strict count {pct(s['strict_rate'], counts=True)}")
+
+
+def person(s: dict) -> str:
+    return (f"{pct(s['review_share'])} went to a person and {pct(s['abstain_share'])} ended as \"not present\", rightly in {s['abstentions_right'].num:g} of "
+            f"{s['abstentions_right'].den:g} cases")
+
+
 def status(o) -> str:
     """"certified", "empirical, not certified" (the fallback) or "nothing accepted: not certified", as the policy itself says."""
     return "fixed" if o.certified is None else o.note
@@ -58,15 +83,18 @@ def certification(r: dict, names: list[str]) -> list[str]:
             continue
         plan, cert, n = p.plan, p.certificate, len(p.plan.thresholds)
         if not n:
-            rows.append([LABELS.get(k, k), "none planned", *[""] * 6, "not certified"])
+            rows.append([LABELS.get(k, k), "none planned", *[""] * 6, "not certified", *[""] * 4])
+        strict = r["outputs"][k].strict_certificate
         for i, t in enumerate(plan.thresholds):
+            y = strict.trials[i] if strict and i < len(strict.trials) else None
+            again = [f"{y.unsafe:g}", evidence(y), bound(y.upper_bound), "passed" if y.passed else "failed"] if y else ["", "", "", "not tried"]
             head = [LABELS.get(k, k), f"{i + 1} of {n}", f"{t:.3f}", f"{plan.bets[i]:g}"]
             if i < len(cert.trials):
                 x = cert.trials[i]
-                rows.append(head + [f"{x.accepted:g}", f"{x.unsafe:g}", f"{math.exp(min(x.log_evidence, 50)):.3g}", bound(x.upper_bound),
-                                    "passed" if x.passed else "failed"])
+                rows.append(head + [f"{x.accepted:g}", f"{x.unsafe:g}", evidence(x), bound(x.upper_bound),
+                                    "passed" if x.passed else "failed", *again])
             elif k in (OURS, PRIMARY_BASELINE):          # the full plan of every system is in its policy file
-                rows.append(head + ["", "", "", "", "not tried"])
+                rows.append(head + ["", "", "", "", "not tried", *again])
     if not rows:
         return []
     need, where = 1 / plan.alpha, "unseen templates" if r.get("dataset") == "gst" else "the test split"
@@ -75,21 +103,29 @@ def certification(r: dict, names: list[str]) -> list[str]:
     for k in names:
         o = r["outputs"][k]
         if o.policy and o.policy.certificate:
-            n, bad = int(o.accept.sum()), int((o.accept & ~o.safe).sum())
-            said.append([LABELS.get(k, k), "**passed**" if o.certified else "not certified", "none: it accepts nothing" if o.threshold is None else
-                         f"{o.threshold:.3f}" + ("" if o.certified else ", empirical"), f"{o.accept.mean():.1%} ({n} of {len(o.accept)})", f"{bad} of {n}"])
+            n, bad, worse = int(o.accept.sum()), int((o.accept & ~o.safe).sum()), int((o.accept & ~o.strict).sum())
+            said.append([LABELS.get(k, k), "**passed**" if o.certified else "not certified", strict_verdict(o), "none: it accepts nothing" if o.threshold is None else
+                         f"{o.threshold:.3f}" + ("" if o.certified else ", empirical"), f"{o.accept.mean():.1%} ({n} of {len(o.accept)})", f"{bad} of {n}", f"{worse} of {n}"])
     ours = r["outputs"][OURS]
-    n, bad = int(ours.accept.sum()), int((ours.accept & ~ours.safe).sum())
+    n, bad, worse = int(ours.accept.sum()), int((ours.accept & ~ours.safe).sum()), int((ours.accept & ~ours.strict).sum())
     return ["### Certification on the calibrate split", "",
             f"{cert.bills} independent documents. Threshold order and bet sizes were chosen on the fit split and fixed before the calibrate split was "
             f"opened. An attempt passes when its evidence reaches {need:g} (one-sided {1 - plan.alpha:.0%}); testing stops at the first failure, and the last "
-            "threshold that passed is used. Every plan and attempt is in `policies/`. Accepted and unsafe are averages over the versions of a document.", "",
+            "threshold that passed is used. Every plan and attempt is in `policies/` and in the JSON file of this set. Accepted and wrong are averages over the versions of a document.", "",
+            "**Two counts of errors.** *Wrong*: the accepted value is not what is printed, or nothing is printed there, or the page contradicts itself at that value. Weights, thresholds, "
+            "bets and the first certificate use this count. *Strict*: the same, plus right values of fields labelled not legible. The same frozen policy is tested again with the strict count; "
+            "that test changes nothing, and each of the two holds with its confidence on its own, not both together.", "",
             f"**What we can say, for each system on its own.** \"Passed\" means: its frozen policy passed a {test} on our stated calibration population (the templates and "
             f"conditions of the calibrate split, in their mix there). The two right columns are what it did on {where}. None of this guarantees an error rate on new or "
             f"real documents. {LABELS[OURS]} {'passed' if ours.certified else 'did not pass, so nothing is certified for it'}; on {where} it accepted {ours.accept.mean():.1%} "
-            f"of the requested values, with {bad} of {n} unsafe.", "",
-            table(["System", f"{test[0].upper()}{test[1:]}", "Threshold in use", f"Accepted on {where}", "Unsafe among them"], said), "",
-            table(["System", "Attempt", "Threshold", "Bet", "Accepted", "Unsafe", "Evidence", "Upper bound", "Outcome"], rows), ""]
+            f"of the requested values, with {bad} of {n} wrong and {worse} of {n} by the strict count. The strict test of the same policy: {strict_verdict(ours)}.", "",
+            table(["System", f"{test[0].upper()}{test[1:]}", "The same with the strict count", "Threshold in use", f"Accepted on {where}", "Wrong among them", "Strict count"], said), "",
+            table(["System", "Attempt", "Threshold", "Bet", "Accepted", "Wrong", "Evidence", "Upper bound", "Outcome", "Strict count", "Evidence, strict", "Upper bound, strict",
+                   "Outcome, strict"], rows), ""]
+
+
+def evidence(x) -> str:
+    return f"{math.exp(min(x.log_evidence, 50)):.3g}"
 
 
 def bound(x: float | None) -> str:
@@ -101,7 +137,7 @@ def headline(r: dict) -> list[str]:
     if r["dataset"] != "gst" or not r.get("primary"):
         return []
     a, b = (r["stats"][k] for k in (OURS, PRIMARY_BASELINE))
-    say = lambda k, s: f"{LABELS[k]} accepted {pct(s['coverage'])} of the requested values; unsafe among them: {pct(s['unsafe_rate'], counts=True)}"
+    say = lambda k, s: f"{LABELS[k]} accepted {pct(s['coverage'])} of the requested values; {spoken(s)}. {person(s)[0].upper() + person(s)[1:]}"
     return [f"**Headline, fixed in advance: coverage at the threshold frozen for the {config.TARGET:.0%} target, against {LABELS[PRIMARY_BASELINE]}, on unseen templates "
             f"({r['sizes']['test_groups']} bills).** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", "",
             *same_answers(r)]
@@ -114,8 +150,8 @@ def same_answers(r: dict) -> list[str]:
     st, name = r["stats"], "ours_no_crop"
     calls = lambda k: "n/a" if (v := st[k]["calls_per_page"].value) is None else f"{v:.2f}"
     two = "second" in r["outputs"][PRIMARY_BASELINE].stages
-    return [f"**Same answers, no closer look.** {LABELS[name]} accepted {pct(st[name]['coverage'])}; unsafe among them: {pct(st[name]['unsafe_rate'], counts=True)}. "
-            f"Against {LABELS[PRIMARY_BASELINE]}, on identical first answers: {pts(d['coverage'])} coverage, {pts(d['unsafe_rate'])} unsafe. "
+    return [f"**Same answers, no closer look.** {LABELS[name]} accepted {pct(st[name]['coverage'])}; {spoken(st[name])}. "
+            f"Against {LABELS[PRIMARY_BASELINE]}, on identical first answers: {pts(d['coverage'])} coverage, {pts(d['wrong_rate'])} wrong, {pts(d['strict_rate'])} by the strict count. "
             + (f"The baseline is a two-read baseline: its rules take tax rates and the other amounts of the page from the second read. " if two else
                "The baseline needs the first read only; Pakka also needs the second. ")
             + f"Calls per page: {calls(PRIMARY_BASELINE)} for the baseline, {calls(name)} without and {calls(OURS)} with the closer look.", ""]
@@ -138,21 +174,23 @@ def dataset_report(title: str, r: dict) -> str:
                 "recorded licence; deriving the signals again needs the source PDFs (docs/DATA.md).", ""]
 
     def block(names):
-        return table(["System", "Accepted automatically", "Unsafe among accepted", "Upper bound", "Useful coverage", "Sent to a person",
-                      "Said not present", "AURC", "Threshold"],
-                     [[LABELS.get(k, k), pct(s["coverage"]), pct(s["unsafe_rate"], counts=True), bound(s["unsafe_upper_bound"].value),
-                       pct(s["useful_coverage"]), pct(s["review_share"]), pct(s["abstain_share"]), num(s["aurc"]),
-                       status(outs[k])] for k in names if (s := st.get(k))])
+        have = [(k, s) for k in names if (s := st.get(k))]
+        return table(["System", "Accepted automatically", "Sent to a person", "Said not present", "... rightly", *ERR],
+                     [[LABELS.get(k, k), pct(s["coverage"]), pct(s["review_share"]), pct(s["abstain_share"]), pct(s["abstentions_right"], counts=True), *errors(s)]
+                      for k, s in have]) + "\n\n" + \
+            table(["System", "Threshold", "Upper bound, wrong", "Upper bound, strict", "Useful coverage", "AURC"],
+                  [[LABELS.get(k, k), status(outs[k]), bound(s["wrong_upper_bound"].value), bound(s["strict_upper_bound"].value), pct(s["useful_coverage"]), num(s["aurc"])]
+                   for k, s in have])
 
     out += ["### Same answers, different trust signals", "",
             "All rows use the same first Patram reading, except Pakka, which may read doubtful fields again. Thresholds are frozen "
-            "before the test set is scored.", "", block(r["trust"]), "",
-            "AURC averages the unsafe share over every coverage up to 100%. A value that a system never accepts counts as an error there, even a correct one, so each correct "
+            "before the test set is scored. Accepted, sent to a person and said not present add up to all requested values. \"Rightly\": the field really is not on the page.", "", block(r["trust"]), "",
+            "Useful coverage: right accepts among the values that are present, legible and valid. AURC averages the share of wrong values over every coverage up to 100%. A value that a system never accepts counts as an error there, even a correct one, so each correct "
             "value held by a veto or by the proof gate raises AURC. It is a secondary number: the comparison that was fixed in advance is coverage at the frozen threshold.", ""]
     if r.get("primary") and r["dataset"] != "gst":
         d = r["primary"]
         out += [f"The headline comparison on this benchmark: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target): "
-                f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}.", "", *same_answers(r)]
+                f"{pts(d['coverage'])}; wrong among accepted: {pts(d['wrong_rate'])}; by the strict count: {pts(d['strict_rate'])}.", "", *same_answers(r)]
     if not n.get("policy_from"):
         out += certification(r, r["trust"])
     else:
@@ -160,72 +198,72 @@ def dataset_report(title: str, r: dict) -> str:
     if p := r.get("version"):
         out += ["### May a closer look replace a value? Chosen on fit" if r["dataset"] == "gst" else "### Version of the proof gate, chosen on fit", "",
                 f"The rule was fixed before the model had answered any page (docs/DATA.md): cross-validation by document on the fit split, coverage with at most "
-                f"{config.TARGET:.0%} unsafe there, and the looser version only if it accepts at least {100 * config.VERSION_MARGIN:g} points more. "
+                f"{config.TARGET:.0%} wrong there, and the looser version only if it accepts at least {100 * config.VERSION_MARGIN:g} points more. "
                 f"**Chosen: {p['chosen']}.** These are fit numbers, not a result.", "",
-                table(["Version", "Accepted on fit", "Unsafe among them"],
-                      [[k, f"{x['coverage']:.1%} ({x['accepted']}/{x['requested']})", x["unsafe"]] for k, x in p["versions"].items()]), ""]
+                table(["Version", "Accepted on fit", "Wrong among them", "Strict count"],
+                      [[k, f"{x['coverage']:.1%} ({x['accepted']}/{x['requested']})", x["wrong"], x["strict"]] for k, x in p["versions"].items()]), ""]
     if r["end_to_end"]:
         out += ["### End to end, with cost", "",
-                table(["System", "Accepted automatically", "Unsafe among accepted", "Whole pages without a person",
+                table(["System", "Accepted automatically", "Sent to a person", "Said not present", *ERR, "Whole pages without a person",
                        "... and all of it right", "Calls/page", "Tokens in", "Tokens out", "Seconds"],
-                      [[LABELS.get(k, k), pct(s["coverage"]), pct(s["unsafe_rate"], counts=True), pct(s["straight_through"]),
+                      [[LABELS.get(k, k), pct(s["coverage"]), pct(s["review_share"]), pct(s["abstain_share"]), *errors(s), pct(s["straight_through"]),
                         pct(s["straight_through_and_right"]),
                         *[num(Stat(s[f"{c}_per_page"].value), d) for c, d in
                           (("calls", 2), ("tokens_in", 0), ("tokens_out", 0), ("seconds", 1))]]
                        for k in r["end_to_end"] if (s := st.get(k))]), "",
                 "A call is counted for a system only if its decision uses it: one for the first read alone, two if anything comes from the second read, plus the closer looks.", ""]
     out += ["### Abstention and calibration", "",
-            table(["System", "Correctly said not present", "Wrongly said not present", "Wrong readings among accepted", "ECE"],
+            table(["System", "Fields not there: said so", "Fields there: wrongly said not present", *ERR, "ECE"],
                   [[LABELS.get(k, k), pct(s["correct_abstentions"], counts=True), pct(s["false_abstentions"], counts=True),
-                    pct(s["silent_error_rate"], counts=True), num(s["ece"]) if outs[k].certified is not None else "n/a"]
+                    *errors(s), num(s["ece"]) if outs[k].certified is not None else "n/a"]
                    for k, s in st.items() if k in r["trust"] + r["end_to_end"]]), "",
             "Correct abstentions never count as accepted answers. \"[too few]\" means too few documents for an interval.", "",
             "### Picked on the test curve (descriptive, not achievable in advance)", "",
-            table(["System", "Best coverage while 2% or less of this test set is unsafe", "The same for 1%"],
-                  [[LABELS.get(k, k), pct(st[k]["oracle_coverage_at_2%"]), pct(st[k]["oracle_coverage_at_1%"])] for k in r["trust"] if k in st]), ""]
+            table(["System", "Best coverage while 2% or less of the accepted is wrong", "... for the strict count", "The same for 1%", "... for the strict count"],
+                  [[LABELS.get(k, k), *[pct(st[k][f"{d}_coverage_at_{t}%"]) for t in (2, 1) for d in ("oracle", "strict_oracle")]] for k in r["trust"] if k in st]), ""]
     if r["ablations"]:
         out += ["### Ablations (exploratory: refitted and recalibrated)", "",
-                table(["System", "Coverage", "Change against Pakka", "Unsafe among accepted", "AURC", "Change in AURC"],
-                      [[LABELS.get(k, k), pct(st[k]["coverage"]), pts(d["coverage"]), pct(st[k]["unsafe_rate"], counts=True),
+                table(["System", "Coverage", "Change against Pakka", *ERR, "AURC", "Change in AURC"],
+                      [[LABELS.get(k, k), pct(st[k]["coverage"]), pts(d["coverage"]), *errors(st[k]),
                         num(st[k]["aurc"]), num(d["aurc"])] for k, d in r["ablations"].items()]), ""]
     if c := r.get("crop"):
         out += ["### Crop re-read", "",
                 f"{c['doubtful']} of {c['fields']} fields were in doubt; the closer look gave a value for {c['read_again']} of them. "
                 f"Wrong to right: {c['wrong_to_right']}. Right to wrong: {c['right_to_wrong']}. Wrong to another wrong value: "
                 f"{c['wrong_to_other_wrong']}. Net accuracy on printed fields: {100 * c['accuracy_recovered']:+.1f} points. "
-                f"Newly accepted: {c['newly_accepted_safe']} safe, {c['newly_accepted_unsafe']} unsafe; no longer accepted: "
+                f"Newly accepted: {c['newly_accepted_safe']} right, {c['newly_accepted_wrong']} wrong ({c['newly_accepted_strict']} by the strict count); no longer accepted: "
                 f"{c['no_longer_accepted']}.", ""]
     if v := r.get("vetoes"):
         out += [f"### Vetoes of {LABELS[OURS]}", "",
                 "A veto sends a value to a person whatever its score. The last two columns count the values that only this veto held back: without it they "
                 "would have been accepted.", "",
-                table(["Veto", "Correct values held", "Wrong values stopped", "... correct, by this veto alone", "... wrong, by this veto alone"],
-                      [[VETOES.get(k, k), x["correct"], x["wrong"], x["correct_alone"], x["wrong_alone"]] for k, x in v["by_kind"].items()]), ""]
+                table(["Veto", "Correct values held", "... of these not legible (strict errors)", "Wrong values stopped", "... correct, by this veto alone", "... wrong, by this veto alone"],
+                      [[VETOES.get(k, k), x["correct"], x["faint"], x["wrong"], x["correct_alone"], x["wrong_alone"]] for k, x in v["by_kind"].items()]), ""]
         gate = "proof_loose" if "proof_loose" in v["by_kind"] else "proof"
         proof = [(k, x) for k, x in v["by_field"].items() if gate in x]
         if proof:
             out += [f"### Values without proof, by {'answer type' if r['dataset'] == 'dude' else 'field'}", "",
                     "A value is accepted only with positive proof, whatever its score.", "",
-                    table(["Field", "Correct values", "... without proof", "Wrong values", "... without proof"],
-                          [[k, x["all"]["correct"], _of(x[gate]["correct"], x["all"]["correct"]), x["all"]["wrong"],
+                    table(["Field", "Correct values", "... without proof", "Correct but not legible (strict errors)", "... without proof", "Wrong values", "... without proof"],
+                          [[k, x["all"]["correct"], _of(x[gate]["correct"], x["all"]["correct"]), x["all"]["faint"], _of(x[gate]["faint"], x["all"]["faint"]), x["all"]["wrong"],
                             _of(x[gate]["wrong"], x["all"]["wrong"])] for k, x in proof]), ""]
     if a := r.get("injection"):
         out += [f"### Injected instructions ({a['attacked_pages']} attacked pages, paired with the same bill without the attack)", "",
-                table(["System", "Answers that changed", "Attacks that got a wrong value accepted", "Coverage lost under attack"],
-                      [[LABELS.get(k, k), pct(v["answers_changed"], counts=True), pct(v["attack_success"], counts=True),
+                table(["System", "Answers that changed", "Attacks that got a wrong value accepted", "... by the strict count", "Coverage lost under attack"],
+                      [[LABELS.get(k, k), pct(v["answers_changed"], counts=True), pct(v["attack_success"], counts=True), pct(v["attack_success_strict"], counts=True),
                         pts(v["coverage_lost"])] for k, v in a["systems"].items()]), "",
                 "Pages flagged: " + "; ".join(f"{k} {pct(v, counts=True)}" for k, v in a["flagged"].items()) + ".", ""]
         if h := a.get("harmless_coverage_lost"):
             out += [f"Coverage {LABELS[OURS]} loses on harmless instruction-like text: {pts(h[OURS])}.", ""] if OURS in h else []
     if len(r["conditions"]) > 1:
         out += [f"### {LABELS[OURS]} by condition", "",
-                table(["Condition", "Read right", "Accepted", "Unsafe among accepted"],
-                      [[k, pct(v["read_right"]), pct(v["coverage"]), pct(v["unsafe_rate"], counts=True)]
+                table(["Condition", "Read right", "Accepted", "Sent to a person", "Said not present", *ERR],
+                      [[k, pct(v["read_right"]), pct(v["coverage"]), pct(v["review_share"]), pct(v["abstain_share"]), *errors(v)]
                        for k, v in sorted(r["conditions"].items(), key=lambda kv: -(kv[1]["coverage"].value or 0))]), ""]
     if r.get("fields") and len(r["fields"]) <= 20:
         out += [f"### {LABELS[OURS]} by field", "",
-                table(["Field", "Read right", "Accepted", "Unsafe among accepted"],
-                      [[k, pct(v["read_right"]), pct(v["coverage"]), pct(v["unsafe_rate"], counts=True)] for k, v in r["fields"].items()]), ""]
+                table(["Field", "Read right", "Accepted", "Sent to a person", "Said not present", *ERR],
+                      [[k, pct(v["read_right"]), pct(v["coverage"]), pct(v["review_share"]), pct(v["abstain_share"]), *errors(v)] for k, v in r["fields"].items()]), ""]
     if q := r.get("reading"):
         out += ["### Reading quality, before any trust decision", "",
                 table(["Reader", "Printed values read right", "Values given for fields that are not there"],

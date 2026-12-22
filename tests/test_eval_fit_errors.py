@@ -46,3 +46,34 @@ def test_only_fit_pages_are_loaded(monkeypatch):
     with pytest.raises(truth.IntegrityError):
         E.main(["--tier", "S"])
     assert asked == [("fit",)]
+
+
+def test_a_value_whose_closer_look_is_not_answered_is_held():
+    from pakka.prompts import CROP_TOKENS
+    from pakka.reader import MissingGeneration
+
+    class Reader:
+        def generate(self, images, prompt, **kw):
+            raise MissingGeneration(prompt)
+
+    asked = E.Asked(Reader())
+    assert asked.generate([], "what is the total?", max_new_tokens=CROP_TOKENS).text == "" and asked.waiting == {"what is the total?"}
+    with pytest.raises(MissingGeneration):               # a page without its first answers is never scored
+        asked.generate([], "all fields", max_new_tokens=768)
+    f = frames(docs=(20, 2, 2))["fit"]
+    row = next(r for r in f.rows if answered(r, SYSTEMS[OURS]) and not vetoes(r, SYSTEMS[OURS]))
+    E._hold([row], {row.name})
+    assert vetoes(row, SYSTEMS[OURS]) and not any(b == "crop" for b in SYSTEMS["token_rules"].blocks)
+
+
+def test_the_policy_table_has_both_counts_and_shares_that_add_up():
+    f = frames(docs=(60, 2, 2))["fit"]
+    f.dataset = "cord"
+    gone = sum(r.abstained for r in f.rows)
+    count = lambda cell: int(cell.split("(")[1].split("/")[0])
+    rows = E.policies(f)
+    assert len(rows) == 14
+    for name, accepted, person, wrong, strict, _ in rows:
+        assert count(accepted) + count(person) + gone == len(f), name
+        assert accepted.startswith("0.0%") or int(strict.split()[0]) >= int(wrong.split()[0])
+    assert f"({gone}/{len(f)})" in E.said_absent(f)

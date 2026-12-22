@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
                     raise truth.IntegrityError(f"no evidence in {config.show(config.EVIDENCE)}/. Fetch the released cache first.")
                 if set(names) & set(config.BORROWED) and "gst" not in names:
                     names = ["gst", *names]          # its policy is the one frozen on the GST set
-                head = (f"# Results\n\nTier {tier} (chosen before any test result was seen), target {config.TARGET:.0%} unsafe accepts, "
+                head = (f"# Results\n\nTier {tier} (chosen before any test result was seen), target {config.TARGET:.0%} wrong accepts, "
                         f"{a.samples} bootstrap samples over source documents, 95% intervals. Benchmarks are never pooled.\n")
                 text, extra = evaluate([n for n in ORDER if n in names], tier, a.out, pool, a.samples, a.other_engine)
                 text = head + "\n" + text

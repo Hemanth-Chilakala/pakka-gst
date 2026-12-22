@@ -36,11 +36,13 @@ def changes(f: Frame, g: Frame, policy) -> dict:
     value = lambda h: np.array([_norm(h.dataset, r.name, getattr(r, stage).value) for r in h.rows], object)
     other = value(f) != value(g)
     bad_a, bad_b = a.accept & ~a.safe, b.accept & ~b.safe
+    strict = lambda o: int((o.accept & ~o.strict).sum())
     return {"pages": len(f.pages), "values": len(f), "read_differently": int(other.sum()),
             "decision_changed": int(((a.accept != b.accept) | (a.abstain != b.abstain)).sum()),
             "accepted_with_another_value": int((a.accept & b.accept & other).sum()),
             "accepted": int(a.accept.sum()), "accepted_other": int(b.accept.sum()),
-            "unsafe": int(bad_a.sum()), "unsafe_other": int(bad_b.sum()), "unsafe_only_other": int((bad_b & ~bad_a).sum())}
+            "wrong": int(bad_a.sum()), "wrong_other": int(bad_b.sum()), "wrong_only_other": int((bad_b & ~bad_a).sum()),
+            "strict": strict(a), "strict_other": strict(b)}
 
 
 def compare(names: list[str], tier: str, cache: Cache, root: Path, outs: dict[str, dict], plan: dict, folder: Path) -> str:
@@ -71,11 +73,11 @@ def compare(names: list[str], tier: str, cache: Cache, root: Path, outs: dict[st
     text = "\n".join([
         "## Same policy, other engine (optional)", "",
         f"The policy frozen on {plan['engine']} is applied to the answers of {engine} for the same pages. Not part of the results above; they come from "
-        f"{plan['engine']} only. Fit and calibrate pages helped to make the policy, test pages did not. \"Unsafe\" counts accepted values that are wrong or not safe to export.", "",
-        table(["Set", "Split", "System", "Pages", "Read differently", "Decision changed", "Accepted by both, other value", "Accepted, released", "Accepted, other", "Unsafe, released",
-               "Unsafe, other", "... not unsafe in the released"],
+        f"{plan['engine']} only. Fit and calibrate pages helped to make the policy, test pages did not. \"Wrong\" is the headline definition of an error; \"strict\" also counts right values of fields labelled not legible.", "",
+        table(["Set", "Split", "System", "Pages", "Read differently", "Decision changed", "Accepted by both, other value", "Accepted, released", "Accepted, other", "Wrong, released",
+               "Wrong, other", "... not wrong in the released", "Strict, released", "Strict, other"],
               [[r["set"], r["split"], LABELS[r["system"]], r["pages"], of(r["read_differently"], r["values"]), of(r["decision_changed"], r["values"]),
-                r["accepted_with_another_value"], r["accepted"], r["accepted_other"], r["unsafe"], r["unsafe_other"], r["unsafe_only_other"]] for r in rows])])
+                r["accepted_with_another_value"], r["accepted"], r["accepted_other"], r["wrong"], r["wrong_other"], r["wrong_only_other"], r["strict"], r["strict_other"]] for r in rows])])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "other_engine.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     (folder / "other_engine.json").write_text(json.dumps({"released": plan["engine"], "other": engine, "rows": rows}, indent=1) + "\n", encoding="utf-8", newline="\n")

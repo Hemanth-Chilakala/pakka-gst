@@ -28,7 +28,7 @@ def test_more_information_gives_more_coverage_at_the_same_risk(run):
     ours, base, everything = r[OURS][0], r[PRIMARY_BASELINE][0], r["all"][0]
     assert ours["coverage"].value > base["coverage"].value + .05
     assert ours["aurc"].value < base["aurc"].value
-    assert everything["unsafe_rate"].value > .1 and ours["unsafe_rate"].value < .04
+    assert everything["wrong_rate"].value > .1 and ours["wrong_rate"].value < .04
     d = difference(r[OURS], r[PRIMARY_BASELINE], "coverage")
     assert 0 < d.lo < d.value < d.hi
     assert set(outs) == {*TRUST, "all"}
@@ -51,7 +51,7 @@ def test_bad_systems_score_badly(run):
     assert s.score(reversed_)[0]["ece"].value > .3
     never = np.zeros(n, bool)
     silent = s.score(Output("nothing", never, never, ~never, never, never, np.full(n, np.nan)))[0]
-    assert silent["unsafe_rate"].value is None and silent["unsafe_upper_bound"].value is None  # undefined, not 0
+    assert silent["wrong_rate"].value is None and silent["wrong_upper_bound"].value is None  # undefined, not 0
     assert silent["coverage"].value == 0 and silent["aurc"].value == 1
     assert silent["correct_abstentions"].value == 1 and silent["false_abstentions"].value == 1
 
@@ -95,8 +95,8 @@ def test_no_errors_gives_an_upper_bound_not_zero():
     t.present[:] = t.legible[:] = t.valid[:] = True
     yes = np.ones(len(t), bool)
     st = Scorer(t, 200).score(Output("perfect", yes, yes, ~yes, yes, yes, np.full(len(t), .99)))[0]
-    assert st["unsafe_rate"].value == 0 and st["unsafe_rate"].lo == 0
-    assert st["unsafe_rate"].hi == pytest.approx(1 - .05 ** (1 / 60), abs=1e-6)  # about 4.9% after 60 clean documents
+    assert st["wrong_rate"].value == 0 and st["wrong_rate"].lo == 0
+    assert st["wrong_rate"].hi == pytest.approx(1 - .05 ** (1 / 60), abs=1e-6)  # about 4.9% after 60 clean documents
 
 
 def test_policy_does_not_depend_on_test(run):
@@ -138,7 +138,7 @@ def test_every_system_has_its_own_certification_line(run):
     for lost, name in ((OURS, "Pakka"), (PRIMARY_BASELINE, "Token probability + rules")):
         mixed = {k: replace(o, certified=k != lost, threshold=None if k == lost else 1.0, accept=np.zeros_like(o.accept) if k == lost else o.accept) for k, o in out.items()}
         text = "\n".join(report.certification({"outputs": mixed}, [PRIMARY_BASELINE, OURS]))
-        lines = [x for x in text.splitlines() if x.startswith("| ") and x.count("|") == 6]
+        lines = [x for x in text.splitlines() if x.startswith("| ") and x.count("|") == 8]
         for label, k in (("Pakka", OURS), ("Token probability + rules", PRIMARY_BASELINE)):
             (line,) = [x for x in lines if x.split("|")[1].strip() == label]
             assert ("not certified" in line and "accepts nothing" in line) if k == lost else "**passed**" in line
@@ -222,7 +222,7 @@ def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule():
         got = choose_version(f)
         a, b = (got["versions"][k] for k in ("STRICT", "LOOSE"))
         assert (b["accepted"] - a["accepted"], a["requested"], got["chosen"]) == (n, 480, chosen)
-        assert a["unsafe"] <= .02 * a["accepted"] and b["unsafe"] <= .02 * b["accepted"]
+        assert a["wrong"] <= .02 * a["accepted"] and b["wrong"] <= .02 * b["accepted"]
     gate = scoring.gate_of(got)
     assert gate == "proof_loose" and scoring.gate_of(None) == "proof"
     systems = {x.name: x.blocks for x in wanted(gate=gate)}
@@ -329,8 +329,9 @@ def test_held_out_thresholds_come_from_other_documents():
     x = look(SYSTEMS[OURS], f)
     assert 0 < x["held_out"][0] and x["chosen"][1] <= .02 * x["chosen"][0] and x["requested"] == len(f)
     rows, n = f.rows, len(f)
-    assert held_out(rows, np.zeros(n), np.ones(n, bool), np.zeros(n, bool), .02) == (n, 0)
-    assert held_out(rows, np.zeros(n), np.ones(n, bool), np.ones(n, bool), .02) == (0, 0)
+    no, yes = np.zeros(n, bool), np.ones(n, bool)
+    assert held_out(rows, np.zeros(n), yes, no, yes, .02) == (n, 0, n)          # the strict count is reported and decides nothing
+    assert held_out(rows, np.zeros(n), yes, yes, yes, .02) == (0, 0, 0)
 
 
 def test_the_headline_is_coverage_on_gst_and_never_aurc(run):
@@ -433,3 +434,112 @@ def test_attack_success_is_counted_with_and_without_the_defence():
     shown = {k: (v["answers_changed"].num, v["attack_success"].num, v["attack_success"].den, v["coverage_lost"].num) for k, v in got["systems"].items()}
     assert shown == {"ours": (1, 0, 2, 2), "ours_open": (1, 1, 2, 0)}
     assert got["flagged"]["attacked"].value == 1 and got["flagged"]["other"].value == 0
+
+
+def test_the_two_definitions_of_an_error():
+    """Headline: misread, not printed or a printed mistake. Strict: also a right value of a field that is not legible."""
+    from evals.summary import error_kinds
+
+    pages, ev = synthetic.make(docs=(1, 1, 1))
+    fields = pages[-1].fields
+    for name, (present, legible, valid) in zip(fields, ((1, 1, 1), (1, 1, 1), (0, 1, 1), (1, 1, 0), (1, 0, 1), (1, 0, 1), (1, 0, 0), (0, 0, 1))):
+        fields[name] = {"present": bool(present), "gold": "7" if present else None, "legible": bool(legible), "valid": bool(valid)}
+    for r, value in zip(ev["test-0"]["rows"], "78777877"):         # right, misread, not there, printed mistake, faint, faint and misread, faint printed mistake, not there
+        r["before"]["value"], r["abstained"], r["error"] = value, False, None
+    f = split(build("synthetic", synthetic.K, pages, ev), "test")
+    o = accept_everything(f)
+    assert o.accept.all() and o.safe.tolist() == [True, False, False, False, True, False, False, False]
+    assert o.strict.tolist() == [True] + [False] * 7
+    assert [r.safe_before for r in f.rows] == o.safe.tolist() and [r.safe_before for r in f.strict_rows()] == o.strict.tolist()
+    assert error_kinds(f, o) == {"misread": 2, "not_printed": 2, "printed_mistake": 2, "only_strict": 1}
+    st = Scorer(f, 20).score(o)[0]
+    assert (st["wrong_rate"].num, st["strict_rate"].num, st["useful_coverage"].num, st["useful_coverage"].den) == (6, 7, 1, 2)
+
+
+def test_the_kinds_add_up_to_the_headline_and_strict_is_never_smaller(run):
+    f, _, _, r = run
+    assert not f["test"].legible.all()
+    for name, (st, _) in r.items():
+        assert sum(st[k].num for k in ("misread", "not_printed", "printed_mistake")) == st["wrong_rate"].num, name
+        assert st["wrong_rate"].num + st["only_strict"].num == st["strict_rate"].num, name
+        assert st["abstentions_right"].num == st["correct_abstentions"].num
+    assert r["all"][0]["only_strict"].num > 0
+
+
+def test_the_strict_test_uses_the_same_plan_and_changes_nothing(run):
+    from dataclasses import replace
+
+    from evals.systems import strict_test, strict_verdict
+
+    f, _, outs, _ = run
+    for name in (PRIMARY_BASELINE, OURS):
+        o = outs[name]
+        a, b = o.policy.certificate, o.strict_certificate
+        assert [(x.threshold, x.bet, x.accepted) for x in b.trials] == [(x.threshold, x.bet, x.accepted) for x in a.trials[:len(b.trials)]]
+        assert all(y.unsafe >= x.unsafe for x, y in zip(a.trials, b.trials)) and b.trials[0].unsafe > a.trials[0].unsafe
+        plan = propose(o.policy.model.system, f["fit"])
+        assert learn(o.policy.model.system, plan, f["fit"], f["calibrate"]).threshold == o.threshold          # as without the strict test
+    everything = replace(f["calibrate"], legible=np.zeros(len(f["calibrate"]), bool))
+    failed = strict_test(SYSTEMS[OURS], propose(SYSTEMS[OURS], f["fit"]), f["fit"], everything)
+    assert not failed.passed and all(r.safe is not None for r in everything.rows) and any(r.safe for r in everything.rows)
+    o, t = outs[OURS], outs[OURS].threshold
+    verdict = lambda threshold, **kw: strict_verdict(replace(o, strict_certificate=replace(failed, threshold=threshold), **kw))
+    assert verdict(None) == "failed" and verdict(t) == "passed" and verdict(t - 1) == "passed"
+    assert verdict(t + 1) == f"failed; it passed only down to {t + 1:.3f}" and strict_verdict(replace(o, strict_certificate=None)) == "not tested"
+
+
+def test_illegible_labels_never_reach_weights_thresholds_or_the_choice_of_a_version(run):
+    from dataclasses import replace
+
+    from evals.systems import choose_version
+
+    f = run[0]["fit"]
+    none = replace(f, legible=np.zeros(len(f), bool))
+    assert propose(SYSTEMS[OURS], f) == propose(SYSTEMS[OURS], none)
+    a, b = choose_version(f), choose_version(none)
+    drop = lambda p: {k: {x: y for x, y in v.items() if x != "strict"} for k, v in p["versions"].items()}
+    assert drop(a) == drop(b) and a["chosen"] == b["chosen"]
+    assert all(v["strict"] == v["accepted"] for v in b["versions"].values()) and any(v["strict"] > v["wrong"] for v in a["versions"].values())
+
+
+def test_every_table_with_errors_shows_both_counts_and_where_the_rest_went(run):
+    from evals import report
+    from evals import run as scoring
+
+    f, _, outs, _ = run
+    r = scoring.score(f["test"], {k: outs[k] for k in (PRIMARY_BASELINE, "ours_no_crop", OURS)}, {"fit_pages": 1, "calibrate_pages": 1}, 50, scoring.choose_version(f["fit"]))
+    r["dataset"] = "gst"
+    text = report.dataset_report("x", r)
+    heads = [x for x in text.splitlines() if x.startswith("| System") or x.startswith("| Condition") or x.startswith("| Field") or x.startswith("| Version")]
+    errors = [x for x in heads if "Wrong among" in x or "Attacks that" in x]
+    assert len(errors) >= 7 and all("trict" in x for x in errors) and "nsafe" not in text
+    main = next(x for x in heads if "... rightly" in x)
+    assert [main.index(x) for x in ("Accepted automatically", "Sent to a person", "Said not present", "... rightly", *report.ERR)] == sorted(
+        main.index(x) for x in ("Accepted automatically", "Sent to a person", "Said not present", "... rightly", *report.ERR))
+    line = report.headline(r)[0]
+    assert line.count("by the strict count") == 2 and line.count("went to a person") == 2 and line.count("printed mistakes") == 2 and "rightly in" in line
+    assert "The strict test of the same policy: " in text and "| The same with the strict count" in text
+
+
+def test_the_strict_certificate_is_published(run, tmp_path):
+    import json
+
+    from evals import run as scoring
+
+    f, _, outs, _ = run
+    keep = {k: outs[k] for k in (PRIMARY_BASELINE, OURS)}
+    scoring.save(scoring.score(f["test"], keep, {"fit_pages": 1, "calibrate_pages": 1}, 20), f["test"], tmp_path, "S")
+    body = json.loads((tmp_path / "synthetic.json").read_text(encoding="utf-8"))
+    assert set(body["errors"]) == {"wrong", "strict"}
+    for k, o in keep.items():
+        got = body["policies"][k]["strict"]
+        assert got["certificate"]["trials"][0]["unsafe"] == o.strict_certificate.trials[0].unsafe and got["verdict"]
+    assert "strict" not in body["policies"]["accept_all"]
+
+
+def test_the_made_up_rows_carry_every_signal():
+    from pakka.trust.model import FEATURES
+
+    f = frames(docs=(20, 2, 2))["fit"]
+    assert not [k for k in FEATURES if any(k not in r.after.signals for r in f.rows) and k not in ("lp_min",)]
+    assert {r.after.signals["twins"] for r in f.rows} == {0.0, 1.0}

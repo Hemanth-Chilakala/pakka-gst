@@ -52,8 +52,8 @@ def main(root: Path) -> int:
 
         def generate(self, images, prompt, **kw):
             sha = image_sha(images[0])
-            if sha != self.sha:
-                (root / "crops" / sha).write_text(self.sha)
+            if sha != self.sha:                          # "=": the whole page, turned upright
+                (root / "crops" / sha).write_text("=" * self._whole(images[0]) + self.sha)
             return super().generate(images, prompt, **kw)
 
     collect.Recorder = Recorder
@@ -70,7 +70,9 @@ def main(root: Path) -> int:
             if not waiting:
                 assert not any(w for _, w in state.values())
                 return
-            model = FitOnlyModel(pages, {p.name: p.read_text() for p in (root / "crops").iterdir()})
+            seen = {p.name: p.read_text() for p in (root / "crops").iterdir()}
+            upright = {k: pages[v[1:]] for k, v in seen.items() if v[0] == "="}
+            model = FitOnlyModel(pages | upright, {k: v for k, v in seen.items() if v[0] != "="})
             with open(cache / "fake.jsonl", "a", encoding="utf-8") as f:
                 f.writelines(dumps(change(model, r)) + "\n" for r in waiting)
             queue.discard({r.key for r in waiting})

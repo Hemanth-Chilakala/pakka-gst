@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from concurrent.futures import Executor
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ import numpy as np
 from . import analysis, config, evidence, figures, judge, metrics as M, protocol, report, truth
 from .frame import Frame, Output, build, split
 from .summary import Scorer, difference, plain
-from .systems import (END_TO_END, LABELS, OURS, PRIMARY_BASELINE, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, wanted)
+from .systems import (END_TO_END, LABELS, OURS, PRIMARY_BASELINE, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, strict_verdict, wanted)
 
 
 def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
@@ -91,7 +92,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
     scorer = Scorer(f, samples)
     full = {k: scorer.score(o) for k, o in outs.items()}
     stats = {k: v[0] for k, v in full.items()}
-    minus = lambda a, b: {m: difference(full[a], full[b], m) for m in ("coverage", "unsafe_rate", "aurc")}
+    minus = lambda a, b: {m: difference(full[a], full[b], m) for m in ("coverage", "wrong_rate", "strict_rate", "review_share", "aurc")}
     main = [n for n in TRUST if n in outs]
     pages = np.array([p.condition for p in f.pages])[f.page_of]
     ours, base = outs[OURS], outs.get(PRIMARY_BASELINE)
@@ -124,12 +125,21 @@ def _json(x):
     return x.item() if isinstance(x, np.generic) else x
 
 
+def certificate(cert) -> dict:
+    d = asdict(cert)
+    for t in d["trials"]:
+        if not np.isfinite(t["log_evidence"]):       # not valid JSON; null means that one document ruled it out for good
+            t["log_evidence"] = None
+    return d
+
+
 def save(r: dict, f: Frame, folder: Path, tier: str, plan: dict | None = None) -> str:
     """Writes the JSON, the Markdown and the figures. Returns the Markdown."""
     name = f.dataset
     folder.mkdir(parents=True, exist_ok=True)
-    body = {k: v for k, v in r.items() if k != "outputs"} | {"tier": tier, "plan": plan, "policies": {
-        k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} for k, o in r["outputs"].items()}}
+    body = {k: v for k, v in r.items() if k != "outputs"} | {"tier": tier, "plan": plan, "errors": config.ERRORS, "policies": {
+        k: {"threshold": o.threshold, "certified": o.certified, "note": o.note,
+            **({"strict": {"verdict": strict_verdict(o), "certificate": certificate(o.strict_certificate)}} if o.strict_certificate else {})} for k, o in r["outputs"].items()}}
     (folder / f"{name}.json").write_text(json.dumps(_json(body), indent=1, ensure_ascii=False, allow_nan=False, default=str) + "\n",
                                          encoding="utf-8", newline="\n")
     if name not in config.BORROWED:                          # its policies are the ones of the GST set

@@ -75,7 +75,7 @@ def risk_coverage(f: Frame, outs: dict[str, Output], names: list[str], path: Pat
     ax.yaxis.set_major_locator(MaxNLocator(6, steps=[1, 2, 5, 10]))
     ax.tick_params(axis="y", pad=8)
     ax.grid(axis="y", color=GRID, lw=.8)
-    _head(fig, "How much can be accepted, and how much of it is wrong", f"{config.TITLES[f.dataset]}. Wrong means misread" + (", unreadable or misprinted." if f.dataset in ("gst", *config.BORROWED) else " or not there."))
+    _head(fig, "How much can be accepted, and how much of it is wrong", f"{config.TITLES[f.dataset]}. Wrong means misread" + (", not printed or misprinted." if f.dataset in ("gst", *config.BORROWED) else " or not there."))
     # The key sits above the plot and carries the numbers, so nothing covers a curve.
     key = fig.add_axes((0, 0, 1, 1), frameon=False, xlim=(0, 1), ylim=(0, 1), xticks=[], yticks=[])
     for n, y in zip(main, (.835, .79)):
@@ -86,6 +86,7 @@ def risk_coverage(f: Frame, outs: dict[str, Output], names: list[str], path: Pat
         key.plot(.05, y, "o", ms=11, color=COLOUR[n], mec=SURFACE, mew=1.5)
         key.text(.085, y, LABELS[n], fontsize=13.5, fontweight="bold", va="center")
         key.text(.36, y, f"{o.accept.mean():.0%} accepted, {(o.accept & ~o.safe).sum()} of {o.accept.sum()} wrong"
+                 + (f" ({(o.accept & ~o.strict).sum()} by the strict count)" if not f.legible.all() else "")
                  if o.accept.any() else "accepts nothing at the target", fontsize=13.5, va="center")
     if set(curves) - set(main):
         key.plot([.03, .07], [.745, .745], color=GREY, lw=1.3)
@@ -108,9 +109,9 @@ def conditions(f: Frame, a: dict, b: dict | None, path: Path) -> None:
                 if s.lo is not None:
                     ax.plot([s.lo, s.hi], [i + dy] * 2, color=colour, lw=2, alpha=.45, solid_capstyle="round")
                 ax.plot(s.value, i + dy, "o", ms=9, color=colour, mec=SURFACE, mew=1.5, clip_on=False, zorder=5)
-        u = a[n]["unsafe_rate"]
-        ax.text(1.03, i, f"{u.num:g} of {u.den:g}", va="center", fontsize=12, transform=ax.get_yaxis_transform())
-    ax.text(1.03, len(names) - .3, "Pakka: wrong\namong accepted", fontsize=11, color=MUTED, transform=ax.get_yaxis_transform(), va="bottom")
+        u, strict = a[n]["wrong_rate"], a[n]["strict_rate"]
+        ax.text(1.03, i, f"{u.num:g} of {u.den:g}" + (f" ({strict.num:g})" if not f.legible.all() else ""), va="center", fontsize=12, transform=ax.get_yaxis_transform())
+    ax.text(1.03, len(names) - .3, "Pakka: wrong\namong accepted" + ("\n(strict count)" if not f.legible.all() else ""), fontsize=11, color=MUTED, transform=ax.get_yaxis_transform(), va="bottom")
     ax.set(yticks=range(len(names)), xlim=(0, 1), ylim=(-.6, len(names) - .4))
     ax.set_yticklabels([n.replace("_", " ") for n in names], color=INK)
     ax.set_xlabel("Share of values accepted without a person (95% interval)")
@@ -140,7 +141,7 @@ def reliability(f: Frame, o: Output, path: Path) -> None:
         ax.text(.30, .335, "trust = truth", rotation=45, fontsize=12, color=MUTED, ha="center", va="center", rotation_mode="anchor")
         ax.vlines(c, lo, hi, color=BLUE, lw=2, alpha=.45)
         ax.plot(c, a, "o-", color=BLUE, lw=2, ms=9, mec=SURFACE, mew=1.5)
-    ax.set(xlim=(0, 1.01), ylim=(0, 1.02), xlabel="Trust score given by Pakka", ylabel="Share that was really safe to export")
+    ax.set(xlim=(0, 1.01), ylim=(0, 1.02), xlabel="Trust score given by Pakka", ylabel="Share that was really right")
     ax.xaxis.set_major_formatter(PercentFormatter(1)), ax.yaxis.set_major_formatter(PercentFormatter(1))
     ax.grid(color=GRID, lw=.8)
     _head(fig, "Does the trust score mean what it says?", f"{config.TITLES[f.dataset]}. Each dot: a tenth of the values.")

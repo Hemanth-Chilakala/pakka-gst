@@ -62,7 +62,7 @@ def prompts() -> dict[str, str]:
 
 
 def settings(tier: str) -> dict:
-    out = {"target": config.TARGET, "sizes": {n: t[tier] for n, t in config.TIERS.items()}, "bootstrap_samples": config.SAMPLES,
+    out = {"target": config.TARGET, "errors": config.ERRORS, "sizes": {n: t[tier] for n, t in config.TIERS.items()}, "bootstrap_samples": config.SAMPLES,
            "most_fields_per_page": {n: config.k_of(n, tier) for n in ("gst", *config.BORROWED, "dude", "cord")},
            "pipeline": asdict(Config()), "ocr": WITNESS, "ocr_look": LOOK, "top_tokens": TOPK,
            "token_limits": {"read_a": P.READ_A_TOKENS, "read_b": P.READ_B_TOKENS, "crop": P.CROP_TOKENS, "qa": P.QA_TOKENS,

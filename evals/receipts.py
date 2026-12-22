@@ -236,7 +236,7 @@ class Receipts:
             t = belief(a, spans[n].start, spans[n].end)
             v = View(value, dict(belief=log_odds(t["lp_min"]), agree=0.0 if b.truncated else seen, evidence=print_, rivals=float(bool(rivals or other)),
                                  rule_pass=float(sum(mine)), rule_fail=max((1 / len(f) for f, ok in checks if n in f and not ok), default=0.0),
-                                 crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, spot.box if spot else None), **t))
+                                 crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, spot.box if spot else None), twins=0.0, **t))
             if error:
                 v.blocks["output"] = ["Patram's answer was cut off." if error == "truncated" else "Patram's answer was not well formed."]
             elif amount is None:

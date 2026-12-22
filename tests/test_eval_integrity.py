@@ -291,8 +291,8 @@ def test_another_engine_gets_a_table_of_its_own_and_changes_no_result(site, caps
     rows = json.loads((out / "other_engine.json").read_text())["rows"]
     ours = {r["split"]: r for r in rows if r["system"] == "ours"}
     assert (ours["test"]["pages"], ours["fit"]["pages"], ours["test"]["read_differently"], ours["fit"]["read_differently"]) == (9, 10, 1, 0)
-    assert ours["test"]["decision_changed"] == 0 and ours["test"]["unsafe_only_other"] == ours["test"]["accepted_with_another_value"]
-    assert plan["threshold"] is None or ours["test"]["unsafe_only_other"] == 1
+    assert ours["test"]["decision_changed"] == 0 and ours["test"]["wrong_only_other"] == ours["test"]["accepted_with_another_value"]
+    assert plan["threshold"] is None or ours["test"]["wrong_only_other"] == 1
 
 
 def test_long_page_text_is_not_released_for_a_withheld_set(site, monkeypatch):
@@ -630,6 +630,52 @@ def test_a_bill_is_stored_both_ways_only_where_a_crop_replaced_a_value(monkeypat
     assert protocol.fit_data(f) != protocol.fit_data(f.kept)
 
 
+def test_a_page_that_was_turned_upright_is_one_page_and_not_a_crop(tmp_path, monkeypatch):
+    """The first reads see the turned page. They stay first reads, the native baseline sees the same page, and the evidence says so."""
+    from pakka.pipeline import Pipeline
+
+    monkeypatch.setattr("pakka.pipeline.turn_needed", lambda page, witness: 90 if witness.words(page) and page.size == (400, 300) else 0)
+    field = {"present": True, "legible": True, "valid": True, "norm": "55000.00", "also": [], "printed": "55,000"}
+    page, image = Page("d", "d", "test", "clean", {"total": field}), receipt(0).resize((400, 300))
+    witness, model = Witness(tmp_path / "witness"), FakeModel(lambda prompt, shas, rng: '{"total": "55,000"}' if "JSON" in prompt else "TOTAL 55,000", 1000)
+    for _ in range(5):
+        reader = ReplayReader(tmp_path, jobs=tmp_path / "jobs")
+        try:
+            d = collect.one("gst", image, page, reader, witness)
+            break
+        except collect.MissingGeneration:
+            queue = JobQueue(tmp_path / "jobs")
+            waiting = queue.pending()
+            with open(tmp_path / "fake.jsonl", "a", encoding="utf-8") as f:
+                f.writelines(dumps(model(r)) + "\n" for r in waiting)
+            queue.discard({r.key for r in waiting})
+    upright = collect.turned(image.convert("RGB"), 90)
+    assert d["turned"] == {"degrees": 90, "image": collect.image_sha(upright)} and "page_turned_90" in d["flags"] and d["images"] == [collect.image_sha(image)]
+    cache = Cache(tmp_path)
+    of = {s: [cache.record(c["key"])["im"] for c in d["calls"] if c["stage"] == s] for s in ("page", "second", "native", "crop")}
+    assert of["page"] == of["second"] == of["native"] == [[d["turned"]["image"]]] and all(im != [d["turned"]["image"]] for im in of["crop"])
+    pages = [Page("d", "d", "test", "clean", {"total": field}, image_sha=d["images"][0])]
+    evidence.verify("gst", pages, {"d": d}, cache)
+    for broken, said in (({"flags": []}, "whether the page was turned"), ({"turned": d["turned"] | {"image": d["images"][0]}}, "another image"),
+                         ({"witness": [w for w in d["witness"] if d["turned"]["image"] not in w["file"]]}, "which OCR words")):
+        with pytest.raises(IntegrityError, match=said):
+            evidence.verify("gst", pages, {"d": d | broken}, cache)
+    with pytest.raises(IntegrityError, match="whether the page was turned"):
+        evidence.verify("gst", pages, {"d": {k: v for k, v in d.items() if k != "turned"}}, cache)
+    assert Pipeline is collect.Pipeline
+
+
+def test_the_receipt_rows_carry_every_signal_of_the_trust_model():
+    """A signal that is left out counts as the worst value, so it would lower the trust of every receipt."""
+    from pakka.trust import SYSTEMS
+
+    rows = receipt_rows("55,000")
+    for name in ("total", "tax", "subtotal"):
+        for v in (rows[name].before, rows[name].after):
+            assert not set(SYSTEMS["ours"].features) - set(v.signals), name
+            assert v.signals["twins"] == 0
+
+
 # ---------------------------------------------------------------------------------------------- receipt adapter
 def test_receipt_label_and_rules():
     segs = segments_from_transcript(answer("Extract all text", None, None))
@@ -677,7 +723,7 @@ def test_only_top_level_keys_answer_for_a_field():
     rows = {r.name: r for r in Receipts(Reader(), None).examine(receipt(0), "d").rows}
     assert rows["subtotal"].before.value == "50,000" and (rows["total"].before.value, rows["total"].error) == (None, "missing_key")
     page = Page("d", "d", "test", "receipt", dict.fromkeys(GOLD))
-    got = collect._native(collect.Recorder(Reader(), "x"), "cord", receipt(0), page)
+    got = collect._native(collect.Recorder(Reader(), receipt(0), "x"), "cord", receipt(0), page)
     assert got["native"]["tax"] == "5,000" and got["native"]["total"] is None and "total" in got["native_failed"] and "tax" not in got["native_failed"]
 
 

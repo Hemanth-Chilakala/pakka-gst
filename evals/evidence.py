@@ -4,6 +4,7 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
 
     doc_id     page
     images     pixel hash of the page image given to the model
+    turned     {"degrees", "image"}: only if the page came in on its side or upside down. Hash of the upright page, which all whole-page calls saw
     calls      [{"key": cache key, "stage": "page" (first read) | "second" | "crop" | "native" | "open"}]
     witness    [{"file", "sha256"}]: every file of OCR words in cache/witness that was used, of the page and of enlarged parts
     flags      page flags, for example instruction-like text
@@ -83,6 +84,12 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
         if not d["calls"]:
             raise IntegrityError(f"{dataset}/{p.doc_id}: evidence without any model call")
         _check_words(dataset, p.doc_id, d["images"][0], d.get("witness"), cache.root)
+        seen, flags = d["images"], [x for x in d.get("flags", ()) if x.startswith("page_turned_")]
+        if flags != ([f"page_turned_{d['turned']['degrees']}"] if "turned" in d else []):
+            raise IntegrityError(f"{dataset}/{p.doc_id}: the evidence does not agree with itself on whether the page was turned")
+        if "turned" in d:
+            seen = [d["turned"]["image"]]
+            _check_words(dataset, p.doc_id, seen[0], d.get("witness"), cache.root)
         if dataset in config.WITHHELD and any(len(t) > config.LONGEST for t in _texts(d)):
             raise IntegrityError(f"{dataset}/{p.doc_id}: the evidence holds a long text, and page text of this set may not be released")
         per = {}
@@ -92,7 +99,7 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
                 raise IntegrityError(f"{dataset}/{p.doc_id}: model call {c['key'][:12]} ({c['stage']}) is not in the cache")
             if record_key(rec) != c["key"]:
                 raise IntegrityError(f"{dataset}/{p.doc_id}: cached call {c['key'][:12]} does not match its own key")
-            if c["stage"] in ("page", "second", "native") and rec["im"] != d["images"]:
+            if c["stage"] in ("page", "second", "native") and rec["im"] != seen:
                 raise IntegrityError(f"{dataset}/{p.doc_id}: call {c['key'][:12]} was made on another image")
             s = per.setdefault(c["stage"], {"calls": 0, "tokens_in": 0, "tokens_out": 0, "seconds": 0.0})
             s["calls"] += 1
