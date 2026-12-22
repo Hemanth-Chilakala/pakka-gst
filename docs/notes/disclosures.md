@@ -9,3 +9,7 @@ Collected as they come up, so that none is forgotten. Each one goes into the wri
 5. **Same team wrote bills and rules.** Partly offset by the challenge set, written by a different model that saw neither the generator nor the rules. The orchestrator viewed the 40 challenge images for realism and asked for corrections (tax rates against dates, two shadow effects, a specimen line) before any model read them.
 6. **DUDE source pages.** Most have no recorded licence, so only signals and a hash of the OCR words are released, not page text.
 7. **Trust layer was revised after a code review** that reproduced wrong accepts on scripted cases, before any calibration or test bill was read.
+8. **One person's legibility limits.** The limits were set by eye by one author, not a panel. Results are shown with and without the fields marked borderline.
+9. **The calibration mix is a guess** at an accountant's month of bills, not a measured statistic.
+10. **Not covered by the bills:** multi-page bills, credit notes, reverse charge, composition dealers, cess, Indian languages other than Hindi, Devanagari digits. The rules for reverse charge, composition and cess are checked by unit tests only.
+11. **Rendered, not photographed.** Crumpling, paper texture and camera processing are approximated. Mild faded print hurt legibility more than medium, so severity levels are not strictly ordered.
