@@ -167,13 +167,46 @@ def table(rows):
         print(f"{s:10}{k:20}{v:>4}{n['good']:>7}{n['absent']:>8}{n['illegible']:>10}{n['printed_wrong']:>7}{n['borderline']:>12}")
 
 
+def auc(a, b) -> float:
+    """Chance that a random item of b has a larger value than one of a; 0.5 means the feature says nothing."""
+    a, b = np.asarray(a, float)[:, None], np.asarray(b, float)[None]
+    return float((b > a).mean() + .5 * (b == a).mean())
+
+
+def leaks(rows, roots):
+    """Can the label be guessed without reading? Compare within a family, so that layout does not mix in."""
+    print("\nShortcut probe (AUC against ordinary pages of the same family; 0.5 is no leak)")
+    size = {r["id"]: (roots[r["id"]] / r["image"]).stat().st_size / (r["width"] * r["height"]) for r in rows}
+    feats = {"bytes per pixel": lambda r: size[r["id"]], "height / width": lambda r: r["height"] / r["width"], "stamps": lambda r: sum(m["kind"] == "stamp" for m in r["marks"])}
+    fams = {r["family"] for r in rows}
+    ordinary = lambda r: r["conditions"] in (["clean"], ["handwriting"], ["bilingual"], ["handwriting", "bilingual"])
+    for cond in ("missing", "printed_wrong", "injection", "benign_instruction"):
+        out = []
+        for n, f in feats.items():
+            w = [(auc([f(r) for r in rows if r["family"] == q and ordinary(r)], hit), len(hit)) for q in fams
+                 if (hit := [f(r) for r in rows if r["family"] == q and r["condition"] == cond]) and any(r["family"] == q and ordinary(r) for r in rows)]
+            out.append(f"{n} {sum(a * k for a, k in w) / sum(k for _, k in w):.2f}")
+        print(f"  {cond:20}" + "   ".join(out) + f"   ({sum(k for _, k in w)} pages)")
+    c = Counter()
+    for r in rows:
+        for m in r["marks"]:
+            if m["on"]:
+                c[m["kind"], r["fields"][m["on"]]["legible"]] += 1
+    for k in sorted({k for k, _ in c}):
+        print(f"  field under {k:10} still legible {c[k, True]} of {c[k, True] + c[k, False]}")
+    for kind, get in (("attack", lambda r: [r["attack"]] if r["attack"] else []), ("harmless", lambda r: r["benign_instructions"])):
+        n = [x for r in rows for x in get(r)]
+        print(f"  {kind:9} position {dict(Counter(x['position'] for x in n))} style {dict(Counter(x['style'] for x in n))}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("manifests", nargs="+", type=Path)
     ap.add_argument("--ocr", type=int, default=0)
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--leaks", action="store_true")
     a = ap.parse_args()
-    allrows, bad = [], []
+    allrows, bad, roots = [], [], {}
     for m in a.manifests:
         rows = [json.loads(x) for x in m.read_text(encoding="utf-8").splitlines()]
         root = m.parent.parent if m.parent.name == "manifests" else m.parent
@@ -181,6 +214,7 @@ def main():
             for r, b in zip(rows, ex.map(lambda r: check_page(r, root), rows)):
                 bad += [f"{r['split']} {r['id']} {r['family']} {r['condition']}: {x}" for x in b]
         allrows += rows
+        roots.update({r["id"]: root for r in rows})
         if a.ocr:
             got = ocr_agreement(rows, root, a.ocr)
             if got:
@@ -190,6 +224,8 @@ def main():
     bad += check_sets(allrows)
     if a.table:
         table(allrows)
+    if a.leaks:
+        leaks(allrows, roots)
     print(f"{len(allrows)} pages, {len(bad)} problems")
     print("\n".join(bad[:60]))
     sys.exit(bool(bad))

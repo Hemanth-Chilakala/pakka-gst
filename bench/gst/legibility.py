@@ -10,7 +10,9 @@ identity (about 2-5 cycles per letter height):
   detail    how much of the fine structure is left that separates 3 from 8 or 5 from 6 (gaps of about a sixth of the letter
             height), relative to the undamaged print and independent of contrast, in the worst direction (blur, motion, low resolution)
 
-A character is legible if all four reach their limit. Letters and digits are judged; commas, dots, dashes and slashes are
+  pixels    height of a capital letter in image pixels; 5 x 7 dots is the smallest raster in common use for letters and digits
+
+A character is legible if all five reach their limit. Letters and digits are judged; commas, dots, dashes and slashes are
 not, since a missing separator does not change which characters a person reads. A number, code or date is legible if every character is. A name or
 an amount in words may lose 1 character in 20, because the neighbours settle it. A value printed in several places is
 legible if one copy is. No reading model takes part.
@@ -20,7 +22,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-LIMITS = {"contrast": 0.012, "clarity": 0.85, "ink_kept": 0.60, "detail": 0.25}
+LIMITS = {"contrast": 0.012, "clarity": 0.85, "ink_kept": 0.70, "detail": 0.22, "pixels": 7.0}
 WORDY = ("supplier_name", "amount_in_words")
 BORDER = (0.75, 1.35)
 
@@ -91,13 +93,13 @@ def measure(scan, field: str, chars, fs: float, scale: float):
         if n.sum() < 2 or i.sum() < 1:
             continue                                                    # nothing printed here (checked at render time)
         con = float(np.sqrt(Db[r][n].mean()))
-        rows.append((con, con / max(.012, float(np.sqrt(Bb[r][n].mean()))), float((Ds[r][i] > .35 * ref).mean()), det))
+        rows.append((con, con / max(.012, float(np.sqrt(Bb[r][n].mean()))), float((Ds[r][i] > .35 * ref).mean()), det, cap))
     e = .1 * fs * scale                                                 # pen strokes and slanted letters overhang their cell
     box = [float(v) for v in (*(lo.min(0) - e), *(hi.max(0) + e))]
     if not rows:
         return 0.0, dict(ZERO), box
     rows = np.array(rows)
-    per = np.minimum.reduce([rows[:, 0] / LIMITS["contrast"], rows[:, 1] / LIMITS["clarity"], rows[:, 2] / LIMITS["ink_kept"], rows[:, 3] / LIMITS["detail"]])
+    per = np.minimum.reduce([rows[:, 0] / LIMITS["contrast"], rows[:, 1] / LIMITS["clarity"], rows[:, 2] / LIMITS["ink_kept"], rows[:, 3] / LIMITS["detail"], rows[:, 4] / LIMITS["pixels"]])
     k = int(np.floor(len(per) * .05)) if field in WORDY else 0
     w = np.argsort(per)[k]
     return float(per[w]), dict(zip(LIMITS, (round(float(v), 3) for v in rows[w]))), box

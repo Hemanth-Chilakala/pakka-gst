@@ -50,6 +50,10 @@ TERMS = ["Goods once sold will not be taken back.", "Interest @ 18% p.a. will be
 TERMS_HI = ["बिका हुआ माल वापस नहीं होगा।", "भूल-चूक लेनी देनी।", "समय पर भुगतान न होने पर 18% ब्याज लगेगा।"]
 
 
+# PT Serif and PT Sans draw a rouble sign at the rupee's code point, so the sign always comes from Noto Sans.
+RUPEE = '<span style="font-family:Noto Sans">₹</span>'
+
+
 class Page:
     """Holds one bill plus every random presentation choice, and hands HTML pieces to a template."""
 
@@ -249,7 +253,8 @@ class Page:
         if d["round_off"]:
             R.append(("sub", self.L("round"), self.t(self.money(d["round_off"]))))
         if total and self.shown("total"):
-            R.append(("total", self.L("total"), (f"{self.cur.strip()} " if self.cur and self.entry == "hand" else self.cur) + self.v("total")))
+            cur = self.cur.replace("₹", RUPEE)
+            R.append(("total", self.L("total"), (f"{cur.strip()} " if cur and self.entry == "hand" else cur) + self.v("total")))
         if dues and d.get("prev"):
             R += [("sub", self.L("prev"), self.t(self.money(d["prev"]))), ("due", self.L("due_total"), self.t(self.money(d["prev"] + d["total"])))]
         return R
@@ -315,6 +320,6 @@ BASE_CSS = """
 
 def wrap(p: Page, body: str, css: str, width: int, min_h: int = 0) -> str:
     lead = 1 if "hand" in p.native else 1.45
-    hw = f'.hw{{font-family:"{p.hw_font}";color:{p.ink};font-size:1.3em;line-height:{lead}}} .dot{{font-family:"VT323";font-size:1.28em;line-height:1;letter-spacing:.3px}}'
-    return (f'<!doctype html><meta charset="utf-8"><style>{BASE_CSS}{hw}#page{{width:{width}px;min-height:{min_h}px;font-family:"{p.base_font}","Noto Sans Devanagari"}}{css}</style>'
+    hw = f'.hw{{font-family:"{p.hw_font}","Kalam","Noto Sans";color:{p.ink};font-size:1.3em;line-height:{lead}}} .dot{{font-family:"VT323","Noto Sans Devanagari","Noto Sans";font-size:1.28em;line-height:1;letter-spacing:.3px}}'
+    return (f'<!doctype html><meta charset="utf-8"><style>{BASE_CSS}{hw}#page{{width:{width}px;min-height:{min_h}px;font-family:"{p.base_font}","Noto Sans Devanagari","Noto Sans"}}{css}</style>'
             f'<body><div id="page">{body}<div class="syn">SYNTHETIC SPECIMEN - NOT A REAL BILL</div></div>')

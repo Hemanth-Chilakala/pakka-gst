@@ -16,14 +16,13 @@ from pathlib import Path
 
 REPO = "https://github.com/google/fonts"
 HERE = Path(__file__).parent
-FAMILIES = """
-arimo carlito roboto opensans lato poppins inter ibmplexsans barlow robotocondensed ptsansnarrow
-archivonarrow sourcesans3 notosans worksans tinos ptserif merriweather crimsontext librebaskerville cinzel
-playfairdisplay cousine courierprime ibmplexmono sharetechmono inconsolata robotomono vt323 cutivemono
-anonymouspro spacemono doto dotgothic16 notosansdevanagari notoserifdevanagari mukta hind tirodevanagarihindi
-yatraone baloo2 rozhaone kalam caveat patrickhand indieflower gochihand shadowsintolight reeniebeanie
-homemadeapple mansalva justanotherhand coveredbyyourgrace nothingyoucoulddo handlee architectsdaughter dekko
-zeyada swankyandmoomoo stardosstencil specialelite oswald blackopsone notosanssymbols2
+FAMILIES = ""
+" arimo carlito roboto opensans lato poppins inter ibmplexsans barlow robotocondensed ptsansnarrow
+archivonarrow sourcesans3 notosans worksans tinos ptserif merriweather crimsontext librebaskerville cousine
+courierprime ibmplexmono sharetechmono inconsolata robotomono vt323 cutivemono anonymouspro spacemono
+notosansdevanagari notoserifdevanagari mukta hind tirodevanagarihindi yatraone baloo2 kalam caveat patrickhand
+indieflower gochihand shadowsintolight mansalva coveredbyyourgrace handlee architectsdaughter dekko
+stardosstencil oswald blackopsone
 """.split()
 
 

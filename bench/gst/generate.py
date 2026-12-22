@@ -25,7 +25,7 @@ CODE = ["gstin.py", "text.py", "content.py", "layout.py", "templates.py", "degra
 FIELDS = ("supplier_name", "supplier_gstin", "buyer_gstin", "invoice_no", "invoice_date", "place_of_supply", "taxable_value", "cgst", "sgst", "igst", "total",
           "amount_in_words")
 IMAGE = ("blur", "skew", "photocopy", "phone", "occlusion", "page_curl", "show_through", "faded_print")
-HAND_OK = ("tally_grid", "letterhead_serif", "bilingual_trader", "transport_consignment", "app_themed", "preprinted_dot_overlay", "mandi_bilingual", "purchase_voucher")
+HAND_OK = ("tally_grid", "letterhead_serif", "bilingual_trader", "transport_consignment", "preprinted_dot_overlay", "mandi_bilingual", "purchase_voucher")
 SWAPS = ("tally_grid", "letterhead_serif", "bilingual_trader", "einvoice_portal", "modern_saas", "app_themed", "erp_multi_hsn")
 
 

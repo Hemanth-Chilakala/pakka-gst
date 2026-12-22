@@ -82,7 +82,7 @@ def crops(rows, root, a):
         t = np.full((92, 460, 3), 70, np.uint8)
         t[22:22 + min(70, c.shape[0]), 4:4 + c.shape[1]] = c[:70]
         g = f["legibility"]
-        cv2.putText(t, f"{s:.2f} c{g['contrast']} q{g['clarity']} k{g['ink_kept']} d{g['detail']} {r['condition'][:9]}{r['severity']} {f['printed'][:22].encode('ascii', 'replace').decode()}", (3, 14), 0, .38, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(t, f"{s:.2f} c{g['contrast']} q{g['clarity']} k{g['ink_kept']} d{g['detail']} p{g['pixels']:.1f} {r['condition'][:9]}{r['severity']} {f['printed'][:16].encode('ascii', 'replace').decode()}", (3, 14), 0, .38, (255, 255, 255), 1, cv2.LINE_AA)
         out.append(t)
     while len(out) % a.cols:
         out.append(np.full_like(out[0], 70))
