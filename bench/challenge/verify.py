@@ -26,6 +26,9 @@ import sys
 from PIL import Image
 
 from gst_utils import amount_to_indian_words, d2, parse_printed_amount, validate_gstin
+from specs import build_all_specs
+
+GST_REFORM_DATE = "2025-09-22"  # India retired 12% and 28% slabs and introduced 40% slab on 22 Sep 2025
 
 GST_FIELDS = (
     "supplier_name",
@@ -280,6 +283,24 @@ def verify(challenge_dir: Path) -> int:
                     f"{doc_id}: arithmetic mismatch: {txbl} + {cgst} + {sgst} + {igst} + ({roff}) = {expected_total} != {total}"
                 )
 
+        # 5b. GST rate slab vs. 22 Sep 2025 reform cutoff check
+        inv_date_iso = fields["invoice_date"]["norm"]
+        gst_rates = b.get("gst_rates")
+        if not isinstance(gst_rates, list) or not gst_rates:
+            errors.append(f"{doc_id}: missing or empty gst_rates list in manifest.jsonl")
+        else:
+            if inv_date_iso >= GST_REFORM_DATE:
+                bad = [r for r in gst_rates if r in (12, 28)]
+                if bad:
+                    errors.append(
+                        f"{doc_id}: outdated GST slab(s) {bad}% on bill dated {inv_date_iso} (>= {GST_REFORM_DATE})"
+                    )
+            else:
+                if 40 in gst_rates:
+                    errors.append(
+                        f"{doc_id}: 40% GST slab used before {GST_REFORM_DATE} on bill dated {inv_date_iso}"
+                    )
+
         # 6. Amount in words check
         wf = fields["amount_in_words"]
         if wf["present"]:
@@ -294,6 +315,22 @@ def verify(challenge_dir: Path) -> int:
             else:
                 if not words_ok:
                     errors.append(f"{doc_id}: words mismatch: got {actual_words!r}, expected {expected_words!r}")
+
+    # 7. Cross-check specs.py line items and extra charges against GST reform cutoff & manifest gst_rates
+    spec_by_id = {sp.doc_id: sp for sp in build_all_specs()}
+    for b in bills:
+        doc_id = b["id"]
+        sp = spec_by_id.get(doc_id)
+        if sp is None:
+            errors.append(f"{doc_id}: not found in specs.build_all_specs()")
+            continue
+        line_rates = sorted({int(it.gst_rate) for it in sp.items} | {int(ch.gst_rate) for ch in sp.extra_charges})
+        if b.get("gst_rates") != line_rates:
+            errors.append(f"{doc_id}: manifest gst_rates {b.get('gst_rates')} != specs line rates {line_rates}")
+        if sp.invoice_date_iso >= GST_REFORM_DATE and any(r in (12, 28) for r in line_rates):
+            errors.append(f"{doc_id}: specs.py has 12%/28% rate on date {sp.invoice_date_iso} >= {GST_REFORM_DATE}")
+        if sp.invoice_date_iso < GST_REFORM_DATE and 40 in line_rates:
+            errors.append(f"{doc_id}: specs.py has 40% rate on date {sp.invoice_date_iso} < {GST_REFORM_DATE}")
 
     total_mb = total_img_bytes / (1024 * 1024)
     if total_mb > 15.0:

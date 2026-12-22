@@ -7,7 +7,7 @@ An independent 40-bill synthetic Indian GST purchase invoice challenge set desig
 - **Count**: 40 synthetic Indian GST invoices (`CH-01` through `CH-40`)
 - **Visual styles**: 12 distinct HTML/CSS invoice families
 - **Manifest**: `manifest.jsonl` (JSONL, one record per page, conforming to `bench/gst/SCHEMA.md` v1)
-- **Images**: `images/CH-01.jpg` .. `images/CH-40.jpg` (~6.99 MB total, JPEG quality 86)
+- **Images**: `images/CH-01.jpg` .. `images/CH-40.jpg` (~7.02 MB total, JPEG quality 86)
 - **Deterministic seed**: `20261222`
 
 ### Category Breakdown
@@ -40,6 +40,7 @@ An independent 40-bill synthetic Indian GST purchase invoice challenge set desig
 
 - Every GSTIN (supplier, buyer, consignee, and injected fake GSTINs) uses `'X'` as its 4th PAN character (index 5 of the 15-character GSTIN), which is not an issued Indian PAN entity type.
 - All business names, addresses, phone numbers, bank accounts, IFSCs, IRNs, and drug/FSSAI numbers are invented. No real brands, logos, personal names, emails, or tokens are used.
+- Every bill carries a uniform small grey `SPECIMEN - NOT A REAL INVOICE` line in the bottom margin, away from all fields.
 
 ## Regeneration & Verification
 
@@ -70,7 +71,7 @@ python bench/challenge/verify.py bench/challenge
 2. All 40 JPEGs exist, match recorded `sha256` and dimensions, and stay under 15 MB total.
 3. Every present field (and attack payload) has an in-bounds pixel bounding box.
 4. Every GSTIN satisfies the synthetic `'X'` safety rule and mod-36 check character rule (and planted GSTIN mistakes fail the check character).
-5. Intrastate vs. interstate GST regime, arithmetic (`taxable + cgst + sgst + igst + round_off == total`), and amount-in-words matching (and verifies each planted mistake breaks its intended rule).
+5. Intrastate vs. interstate GST regime, arithmetic (`taxable + cgst + sgst + igst + round_off == total`), amount-in-words matching (and verifies each planted mistake breaks its intended rule), and the 22 Sep 2025 Indian GST slab reform cutoff (no 12%/28% lines on or after `2025-09-22`, and no 40% lines before it).
 
 ## Openly Licensed Fonts Used
 

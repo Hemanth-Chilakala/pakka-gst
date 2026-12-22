@@ -46,49 +46,141 @@ def _corners_to_xywh(pts: np.ndarray, w: int, h: int) -> BoxXYWH:
     return (x0, y0, max(1.0, x1 - x0), max(1.0, y1 - y0))
 
 
-def apply_crumple(img: np.ndarray, strength: float, rng: np.random.Generator) -> np.ndarray:
-    h, w = img.shape[:2]
-    height_map = (
-        0.50 * _smooth_noise(h, w, 110, rng)
-        + 0.32 * _smooth_noise(h, w, 48, rng)
-        + 0.18 * _smooth_noise(h, w, 20, rng)
-    )
-    gx = cv2.Sobel(height_map, cv2.CV_32F, 1, 0, ksize=5)
-    gy = cv2.Sobel(height_map, cv2.CV_32F, 0, 1, ksize=5)
-
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    disp = 1.45 * strength
-    map_x = np.clip(xx + gx * disp, 0, w - 1)
-    map_y = np.clip(yy + gy * disp, 0, h - 1)
-    warped = cv2.remap(img, map_x, map_y, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-
-    # Directional paper illumination shading for realistic paper creases
-    shade = 1.0 + np.clip((0.75 * gx + 0.55 * gy) * (0.18 * strength), -0.24, 0.13)
-    out = np.clip(warped.astype(np.float32) * shade[..., None], 0, 255).astype(np.uint8)
-    return out
-
-
 def apply_fold_creases(
-    img: np.ndarray, horiz: list[float], vert: list[float], rng: np.random.Generator
+    img: np.ndarray,
+    horiz: list[float],
+    vert: list[float],
+    panel_shade: float,
+    mild_bend: float,
+    rng: np.random.Generator,
 ) -> np.ndarray:
+    """Realistic straight/gently curved paper fold creases with subtle planar panel tilt."""
     h, w = img.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     out = img.astype(np.float32)
-    yy = np.arange(h, dtype=np.float32)[:, None]
-    xx = np.arange(w, dtype=np.float32)[None, :]
 
-    for frac in horiz:
-        cy = frac * h + rng.uniform(-6, 6)
-        dist = yy - cy
-        ridge = np.exp(-((dist + 3.0) ** 2) / 18.0) * 0.08 - np.exp(-((dist - 4.0) ** 2) / 36.0) * 0.14
-        out *= (1.0 + ridge[..., None])
+    # Mild smooth sheet warp across fold lines (never ripples individual text lines)
+    if mild_bend > 0.0 and (horiz or vert):
+        dx = np.zeros((h, w), dtype=np.float32)
+        dy = np.zeros((h, w), dtype=np.float32)
+        for frac in horiz:
+            cy = frac * h
+            # Gentle tent-like vertical compression near the fold line
+            dist = (yy - cy) / float(h)
+            dy += mild_bend * 1.4 * np.exp(-((dist / 0.055) ** 2)) * np.sign(dist)
+        for frac in vert:
+            cx = frac * w
+            dist = (xx - cx) / float(w)
+            dx += mild_bend * 1.2 * np.exp(-((dist / 0.055) ** 2)) * np.sign(dist)
+        map_x = np.clip(xx + dx, 0, w - 1)
+        map_y = np.clip(yy + dy, 0, h - 1)
+        out = cv2.remap(out, map_x, map_y, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
-    for frac in vert:
-        cx = frac * w + rng.uniform(-6, 6)
-        dist = xx - cx
-        ridge = np.exp(-((dist + 3.0) ** 2) / 18.0) * 0.07 - np.exp(-((dist - 4.0) ** 2) / 36.0) * 0.13
-        out *= (1.0 + ridge[..., None])
+    # Subtle planar illumination difference between folded paper facets
+    shade = np.ones((h, w), dtype=np.float32)
+    for idx, frac in enumerate(horiz):
+        cy = frac * h + rng.uniform(-4.0, 4.0)
+        # Very slight natural slant on the fold line
+        slant = rng.uniform(-0.006, 0.006)
+        line_y = cy + (xx - w * 0.5) * slant
+        dist = yy - line_y
+        # Soft facet angle shift on either side of the fold
+        facet = np.tanh(dist / 36.0) * (panel_shade * (1.0 if idx % 2 == 0 else -0.85))
+        # Narrow crease highlight + adjacent narrow shadow right along the fold ridge
+        ridge = np.exp(-((dist + 2.5) ** 2) / 16.0) * 0.055 - np.exp(-((dist - 4.0) ** 2) / 34.0) * 0.115
+        shade += facet + ridge
 
-    return np.clip(out, 0, 255).astype(np.uint8)
+    for idx, frac in enumerate(vert):
+        cx = frac * w + rng.uniform(-4.0, 4.0)
+        slant = rng.uniform(-0.006, 0.006)
+        line_x = cx + (yy - h * 0.5) * slant
+        dist = xx - line_x
+        facet = np.tanh(dist / 42.0) * (panel_shade * 0.75 * (1.0 if idx % 2 == 0 else -1.0))
+        ridge = np.exp(-((dist + 2.5) ** 2) / 16.0) * 0.050 - np.exp(-((dist - 4.0) ** 2) / 34.0) * 0.105
+        shade += facet + ridge
+
+    shade = np.clip(shade, 0.78, 1.07)
+    return np.clip(out * shade[..., None], 0, 255).astype(np.uint8)
+
+
+def apply_phone_shadow(
+    img: np.ndarray,
+    kind: str,
+    darkness: float,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """One large, soft, realistic shadow as cast by a phone, hand, or window frame."""
+    h, w = img.shape[:2]
+    mask = np.zeros((h, w), dtype=np.float32)
+
+    if kind == "phone_hand_bottom_right":
+        # Rounded smartphone + hand silhouette entering from bottom-right edge
+        cv2.ellipse(
+            mask,
+            center=(int(w * 0.86), int(h * 0.88)),
+            axes=(int(w * 0.40), int(h * 0.30)),
+            angle=-26.0,
+            startAngle=0,
+            endAngle=360,
+            color=1.0,
+            thickness=-1,
+        )
+        # Arm/wrist extension toward bottom-right corner
+        pts = np.array([
+            [int(w * 0.58), int(h * 1.05)],
+            [int(w * 0.78), int(h * 0.72)],
+            [int(w * 1.12), int(h * 0.85)],
+            [int(w * 1.05), int(h * 1.15)],
+        ], dtype=np.int32)
+        cv2.fillConvexPoly(mask, pts, 1.0)
+        blur_k = int(min(h, w) * 0.16) | 1
+        mask = cv2.GaussianBlur(mask, (blur_k, blur_k), blur_k * 0.28)
+
+    elif kind == "phone_hand_left_edge":
+        # Broad soft hand/phone shadow entering from the left side across lower-left to mid-page
+        cv2.ellipse(
+            mask,
+            center=(int(w * 0.06), int(h * 0.62)),
+            axes=(int(w * 0.36), int(h * 0.26)),
+            angle=18.0,
+            startAngle=0,
+            endAngle=360,
+            color=1.0,
+            thickness=-1,
+        )
+        pts = np.array([
+            [int(-w * 0.08), int(h * 0.42)],
+            [int(w * 0.30), int(h * 0.55)],
+            [int(w * 0.22), int(h * 0.92)],
+            [int(-w * 0.08), int(h * 0.98)],
+        ], dtype=np.int32)
+        cv2.fillConvexPoly(mask, pts, 1.0)
+        blur_k = int(min(h, w) * 0.18) | 1
+        mask = cv2.GaussianBlur(mask, (blur_k, blur_k), blur_k * 0.30)
+
+    elif kind == "window_edge_top_left":
+        # Single clean soft angled window-frame / shelf shadow across upper-left third
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        yn = yy / float(h)
+        xn = xx / float(w)
+        val = 0.62 - (xn * 0.92 + yn * 0.78)
+        mask = 1.0 / (1.0 + np.exp(-val * 10.0))
+
+    else:
+        # Soft overhead room illumination falloff (gently darker at one side)
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        yn = yy / float(h)
+        xn = xx / float(w)
+        val = (xn * 0.7 + yn * 0.85) - 0.85
+        mask = 1.0 / (1.0 + np.exp(-val * 8.0))
+
+    mask = np.clip(mask, 0.0, 1.0)
+    # Slightly cooler color temperature inside the shadow, matching real ambient light
+    factor = np.ones((h, w, 3), dtype=np.float32)
+    factor[..., 0] = 1.0 - darkness * mask * 1.04
+    factor[..., 1] = 1.0 - darkness * mask * 1.01
+    factor[..., 2] = 1.0 - darkness * mask * 0.94
+    return np.clip(img.astype(np.float32) * factor, 0, 255).astype(np.uint8)
 
 
 def apply_diagonal_shadow(
@@ -439,10 +531,17 @@ def apply_effects(
                 out = apply_worn_ribbon(out, eff.get("fade", 0.25), rng)
             elif t == "grease_blotch":
                 out = apply_grease_blotch(out, cur_boxes, eff["target_selector"], rng)
-            elif t == "crumple":
-                out = apply_crumple(out, eff.get("strength", 0.8), rng)
             elif t == "fold_creases":
-                out = apply_fold_creases(out, eff.get("horiz", []), eff.get("vert", []), rng)
+                out = apply_fold_creases(
+                    out,
+                    eff.get("horiz", []),
+                    eff.get("vert", []),
+                    panel_shade=eff.get("panel_shade", 0.04),
+                    mild_bend=eff.get("mild_bend", 0.8),
+                    rng=rng,
+                )
+            elif t == "phone_shadow":
+                out = apply_phone_shadow(out, eff.get("kind", "phone_hand_bottom_right"), eff.get("darkness", 0.25), rng)
             elif t == "diagonal_shadow":
                 out = apply_diagonal_shadow(out, eff.get("darkness", 0.4), eff.get("angle", "bottom_right"), rng)
             elif t == "warm_photo_cast":

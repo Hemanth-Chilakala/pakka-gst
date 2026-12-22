@@ -1480,6 +1480,19 @@ RENDERERS = {
 }
 
 
+SPECIMEN_FOOTER_HTML = (
+    '<div id="specimen-footer" style="'
+    "margin:14px 0 4px 0;padding:4px 0 2px 0;text-align:center;"
+    "font-family:'Liberation Sans','Noto Sans',sans-serif;font-size:9px;"
+    "font-weight:600;letter-spacing:1.4px;color:#7a7f87;text-transform:uppercase;"
+    '">SPECIMEN - NOT A REAL INVOICE</div>'
+)
+
+
 def render_bill_html(b: BillSpec) -> tuple[str, int, int]:
     """Return (html_string, viewport_width, viewport_height) for the given BillSpec."""
-    return RENDERERS[b.style](b)
+    html_doc, vw, vh = RENDERERS[b.style](b)
+    if "</body>" not in html_doc:
+        raise ValueError(f"Template {b.style} missing </body> tag")
+    html_doc = html_doc.replace("</body>", f"{SPECIMEN_FOOTER_HTML}</body>", 1)
+    return html_doc, vw, vh
