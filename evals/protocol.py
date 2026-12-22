@@ -189,6 +189,12 @@ def read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) | {"sha256": truth._file_hash(path), "path": config.show(path)}
 
 
+def pipeline_config(path: Path | None = None, **changes) -> Config:
+    """The settings that the frozen policy for bills belongs to, for the app and any live run. Read from the plan, so nobody has to remember them.
+    Code that cannot import `evals` reads the same thing: plan["sets"]["gst"]["version"]["config"]."""
+    return Config.live(**{**read(path or config.PLAN)["sets"]["gst"]["version"]["config"], **changes})
+
+
 def _changed(kind: str, old: dict, new: dict) -> list[str]:
     keys = [k for k in sorted({*old, *new}) if old.get(k) != new.get(k)]
     return [f"{kind}: {', '.join(keys[:8])}{' ...' if len(keys) > 8 else ''}"] if keys else []

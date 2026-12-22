@@ -162,14 +162,15 @@ ADOPT is the looser version. The same choice is used for the challenge set. On r
    0 if there is no such threshold.
 3. The looser version (LABEL, AGREE or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise the stricter one (STRICT or KEEP) is taken.
 4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
-   The baselines have no proof gate.
+   The baselines have no proof gate. For GST the plan also holds the pipeline setting that goes with the choice; the app and live runs read it from there.
 
 ## When is an answer right?
 
 Two truths are kept apart. **Transcription correct** compares with what is printed. **Safe to export** also needs the value to be present, legible and free of
 a known printed mistake. An accepted value that is not safe is an *unsafe accept*, the main error we count.
 
-*Tightened on 22 December 2026 after an independent review, before any answer to a fit, calibrate or test page had been scored.* The rule has two halves, and both must hold:
+*Tightened on 22 December 2026 after an independent review, before any answer to a fit, calibrate or test page had been scored. Fixed from then on: once fit answers
+exist, a judge changes only for a clear bug, in a commit of its own and with a line in `docs/notes/disclosures.md`.* The rule has two halves, and both must hold:
 
 1. **The same value.** After harmless differences of format are taken away, the answer equals the print.
 2. **No conflict.** No part of the answer contradicts the print: its sign, currency, percent sign, unit, scale (thousand, million, lakh), digit grouping, paise, state name or

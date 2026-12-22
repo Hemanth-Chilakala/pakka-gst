@@ -253,6 +253,7 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
         for i in good[:n]:                                    # without the crop value the first reading is wrong and held
             adopt.kept.rows[i].safe, adopt.kept.rows[i].after.blocks["crop"] = False, ["a closer look disagrees"]
         got = choose_version(adopt)
+        assert got["config"] == {"adopt_crop": chosen == "ADOPT"}
         assert (got["chosen"], got["gate"]) == (chosen, "proof") and as_chosen(adopt, got) is (adopt.kept if chosen == "KEEP" else adopt)
         other = deepcopy(adopt)
         other.dataset = "challenge"
@@ -275,6 +276,19 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
     for j in jobs.values():
         _, (_, f_fit, f_cal, tests, _) = j.result()
         assert f_fit is f_cal is tests[0] is adopt.kept
+
+
+def test_the_app_takes_its_setting_from_the_frozen_plan(tmp_path):
+    import json
+
+    from evals import protocol, truth
+    path = tmp_path / "plan.json"
+    for adopt in (True, False):
+        path.write_text(json.dumps({"sets": {"gst": {"version": {"chosen": "x", "config": {"adopt_crop": adopt}}}}}))
+        got = protocol.pipeline_config(path, crop=False)
+        assert got.adopt_crop is adopt and got.crop is False and got.defend
+    with pytest.raises(truth.IntegrityError, match="Freeze the plan"):
+        protocol.pipeline_config(tmp_path / "none.json")
 
 
 def test_the_look_at_fit_never_opens_another_split_and_writes_no_plan(monkeypatch, tmp_path, capsys):

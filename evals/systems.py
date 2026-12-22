@@ -102,7 +102,8 @@ def choose_version(f_fit: Frame, target: float = config.TARGET) -> dict | None:
     strict, loose = out
     better = out[loose]["coverage"] - out[strict]["coverage"] >= config.VERSION_MARGIN - 1e-9
     chosen = loose if better else strict
-    return {"versions": out, "chosen": chosen, "gate": out[chosen]["gate"]}
+    pick = {"versions": out, "chosen": chosen, "gate": out[chosen]["gate"]}
+    return pick | ({"config": {"adopt_crop": chosen == "ADOPT"}} if f_fit.dataset == "gst" else {})       # what the app has to run with
 
 
 def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict | None:
