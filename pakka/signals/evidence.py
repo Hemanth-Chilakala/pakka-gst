@@ -511,7 +511,7 @@ _TITLE = frozenset("tax invoice bill of supply cash credit debit memo note retai
 def is_title(text: str) -> bool:
     """"TAX INVOICE", "Bill of Supply (Original for Recipient)": the kind of document, never a name."""
     words = re.findall(r"[\w\u0900-\u097f]+", text.casefold())
-    return bool(words) and all(w in _TITLE for w in words)
+    return bool(words) and (all(w in _TITLE for w in words) or all(w in _BEFORE_NAME for w in words))
 
 
 _SIGNS = re.compile(r"auth|sign|propr|partner|manager|director|हस्ताक्षर", re.I)

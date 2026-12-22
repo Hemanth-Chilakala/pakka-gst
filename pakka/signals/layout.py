@@ -52,6 +52,41 @@ def union(boxes: Sequence[Box]) -> Box:
 
 
 # ------------------------------------------------------------------------------------- OCR words
+def tilt(words: Sequence[Word]) -> float:
+    """How far the lines of a page run down per pixel to the right. 0 when the page is straight, or when too few long lines tell.
+
+    A page turned by one degree puts the figures of one row beside the label of another. Only the boxes are levelled, never the image."""
+    lines: dict[int, list[Word]] = {}
+    for w in words:
+        if w.text.strip():
+            lines.setdefault(w.line, []).append(w)
+    centre = lambda w: ((w.box[0] + w.box[2]) / 2, (w.box[1] + w.box[3]) / 2)
+    width = max((w.box[2] for w in words), default=0) - min((w.box[0] for w in words), default=0)
+    slopes = []
+    for line in lines.values():
+        a, b = min(line, key=lambda w: w.box[0]), max(line, key=lambda w: w.box[2])
+        (x0, y0), (x1, y1) = centre(a), centre(b)
+        if x1 - x0 >= 0.25 * width > 0:
+            slopes.append((y1 - y0) / (x1 - x0))
+    slopes.sort()
+    middle = slopes[len(slopes) // 2] if len(slopes) >= 3 else 0.0
+    return middle if abs(middle) * width >= 0.5 * _height(words) else 0.0      # less than half a line across the page: it does no harm
+
+
+def _height(words: Sequence[Word]) -> float:
+    heights = sorted(w.box[3] - w.box[1] for w in words)
+    return heights[len(heights) // 2] if heights else 0.0
+
+
+def level(words: Sequence[Word], slope: float) -> list[Word]:
+    """The same words with their boxes moved up or down, so that the lines run straight."""
+    out = []
+    for w in words:
+        shift = slope * (w.box[0] + w.box[2]) / 2
+        out.append(Word(w.text, (w.box[0], round(w.box[1] - shift), w.box[2], round(w.box[3] - shift)), w.conf, w.line))
+    return out
+
+
 def segments_from_words(words: Sequence[Word]) -> list[Seg]:
     """Join the words of an OCR line, cutting where the gap is wide enough to be another column."""
     lines: dict[int, list[int]] = {}
