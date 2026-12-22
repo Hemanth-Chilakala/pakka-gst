@@ -5,6 +5,7 @@ an uploaded archive: the weights (config.json + safetensors), the transformers w
 """
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -117,14 +118,24 @@ def run_step(step: dict) -> dict:
     print("PAKKA_STEP", name, f"starts at {hours_used() * 60:.1f} min", flush=True)
     with open(LOGS / f"{name}.log", "w") as log:
         child = subprocess.Popen(cmd, env={**env, "PYTHONPATH": path}, cwd=WORK, stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True, errors="replace")
+                                 stderr=subprocess.STDOUT, text=True, errors="replace",
+                                 start_new_session=True)
+
+        def stop(sig) -> None:
+            try:
+                os.killpg(child.pid, sig)
+            except ProcessLookupError:
+                pass
 
         def relay() -> None:  # the full log goes to a file, the lines worth watching also to the kernel's own log
             for line in child.stdout:
                 log.write(line)
                 log.flush()
-                if any(w in line for w in ("answers", "requests to answer", "KV cache", "Error", "rows of", "took")):
+                if any(w in line for w in ("answers", "requests to answer", "KV cache", "Error", "rows of", "took",
+                                         "attention backend")):
                     print(line.rstrip()[:300], flush=True)
+                if "Worker" in line and "Traceback" in line:  # vLLM waits for ever when a worker has died
+                    threading.Timer(20, stop, [signal.SIGKILL]).start()
 
         threading.Thread(target=relay, daemon=True).start()
         try:  # the runner stops by itself; this is the net under it
@@ -134,10 +145,15 @@ def run_step(step: dict) -> dict:
             try:
                 exit_code = child.wait(timeout=120)
             except subprocess.TimeoutExpired:
-                child.kill()
                 exit_code = "killed"
-    subprocess.run("nvidia-smi --query-gpu=memory.used --format=csv,noheader; pkill -9 -f pakka.reader.run; "
-                   "pkill -9 -f VLLM; sleep 3", shell=True)
+        stop(signal.SIGKILL)
+    subprocess.run(["pkill", "-9", "-f", "VLLM::"])
+    for _ in range(30):  # the next step needs the memory back
+        used = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                              capture_output=True, text=True).stdout.split()
+        if all(int(u) < 600 for u in used):
+            break
+        time.sleep(2)
     tail = (LOGS / f"{name}.log").read_text(errors="replace").strip().splitlines()[-25:]
     print("\n".join(tail), flush=True)
     return {"step": name, "exit": exit_code, "minutes": round((time.time() - began) / 60, 1)}

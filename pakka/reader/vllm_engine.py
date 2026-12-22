@@ -1,10 +1,13 @@
 """Patram 1.5 through vLLM 0.30.0, in process. Needs the patch that ships with the weights (see `install_patch`).
 
-Faster than LocalEngine on GPUs: requests are scheduled continuously, both GPUs work at once when the model is split,
-and prompts on one page share its key/value cache. GPUs without native bf16 (T4) can only run it in fp16.
+Meant for GPUs: requests are scheduled continuously, all GPUs work on every layer, and prompts on one page share its
+key/value cache. GPUs without native bf16 (T4) can only run it in fp16.
 """
 from __future__ import annotations
 
+import importlib.util
+import os
+import shutil
 import subprocess
 import sys
 import time
@@ -23,24 +26,23 @@ NAMES = {"bf16": "bfloat16", "fp16": "float16"}
 
 def install_patch(model_dir: str | Path) -> None:
     """Teach the installed vLLM the patram15 architecture, with the model authors' own two files."""
-    import importlib.util
     site = Path(importlib.util.find_spec("vllm").origin).parent
     patch = Path(model_dir) / "vllm_patch"
-    target = site / "model_executor/models/patram15.py"
-    source = (patch / f"patram15_vllm{VERSION}_patched.py").read_bytes()
-    if target.exists() and target.read_bytes() == source:
-        return
-    import os
     subprocess.run([sys.executable, str(patch / "register_arch.py")], check=True, env={**os.environ, "VLLM_SITE": str(site)})
-    target.write_bytes(source)
+    shutil.copy(patch / f"patram15_vllm{VERSION}_patched.py", site / "model_executor/models/patram15.py")
 
 
 class VllmEngine:
     def __init__(self, model_dir: str | Path, dtype: str = "bf16", gpus: int = 1, context: int = 6400,
-                 images: int = 1, rows: int = 32, memory: float = 0.94):
+                 images: int = 1, rows: int = 32, memory: float = 0.97):
         install_patch(model_dir)
         from vllm import LLM
-        self.llm = LLM(model=str(model_dir), dtype=NAMES[dtype], trust_remote_code=True, pipeline_parallel_size=gpus,
+        self.llm = LLM(model=str(model_dir), dtype=NAMES[dtype], trust_remote_code=True,
+                       # Never split by layers (pipeline_parallel_size). In vLLM 0.30 only the first GPU then knows which
+                       # tokens are image tokens, and the other layers use causal attention for them without an error.
+                       tensor_parallel_size=gpus,
+                       # one page at a time in prefill: a larger batch only takes memory away from key/values
+                       max_num_batched_tokens=max(3072, 2850 * images + 200),
                        max_model_len=context, max_num_seqs=rows, max_logprobs=20, gpu_memory_utilization=memory,
                        limit_mm_per_prompt={"image": images, "video": 0}, enforce_eager=True, seed=0)
         self.tokenizer = self.llm.get_tokenizer()
