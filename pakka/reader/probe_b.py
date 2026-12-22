@@ -15,10 +15,9 @@ from pathlib import Path
 from .cache import Cache
 from .jobs import JobQueue
 from .keys import Request
-from .probe import norm
+from .probe import FIRST_READ_B, norm
 
-CURRENT = ("Extract all text from this page in reading order. Write tables as HTML. Copy every character exactly as it is "
-           "printed. Write [unclear] for text that cannot be read.")
+CURRENT = FIRST_READ_B  # the wording of the first fit run
 WORDINGS = {
     "skip": "Extract all text from this page in reading order. Write tables as HTML. Copy every character exactly as it is "
             "printed. If a part cannot be read, skip it.",

@@ -26,6 +26,9 @@ from .replay import ReplayReader
 from .validate import FIELDS_PROMPT, bill_page, parse_json
 from .views import letterbox
 
+# Read B as it was when the engines were validated. `gate` compares answers to this wording, so it must not follow the pipeline.
+FIRST_READ_B = ("Extract all text from this page in reading order. Write tables as HTML. Copy every character exactly as it is "
+                "printed. Write [unclear] for text that cannot be read.")
 SKELETON = json.dumps(dict.fromkeys(GST_FIELDS))
 READ_A = {
     "A1 key list + null rule": FIELDS_PROMPT,
@@ -88,7 +91,7 @@ def smoke_calls():
     """Same shape as `calls`, on the smoke bills. Text that is not legible is not counted as printed."""
     root = Path(__file__).resolve().parents[2] / "bench/gst/smoke"
     reads = {"read A": {"A0 pipeline": (pipeline.READ_A, pipeline.READ_A_TOKENS), **{k: (v, 768) for k, v in READ_A.items()}},
-             "read B": {"B0 pipeline": (pipeline.READ_B, pipeline.READ_B_TOKENS), "B1 OCR of the page": (READ_B["B1 OCR of the page"], 3072),
+             "read B": {"B0 pipeline": (FIRST_READ_B, 3072), "B1 OCR of the page": (READ_B["B1 OCR of the page"], 3072),
                         "B2 labels and values as printed": (READ_B["B2 labels and values as printed"], 1024),
                         "B3 totals block as HTML": (READ_B["B3 totals block as HTML"], 1024)}}
     for line in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines():

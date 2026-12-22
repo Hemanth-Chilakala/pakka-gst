@@ -26,8 +26,10 @@ READ_A = ("Extract these fields from this bill as JSON with exactly these keys:\
 READ_A_TOKENS = 768
 
 # Read B: the whole page as text. No field names and no schema, so it cannot repeat a mistake of A's wording.
-READ_B = ("Extract all text from this page in reading order. Write tables as HTML. Copy every character exactly as it is "
-          "printed. Write [unclear] for text that cannot be read.")
+# Changed on 22 December 2026, before any calibrate or test answer: the old wording asked for the mark [unclear], which the model could
+# repeat without end, and it kept empty table rows (docs/notes/prompts.md).
+READ_B = ("Extract all text from this page in reading order. Write tables as HTML and leave out empty rows. Copy every character exactly "
+          "as it is printed. If a part cannot be read, skip it.")
 READ_B_TOKENS = 3072
 
 UNKNOWN = "I don't know"

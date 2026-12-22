@@ -5,7 +5,7 @@ the 12 bills of `bench/gst/smoke` (one per condition) and 6 plain rendered bills
 Every raw answer: [prompts_raw.md](prompts_raw.md). Code: `pakka/reader/probe.py`.
 
 ## Findings
-1. **The prompts in `pakka/prompts.py` stay.** On the smoke bills Read A finds 117 of 126 printed values, as many as the best alternative
+1. **The prompts in `pakka/prompts.py` stayed after this probe** (Read B changed later, see below). On the smoke bills Read A finds 117 of 126 printed values, as many as the best alternative
    (117) and more than the other two (115, 114). Read B shows 116 of 126, plain OCR 117. These gaps are too small to choose by.
 2. **JSON works.** All four field prompts gave valid JSON with exactly our keys on every bill (12 of 12, and 6 of 6 for the three tried there).
 3. **Second read: the whole page as text.** Shorter second reads lose too much: labels and values 102 of 126, totals block 47 of 126.
@@ -21,8 +21,28 @@ Every raw answer: [prompts_raw.md](prompts_raw.md). Code: `pakka/reader/probe.py
 
 Limits: 12 and 6 bills, one draw each, so differences of a few values mean little. "Found in the text" ignores spaces, commas and case.
 
+## Read B changed after the first fit run (22 December 2026)
+On the fit pages 26 of 210 page reads never finished: 15 of 150 bills (mostly bill books, endless empty table rows) and 11 of 60 receipts
+(the mark `[unclear]` over and over). Three other wordings were tried on those 26 pages and on 24 fit pages that had finished (14 bills, 10
+receipts, drawn at random), with the released engine. Set beforehand: a new wording must at least halve the unfinished answers and find at
+least as many values on the 24 control pages. Values count only in finished answers.
+
+| Wording | Unfinished: bills | Unfinished: receipts | Values, control pages | Values, looping pages | Rule |
+|---|---|---|---|---|---|
+| Old | 15 of 15 | 11 of 11 | 153 of 164 | 0 of 193 | |
+| Skip what cannot be read | 15 of 15 | 0 of 11 | 154 of 164 | 43 of 193 | not met |
+| **The same, and leave out empty rows** | 12 of 15 | 0 of 11 | 154 of 164 | 70 of 193 | met |
+| "give me ocr for this page" | 14 of 15 | 4 of 11, and 1 control | 147 of 164 | 29 of 193 | not met |
+
+New wording: "Extract all text from this page in reading order. Write tables as HTML and leave out empty rows. Copy every character exactly as it
+is printed. If a part cannot be read, skip it."
+
+It solves the receipts. On bill books it helps little: 12 of 15 still loop, so it met the rule narrowly (26 to 12, at most 13 allowed). The 26
+pages were chosen because the old wording failed on them, which favours any new one; none of the 24 other pages began to loop. The runner now
+stops endless answers early and marks them as cut off. Code: `pakka/reader/probe_b.py`.
+
 ## Smoke bills
-A0, B0 and C0 are the pipeline's own prompts.
+A0, B0 and C0 are the pipeline's own prompts at the time of the probe.
 
 | Group | Prompt | Score | Prompt tokens | Answer tokens |
 |---|---|---|---|---|
