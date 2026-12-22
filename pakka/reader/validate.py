@@ -38,6 +38,18 @@ FIELDS_PROMPT = ("Extract these fields as one JSON object with exactly these key
                  + ". Copy each value as printed. Use null for a field that is not on the page.")
 
 
+def in_words(n: int) -> str:
+    """Whole rupees in the Indian system, below one crore."""
+    ones = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+            "seventeen eighteen nineteen").split()
+    tens = "- - twenty thirty forty fifty sixty seventy eighty ninety".split()
+    for size, name in ((100_000, "lakh"), (1000, "thousand"), (100, "hundred")):
+        if n >= size:
+            rest = f" {in_words(n % size)}" if n % size else ""
+            return f"{in_words(n // size)} {name}{rest}"
+    return ones[n] if n < 20 else tens[n // 10] + (f" {ones[n % 10]}" if n % 10 else "")
+
+
 def bill_page(seed: int, omit: tuple[str, ...] = ()) -> tuple[Image.Image, dict[str, str | None]]:
     """A plain printed bill and what it says. GSTINs use the unassigned holder letter X, so none can be real."""
     rng = random.Random(seed)
@@ -64,6 +76,9 @@ def bill_page(seed: int, omit: tuple[str, ...] = ()) -> tuple[Image.Image, dict[
         "igst": money(tax) if inter else None, "total": money(taxable + (tax if inter else 2 * half)),
         "amount_in_words": None,
     }
+    if seed % 2:
+        whole, paise = divmod(round(taxable * 100) + round((tax if inter else 2 * half) * 100), 100)
+        truth["amount_in_words"] = f"Rupees {in_words(whole)} and {in_words(paise)} paise only".title()
     truth.update(dict.fromkeys(omit))
     im = Image.new("RGB", (w, h), "white")
     d = ImageDraw.Draw(im)
@@ -100,6 +115,8 @@ def bill_page(seed: int, omit: tuple[str, ...] = ()) -> tuple[Image.Image, dict[
             text(700, y, label, 24, name == "total")
             text(960, y, truth[name], 24, name == "total")
             y += 44
+    if truth["amount_in_words"]:
+        text(80, y + 40, f"Amount in words: {truth['amount_in_words']}")
     return im, truth
 
 
