@@ -97,6 +97,8 @@ if any(s["engine"] == "local" for s in steps):
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-index", "--no-deps", "--target", "/tmp/site",
                     *wheels], check=True)
 weights = fetch(weights, Path("/tmp/weights"))
+if SETTINGS["check"]:  # everything a later step needs is looked up before the first slow one
+    find("reference.jsonl*"), find("bench/gst/smoke/manifest.jsonl"), jobs.joinpath("check.txt").read_text()
 
 
 def hours_used() -> float:
@@ -180,8 +182,9 @@ def run_step(step: dict, what: str) -> dict:
 
 
 def judge(step: dict) -> bool:
+    # the pattern has a star because Kaggle unpacks the .gz files of a dataset
     python = "/tmp/vllm/bin/python" if step["engine"] == "vllm" else sys.executable
-    r = subprocess.run([python, "-m", "pakka.reader.gate", str(find("reference.jsonl.gz")), str(OUT / "check" / label(step))],
+    r = subprocess.run([python, "-m", "pakka.reader.gate", str(find("reference.jsonl*")), str(OUT / "check" / label(step))],
                        env={**env, "PYTHONPATH": str(code)}, cwd=WORK, capture_output=True, text=True)
     (LOGS / f"gate-{label(step)}.json").write_text(r.stdout + r.stderr)
     print(f"PAKKA_GATE {label(step)}", "passed" if r.returncode == 0 else "NOT passed",

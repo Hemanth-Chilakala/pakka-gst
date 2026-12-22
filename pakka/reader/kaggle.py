@@ -136,8 +136,8 @@ def main_for_batch(jobs: JobQueue, cache: Path, engine: str | None, check: Path 
     if state.exists():
         print("picking up the run that was started earlier", flush=True)
     else:
-        if bool(engine) == bool(check):
-            raise SystemExit("on kaggle give either --engine or --check")
+        if not engine and not check:
+            raise SystemExit("on kaggle give --engine, --check or both")
         requests = todo(jobs, cache)
         if not requests:
             print("nothing to answer")

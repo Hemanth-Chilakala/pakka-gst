@@ -1,4 +1,5 @@
 """The pass rule for GPU engines, and a whole Kaggle session with a fake engine: judge, choose, crash, go on, fetch."""
+import gzip
 import json
 import os
 import re
@@ -6,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -112,6 +114,9 @@ def test_session_judges_chooses_survives_crashes_and_comes_home(tmp_path, ref, m
         if args[:2] == ("datasets", "create"):
             box = args[args.index("-p") + 1]
             for name in os.listdir(box):
+                for gz in Path(box, name).rglob("*.gz"):  # Kaggle unpacks these itself
+                    gz.with_suffix("").write_bytes(gzip.decompress(gz.read_bytes()))
+                    gz.unlink()
                 if os.path.isdir(f"{box}/{name}"):  # as `-r zip` does
                     shutil.make_archive(str(world / "input/jobs" / name), "zip", f"{box}/{name}")
         if args[:2] == ("datasets", "status"):

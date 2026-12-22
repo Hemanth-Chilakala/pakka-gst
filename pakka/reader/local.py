@@ -26,11 +26,13 @@ from .keys import Request
 from .tokens import EOS_IDS, TokenDecoder
 
 PAGE_COLUMNS = 3200  # a full page is about 2,800 tokens at 24 crops, plus the question
+ANSWER_COLUMNS = 800  # room for an answer at first; a longer one makes the rows longer, and fewer of them fit
+GROW = 256
 DTYPES = {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}
 
 
 class SlotCache:
-    """Key/value memory of fixed size: `slots` rows that all end at the same column, the cursor.
+    """Key/value memory: `slots` rows that all end at the same column, the cursor.
 
     Implements the one method the attention layers call (`update`). Rows are right-aligned, so one decode step writes
     one column for every row and nothing is copied.
@@ -42,7 +44,7 @@ class SlotCache:
         shape = (slots, heads, columns, dim)
         self.k = [torch.empty(shape, dtype=dtype, device=d) for d in devices]
         self.v = [torch.empty(shape, dtype=dtype, device=d) for d in devices]
-        self.columns, self.rows, self.lo, self.cursor, self.layers = columns, 0, 0, 0, layers
+        self.columns, self.slots, self.lo, self.cursor, self.layers = columns, slots, 0, 0, layers
 
     def update(self, k, v, layer_idx, cache_kwargs=None):
         n, end = k.shape[0], self.cursor + k.shape[2]
@@ -207,14 +209,15 @@ class LocalEngine:
         """`load` fetches images only when a request is reached. `stop` is checked before a page is started:
         rows in flight are finished, nothing new is begun."""
         queue = list(requests)[::-1]
-        columns = PAGE_COLUMNS + max((r.max_new_tokens for r in queue), default=0)
-        batch = max(1, min(self.batch, int(self.kv_bytes / self.column_bytes / columns)))
-        self.log(f"{batch} rows of {columns} columns, {batch * columns * self.column_bytes / 1e9:.1f} GB of key/values")
-        cache = SlotCache(batch, columns, self.n_layers, self.heads, self.dim, self.dtype, self.devices)
+        self.total = int(self.kv_bytes / self.column_bytes)  # columns that fit in memory, over all rows
+        self.short = PAGE_COLUMNS + min(ANSWER_COLUMNS, max((r.max_new_tokens for r in queue), default=0))
+        slots = self._slots(self.short)
+        self.log(f"{slots} rows of {self.short} columns, {slots * self.short * self.column_bytes / 1e9:.1f} GB of key/values")
+        cache = SlotCache(slots, self.short, self.n_layers, self.heads, self.dim, self.dtype, self.devices)
         rows: list[_Row] = []
         prefix: _Prefix | None = None
         while queue or rows:
-            while queue and len(rows) < batch and not stop():
+            while queue and len(rows) < cache.slots and not stop():
                 req = queue.pop()
                 if load and not req.images:
                     req.images = list(load(req))
@@ -226,29 +229,55 @@ class LocalEngine:
                     extra = prefix.seconds
                 kv, logits, dt = self._text(prefix, ids)
                 row = _Row(req, ids.shape[1], ids.shape[1], extra + dt)
-                req.images = []
+                if load:
+                    req.images = []
                 self._pick([row], logits)
                 if self._done(row):
                     yield self._record(row)
                     continue
+                need = max(r.length for r in (*rows, row)) + 1
+                if need > cache.columns and len(rows) + 1 > self._slots(need + GROW):
+                    queue.append(req)  # it does not fit next to the rows in flight; its turn comes when one is done
+                    break
                 self._make_room(cache, rows, row)
                 _place(cache, len(rows), kv, row.length)
                 rows.append(row)
             if not rows:
                 break
             if cache.cursor >= cache.columns:
+                longest = max(r.length for r in rows)
+                while longest >= cache.columns and len(rows) > self._slots(longest + GROW):
+                    # no memory for all of them at this length: the one with the least work done starts again later
+                    i = min(range(len(rows)), key=lambda i: len(rows[i].ids))
+                    queue.append(rows[i].req)
+                    self.stats["restarted"] = self.stats.get("restarted", 0) + 1
+                    self._drop(cache, rows, i)
+                    longest = max(r.length for r in rows)
                 self._make_room(cache, rows, None)
             self._step(cache, rows)
             for i in range(len(rows) - 1, -1, -1):
                 if self._done(rows[i]):
                     yield self._record(rows[i])
-                    last = len(rows) - 1
-                    if i != last:  # keep the active rows packed at the front
-                        a = cache.cursor - rows[last].length
-                        for K in (*cache.k, *cache.v):
-                            K[i, :, a:cache.cursor] = K[last, :, a:cache.cursor]
-                        rows[i] = rows[last]
-                    rows.pop()
+                    self._drop(cache, rows, i)
+            if rows and cache.columns > self.short:  # the long answers may be done: back to more, shorter rows
+                longest = max(r.length for r in rows)
+                if self._slots(max(self.short, longest + GROW)) > cache.slots:
+                    self._shape(cache, rows, longest, max(self.short, longest + GROW))
+            elif not rows and cache.columns > self.short:
+                self._shape(cache, rows, 0, self.short)
+
+    def _slots(self, columns: int) -> int:
+        return max(1, min(self.batch, self.total // columns))
+
+    @staticmethod
+    def _drop(cache: SlotCache, rows: list[_Row], i: int) -> None:
+        last = len(rows) - 1
+        if i != last:  # keep the active rows packed at the front
+            a = cache.cursor - rows[last].length
+            for K in (*cache.k, *cache.v):
+                K[i, :, a:cache.cursor] = K[last, :, a:cache.cursor]
+            rows[i] = rows[last]
+        rows.pop()
 
     def _make_room(self, cache: SlotCache, rows: list[_Row], new: _Row | None) -> None:
         """Move the cursor so that the longest row fits to its left and there is space to its right."""
@@ -257,15 +286,19 @@ class LocalEngine:
             cache.cursor = longest
         if cache.cursor >= longest and cache.cursor < cache.columns:
             return
-        columns = max(cache.columns, longest + 256)
+        self._shape(cache, rows, longest, cache.columns if longest < cache.columns else longest + GROW)
+
+    def _shape(self, cache: SlotCache, rows: list[_Row], cursor: int, columns: int) -> None:
+        """Give the cache rows of `columns`, as many as fit, with the cursor at `cursor`."""
+        slots = cache.slots if columns == cache.columns else self._slots(columns)
         for tensors in (cache.k, cache.v):
-            for layer, old in enumerate(tensors):  # one layer at a time, so growing never holds two whole caches
+            for layer, old in enumerate(tensors):  # one layer at a time, so there are never two whole caches
                 dst = old if columns == cache.columns else torch.empty(
-                    (*old.shape[:2], columns, old.shape[3]), dtype=old.dtype, device=old.device)
+                    (slots, old.shape[1], columns, old.shape[3]), dtype=old.dtype, device=old.device)
                 for i, r in enumerate(rows):
-                    dst[i, :, longest - r.length:longest] = old[i, :, cache.cursor - r.length:cache.cursor].clone()
+                    dst[i, :, cursor - r.length:cursor] = old[i, :, cache.cursor - r.length:cache.cursor].clone()
                 tensors[layer] = dst
-        cache.cursor, cache.columns = longest, columns
+        cache.cursor, cache.columns, cache.slots = cursor, columns, slots
 
     def _step(self, cache: SlotCache, rows: list[_Row]) -> None:
         t0 = time.perf_counter()

@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--kv-gb", type=float)
     ap.add_argument("--hours", type=float, help="start nothing new after this long")
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--engine", choices=["vllm", "local"], help="kaggle: the engine that passed pakka.reader.gate")
+    ap.add_argument("--engine", choices=["vllm", "local"], help="kaggle: the engine that passed pakka.reader.gate; with --check: try only this one")
     ap.add_argument("--check", type=Path, help="kaggle: CPU answers to the smoke bills; the session validates first")
     a = ap.parse_args(argv)
 
