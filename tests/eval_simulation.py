@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
-SETS = ("gst", "challenge", "dude", "cord")
+SETS = ("gst", "challenge", "photo", "dude", "cord")
 
 
 def main(root: Path) -> int:
@@ -29,7 +29,7 @@ def main(root: Path) -> int:
 
     import evaluate
     from eval_fake import FitOnlyModel, made_up_splits
-    from evals import collect, config, tune
+    from evals import collect, config, truth, tune
     from pakka.reader import JobQueue
     from pakka.reader.cache import dumps
     from pakka.reader.keys import image_sha
@@ -39,6 +39,12 @@ def main(root: Path) -> int:
     for old in ("cache/evidence", "second/evidence", "results", "jobs", "crops"):
         shutil.rmtree(root / old, ignore_errors=True)
     (root / "crops").mkdir()
+    config.PHOTO, config.FROZEN = root / "photo", Path(shutil.copy(config.FROZEN, root / "frozen.json"))        # an empty stand-in: the photos may not exist yet
+    config.PHOTO.mkdir(exist_ok=True)
+    (config.PHOTO / "manifest.jsonl").write_text("")
+    (config.PHOTO / "FROZEN").write_text(truth.test_hash("photo") + "\n")
+    config.FROZEN.write_text(json.dumps({k: v for k, v in json.loads(config.FROZEN.read_text()).items() if k != "photo"}))
+    truth.freeze("photo")
     made = made_up_splits()
 
     class Recorder(collect.Recorder):

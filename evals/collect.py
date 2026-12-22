@@ -9,7 +9,8 @@
     python -m evals.collect --tier S --roles test
     python -m evals.collect --check                      # recompute the released evidence and compare
 
-Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE (default ~/data/gst, bench/challenge).
+Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE / $PAKKA_PHOTO
+(default ~/data/gst, bench/challenge, ~/data/photo).
 """
 from __future__ import annotations
 
@@ -206,7 +207,7 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
         for role in roles if name == "gst" else ():
             truth.check_final(name, role)
         pages = truth.load(name, tier, roles)
-        if not pages:                                # the challenge set has test pages only
+        if not pages:                                # the challenge set and the photos are test pages only
             continue
         if name == "cord":
             unpack_cord({p.doc_id for p in pages})

@@ -390,7 +390,7 @@ def test_the_plan_is_checked_before_anything_outside_fit_is_touched(site, capsys
         said = "for tier S, not M"
     tier, jobs = "M" if plan == "other tier" else "S", site[0] / "jobs"
     for roles in (("calibrate",), ("test",), ("fit", "calibrate"), config.ROLES):
-        for sets in (["cord"], ["gst"], ["challenge"], ["dude", "cord"]):
+        for sets in (["cord"], ["gst"], ["challenge"], ["photo"], ["dude", "cord"]):
             with pytest.raises(IntegrityError, match=said):
                 collect.collect(sets, tier, roles, config.CACHE, jobs)
     for start in (lambda: collect.live(["cord"], tier, "cpu", "weights"), lambda: collect.check(["cord"], tier)):
@@ -543,7 +543,7 @@ def test_collect_refuses_other_pixels(released):
 
 
 def test_public_test_sets_are_the_frozen_ones():
-    for name in truth.LOADERS:
+    for name in filter(truth.available, truth.LOADERS):
         truth.check_frozen(name)
         for tier in ("S", "M", "L"):
             truth.load(name, tier)
@@ -551,14 +551,14 @@ def test_public_test_sets_are_the_frozen_ones():
 
 def test_a_simulated_run_cannot_reach_a_label_outside_fit(monkeypatch):
     """Stand-in answers made from calibrate, test or challenge labels would show how the pipeline does there before the plan is frozen."""
-    real = {n: {r: {p.doc_id for p in truth.load(n, "L", (r,))} for r in config.ROLES} for n in truth.LOADERS}
+    real = {n: {r: {p.doc_id for p in truth.load(n, "L", (r,))} for r in config.ROLES} for n in truth.LOADERS if truth.available(n)}
     outside = next(p for p in truth.load("cord", "S", ("test",)))
     asked, load = [], truth.load
     monkeypatch.setattr(truth, "load", lambda name, tier, roles=config.ROLES: asked.append((name, tuple(roles))) or load(name, tier, roles))
     made = made_up_splits(monkeypatch.setattr)
     assert asked == [(n, ("fit",)) for n in SHARES] and set(made) == set(truth.LOADERS)
     for target, pages in made.items():
-        assert {p.role for p in pages} == ({"test"} if target == "challenge" else set(config.ROLES))
+        assert {p.role for p in pages} == ({"test"} if target in config.BORROWED else set(config.ROLES))
         for p in pages:
             assert p.doc_id in real[p.source_set]["fit"] and not any(p.doc_id in ids[r] for ids in real.values() for r in ("calibrate", "test"))
         assert truth.load(target, "S", ("test",)) == [p for p in pages if p.role == "test"]

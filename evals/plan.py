@@ -15,8 +15,8 @@ from .report import table
 
 # Assumptions, printed with the result.
 COVERAGE, UNSAFE, SPREAD = 0.60, 0.02, 0.10          # SPREAD: correlation of two fields in one document
-OUT = {"gst": (330, 700, 330), "challenge": (330, 700, 330), "cord": (130, 350, 130), "dude": (15, 25, 15)}   # A, B, native
-PROMPT = {"gst": 260, "challenge": 260, "cord": 180, "dude": 60}
+OUT = {"gst": (330, 700, 330), "challenge": (330, 700, 330), "photo": (330, 700, 330), "cord": (130, 350, 130), "dude": (15, 25, 15)}   # A, B, native
+PROMPT = {"gst": 260, "challenge": 260, "photo": 260, "cord": 180, "dude": 60}
 DOUBT = 0.25                                         # share of fields read again from a crop
 CROP_IN, CROP_OUT = 700, 20
 GST_PAGE = (1654, 2339)
@@ -78,7 +78,7 @@ def widths(docs: int, k: int, versions: int = 1, runs: int = 400, seed: int = 0)
 def rows(tiers=("S", "M", "L")) -> list[list[str]]:
     out = []
     for t in tiers:
-        for d in ("gst", "challenge", "dude", "cord"):
+        for d in ("gst", "challenge", "photo", "dude", "cord"):
             z, c = config.TIERS[d][t], cost(d, t)
             w = widths(z["test"], config.k_of(d, t), 3 if d == "gst" else 1)
             items = "" if d != "dude" else f" x {z['per_doc']} questions"

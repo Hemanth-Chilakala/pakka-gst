@@ -75,7 +75,7 @@ def risk_coverage(f: Frame, outs: dict[str, Output], names: list[str], path: Pat
     ax.yaxis.set_major_locator(MaxNLocator(6, steps=[1, 2, 5, 10]))
     ax.tick_params(axis="y", pad=8)
     ax.grid(axis="y", color=GRID, lw=.8)
-    _head(fig, "How much can be accepted, and how much of it is wrong", f"{config.TITLES[f.dataset]}. Wrong means misread" + (", unreadable or misprinted." if f.dataset in ("gst", "challenge") else " or not there."))
+    _head(fig, "How much can be accepted, and how much of it is wrong", f"{config.TITLES[f.dataset]}. Wrong means misread" + (", unreadable or misprinted." if f.dataset in ("gst", *config.BORROWED) else " or not there."))
     # The key sits above the plot and carries the numbers, so nothing covers a curve.
     key = fig.add_axes((0, 0, 1, 1), frameon=False, xlim=(0, 1), ylim=(0, 1), xticks=[], yticks=[])
     for n, y in zip(main, (.835, .79)):

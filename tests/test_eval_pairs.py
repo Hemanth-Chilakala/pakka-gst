@@ -102,7 +102,7 @@ def test_the_same_value_in_a_second_script_is_right_and_its_paise_still_count():
 def test_every_printed_value_of_every_set_is_right_for_itself():
     """The rule must fit the labels: the print is always its own right answer, also without the currency. Only counts are looked at."""
     bad, no_form = {}, {}
-    for name in truth.LOADERS:
+    for name in filter(truth.available, truth.LOADERS):
         for p in truth.load(name, "L"):
             for n, f in p.fields.items():
                 if not f["present"]:
@@ -122,7 +122,7 @@ def test_the_frozen_sets_did_not_move():
     """The judges changed, the benchmark did not: normal forms of the manifests, set hashes and marks are the ones frozen before."""
     text = (config.ROOT / "bench/gst/text.py").read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(text).hexdigest() == TEXT
-    for name in truth.LOADERS:
+    for name in filter(truth.available, truth.LOADERS):
         truth.check_frozen(name)
 
 

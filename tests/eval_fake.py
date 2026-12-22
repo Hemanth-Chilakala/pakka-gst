@@ -1,6 +1,6 @@
 """A stand-in for Patram that knows the truth and makes seeded mistakes. For tests of the plumbing only.
 
-With real pages it knows fit pages and nothing else. `made_up_splits` gives the evaluation three splits and a "challenge set" that are all
+With real pages it knows fit pages and nothing else. `made_up_splits` gives the evaluation three splits with a "challenge set" and "photos" that are all
 cut from the fit split, and closes the way to every other label, so a simulated run cannot show anything about calibrate, test or challenge.
 """
 import hashlib
@@ -60,7 +60,7 @@ class FitPage(truth.Page):
     source_set: str = ""
 
 
-SHARES = {"gst": {"gst": (50, 40, 30), "challenge": (0, 0, 30)}, "cord": {"cord": (20, 20, 20)}, "dude": {"dude": (20, 20, 20)}}     # of tier M
+SHARES = {"gst": {"gst": (50, 40, 30), "challenge": (0, 0, 20), "photo": (0, 0, 10)}, "cord": {"cord": (20, 20, 20)}, "dude": {"dude": (20, 20, 20)}}     # of tier M
 
 
 def _borrow(name: str, page: truth.Page, role: str) -> FitPage:

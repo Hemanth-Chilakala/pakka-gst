@@ -132,7 +132,7 @@ def save(r: dict, f: Frame, folder: Path, tier: str, plan: dict | None = None) -
         k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} for k, o in r["outputs"].items()}}
     (folder / f"{name}.json").write_text(json.dumps(_json(body), indent=1, ensure_ascii=False, allow_nan=False, default=str) + "\n",
                                          encoding="utf-8", newline="\n")
-    if name != "challenge":                          # its policies are the ones of the GST set
+    if name not in config.BORROWED:                          # its policies are the ones of the GST set
         for k, o in r["outputs"].items():
             if o.policy:
                 (folder / "policies").mkdir(exist_ok=True)

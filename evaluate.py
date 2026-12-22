@@ -33,7 +33,7 @@ from pathlib import Path
 
 from evals import config, protocol, run, truth
 
-ORDER = ("gst", "challenge", "dude", "cord")
+ORDER = ("gst", "challenge", "photo", "dude", "cord")
 
 
 def released_tier() -> str:
@@ -64,30 +64,32 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, othe
 
     frozen = protocol.read(config.PLAN)
     display, cache = protocol.check(frozen, tier), Cache(config.CACHE)
+    if late := [n for n in names if n in config.BORROWED and f"{n}/test" not in frozen["splits"]]:
+        raise truth.IntegrityError(f"{', '.join(late)}: this set did not exist when the plan was frozen, so no result of it is reported")
     loaded = {n: run.load(n, tier, cache) for n in names}
-    ready = {n: protocol.check_fit(frozen, n, f["fit"]) for n, f in loaded.items() if n != "challenge"}
+    ready = {n: protocol.check_fit(frozen, n, f["fit"]) for n, f in loaded.items() if n not in config.BORROWED}
     protocol.check_engine(frozen, {n: next(iter(f.values())).cost for n, f in loaded.items()})
     record = {k: frozen[k] for k in ("sha256", "commit", "frozen_at", "tier", "engine", "model_revision")}
     jobs, plan = {}, []
     for n, frames in loaded.items():
-        if n == "challenge":
+        if n in config.BORROWED:
             continue
         pick, tests = ready[n]["version"], [frames["test"]]
         plan.append((n, run.as_chosen(tests[0], pick), n, 0, sizes(frames)))
-        if n == "gst" and "challenge" in loaded:
-            tests.append(loaded["challenge"]["test"])
-            plan.append(("challenge", run.as_chosen(tests[1], pick), "gst", 1, sizes({}, "the GST stress set")))
+        for other_set in (b for b in config.BORROWED if n == "gst" and b in loaded):
+            plan.append((other_set, run.as_chosen(loaded[other_set]["test"], pick), "gst", len(tests), sizes({}, "the GST stress set")))
+            tests.append(loaded[other_set]["test"])
         jobs[n] = run.submit(pool, frames, tests, ready[n])
     done = {k: {s: j.result() for s, j in v.items()} for k, v in jobs.items()}
     later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples, record,
-                         None if n == "challenge" else ready[n]["version"])
+                         None if n in config.BORROWED else ready[n]["version"])
              for n, f, src, i, z in plan]
     text = protocol.describe(frozen, config.PLAN, display) + "\n\n" + "\n".join(j.result() for j in later)
     if not other:
         return text, ""
     from evals import engines                        # after everything else is written, and in files of its own
 
-    return text, engines.compare(names, tier, cache, other, {n: done["gst" if n == "challenge" else n] for n in names}, frozen, folder)
+    return text, engines.compare(names, tier, cache, other, {n: done["gst" if n in config.BORROWED else n] for n in names}, frozen, folder)
 
 
 def finish(f, outs, size, folder, tier, samples, record=None, version=None) -> str:
@@ -128,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         tier = a.tier or released_tier()
         with ProcessPoolExecutor(a.workers) as pool:
             if a.freeze_plan:
-                print(freeze_plan(a.only or [n for n in ORDER if n != "challenge"], a.tier or config.DEFAULT_TIER, pool))
+                print(freeze_plan(a.only or [n for n in ORDER if n not in config.BORROWED], a.tier or config.DEFAULT_TIER, pool))
                 return 0
             if a.quick:
                 print("SYNTHETIC smoke test of the evaluation code. These numbers are not results.\n")
@@ -143,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
                     collect.live(names, tier)
                 if not names:
                     raise truth.IntegrityError(f"no evidence in {config.show(config.EVIDENCE)}/. Fetch the released cache first.")
-                if "challenge" in names and "gst" not in names:
+                if set(names) & set(config.BORROWED) and "gst" not in names:
                     names = ["gst", *names]          # its policy is the one frozen on the GST set
                 head = (f"# Results\n\nTier {tier} (chosen before any test result was seen), target {config.TARGET:.0%} unsafe accepts, "
                         f"{a.samples} bootstrap samples over source documents, 95% intervals. Benchmarks are never pooled.\n")

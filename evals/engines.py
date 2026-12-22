@@ -53,7 +53,7 @@ def compare(names: list[str], tier: str, cache: Cache, root: Path, outs: dict[st
         pages = [p for p in truth.load(name, tier) if p.doc_id in theirs]
         if not pages:
             continue
-        pick = plan["sets"]["gst" if name == "challenge" else name]["version"]
+        pick = plan["sets"]["gst" if name in config.BORROWED else name]["version"]
         f, g = _frame(name, tier, pages, ours, cache, pick), _frame(name, tier, pages, theirs, second, pick)
         costs[name] = g.cost
         for role in config.ROLES:

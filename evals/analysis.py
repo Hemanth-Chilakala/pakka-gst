@@ -8,6 +8,7 @@ import numpy as np
 
 from pakka.types import Status
 
+from . import config
 from .frame import Frame, Output
 from .judge import gst_norm
 from .summary import Scorer, Stat
@@ -17,7 +18,7 @@ from .systems import OURS, TRUST, apply
 def _norm(dataset: str, name: str, value: str | None) -> str | None:
     if value is None:
         return None
-    if dataset in ("gst", "challenge"):
+    if dataset in ("gst", *config.BORROWED):
         return gst_norm(name, value) or str(value).strip().casefold()
     return str(value).strip().casefold()
 

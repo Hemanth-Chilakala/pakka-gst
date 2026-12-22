@@ -1,6 +1,7 @@
 """Ground truth of every benchmark in one shape, plus the checks that the test set is frozen and the splits are apart."""
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
@@ -82,13 +83,17 @@ def gst_folder() -> Path:
     return config.ROOT / "bench" / "gst" / "manifests"
 
 
+def home(dataset: str) -> Path:
+    return {"challenge": config.CHALLENGE, "photo": config.PHOTO}[dataset]
+
+
 def gst_manifest(dataset: str, role: str) -> Path:
-    return config.CHALLENGE / "manifest.jsonl" if dataset == "challenge" else gst_folder() / f"{role}.jsonl"
+    return home(dataset) / "manifest.jsonl" if dataset in config.BORROWED else gst_folder() / f"{role}.jsonl"
 
 
 def gst_root(dataset: str) -> Path:
     """Where the images and the FROZEN marks are."""
-    return Path(os.environ.get(f"PAKKA_{dataset.upper()}", config.CHALLENGE if dataset == "challenge" else "~/data/gst")).expanduser()
+    return Path(os.environ.get(f"PAKKA_{dataset.upper()}", {"challenge": config.CHALLENGE, "photo": "~/data/photo"}.get(dataset, "~/data/gst"))).expanduser()
 
 
 def _rows(path: Path) -> list[dict]:
@@ -107,7 +112,7 @@ def gst(tier: str, dataset: str = "gst", roles=config.ROLES) -> list[Page]:
             continue
         path = gst_manifest(dataset, role)
         for r in sorted(_rows(path), key=lambda r: r["order"])[:n]:
-            if r["split"] != ("challenge" if dataset == "challenge" else role):
+            if r["split"] != (dataset if dataset in config.BORROWED else role):
                 raise IntegrityError(f"{path.name}: page {r['id']} says it belongs to {r['split']}")
             fields = {name: {**f, "norm": normalise(name, f["printed"]) if f["present"] else None, "legible": bool(f["legible"]),
                              "valid": f["printed_valid"] is not False} for name, f in r["fields"].items()}
@@ -123,7 +128,28 @@ def challenge(tier: str) -> list[Page]:
     return gst(tier, "challenge")
 
 
-LOADERS = {"cord": cord, "dude": dude, "gst": gst, "challenge": challenge}
+def photo(tier: str) -> list[Page]:
+    """Phone photos of printed test bills (bench/photo/ingest.py). The manifest is final before the plan; what a person says about a value that
+    may be unreadable comes after it, in labels.csv, and before any answer of the model."""
+    check_final("photo", "test")
+    path, said = config.PHOTO / "labels.csv", {}
+    for r in csv.DictReader(path.read_text(encoding="utf-8").splitlines()) if path.exists() else ():
+        if (legible := {"y": True, "n": False}.get(r["legible"].strip().lower())) is not None:
+            said[r["id"], r["field"]] = legible
+    open_ = {(r["id"], n) for r in _rows(gst_manifest("photo", "test")) for n, f in r["fields"].items() if f["present"] and f["legible"] is None}
+    if missing := open_ - set(said):
+        raise IntegrityError(f"photo: {len(missing)} of {len(open_)} values still need a person to say whether they can be read on the photo ({config.show(path)}). "
+                             "Make the list with: python -m bench.photo.ingest --to-label")
+    if extra := set(said) - open_:
+        raise IntegrityError(f"photo: {config.show(path)} answers {len(extra)} values that were not open")
+    pages = gst(tier, "photo")
+    for p in pages:
+        for n, f in p.fields.items():
+            f["legible"] = said.get((p.doc_id, n), f["legible"])
+    return pages
+
+
+LOADERS = {"cord": cord, "dude": dude, "gst": gst, "challenge": challenge, "photo": photo}
 
 
 def available(dataset: str) -> bool:
@@ -132,7 +158,7 @@ def available(dataset: str) -> bool:
 
 def gst_images(dataset: str) -> dict[str, tuple[Path, str]]:
     """Page id -> image file and the hash of its bytes."""
-    paths = [gst_manifest(dataset, "test")] if dataset == "challenge" else sorted(gst_folder().glob("*.jsonl"))
+    paths = [gst_manifest(dataset, "test")] if dataset in config.BORROWED else sorted(gst_folder().glob("*.jsonl"))
     return {r["id"]: (gst_root(dataset) / r["image"], r["sha256"]) for p in paths for r in _rows(p)}
 
 
@@ -165,7 +191,7 @@ def check_final(dataset: str, role: str) -> None:
     from bench.gst.generate import set_hash
 
     path = gst_manifest(dataset, role)
-    mark = config.CHALLENGE / "FROZEN" if dataset == "challenge" else gst_root("gst") / f"{role}.FROZEN"
+    mark = home(dataset) / "FROZEN" if dataset in config.BORROWED else gst_root("gst") / f"{role}.FROZEN"
     if not mark.exists():
         raise IntegrityError(f"{dataset}: {config.show(mark)} does not exist, so the {role} split is not final yet")
     now = {set_hash(_rows(path)), _file_hash(path)}          # the authors use one or the other
@@ -184,7 +210,7 @@ def check_frozen(dataset: str) -> str:
 
 
 def freeze(dataset: str) -> str:
-    if dataset in ("gst", "challenge"):
+    if dataset in ("gst", *config.BORROWED):
         check_final(dataset, "test")
     known = json.loads(config.FROZEN.read_text(encoding="utf-8")) if config.FROZEN.exists() else {}
     now = test_hash(dataset)
@@ -197,6 +223,8 @@ def freeze(dataset: str) -> str:
 
 
 def load(dataset: str, tier: str, roles=config.ROLES) -> list[Page]:
+    if dataset in config.BORROWED and "test" not in roles:
+        return []                                    # nothing but test pages, so nothing is opened
     pages = gst(tier, roles=roles) if LOADERS[dataset] is gst else LOADERS[dataset](tier)     # its files are made one split at a time
     check_splits(dataset, pages)
     return [p for p in pages if p.role in roles]

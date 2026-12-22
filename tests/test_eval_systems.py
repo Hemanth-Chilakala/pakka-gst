@@ -158,7 +158,7 @@ def test_the_baseline_is_charged_for_the_second_read_where_its_rules_use_it():
     from evals.systems import reads
 
     calls = lambda name, dataset: reads(SYSTEMS[name], dataset)
-    for d in ("gst", "challenge"):
+    for d in ("gst", "challenge", "photo"):
         assert calls("token", d) == ("page",) and calls("token_rules", d) == calls("rules", d) == calls("ours_no_crop", d) == ("page", "second")
         assert calls(OURS, d) == ("page", "second", "crop")
     for d in ("cord", "dude"):
@@ -257,8 +257,9 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
         assert got["config"] == {"adopt_crop": chosen == "ADOPT"}
         assert (got["chosen"], got["gate"]) == (chosen, "proof") and as_chosen(adopt, got) is (adopt.kept if chosen == "KEEP" else adopt)
         other = deepcopy(adopt)
-        other.dataset = "challenge"
-        assert as_chosen(other, got) is (other.kept if chosen == "KEEP" else other)
+        for borrowed in ("challenge", "photo"):
+            other.dataset = borrowed
+            assert as_chosen(other, got) is (other.kept if chosen == "KEEP" else other)
 
     class Now:
         def submit(self, f, *a):

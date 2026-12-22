@@ -63,7 +63,7 @@ def prompts() -> dict[str, str]:
 
 def settings(tier: str) -> dict:
     out = {"target": config.TARGET, "sizes": {n: t[tier] for n, t in config.TIERS.items()}, "bootstrap_samples": config.SAMPLES,
-           "most_fields_per_page": {n: config.k_of(n, tier) for n in ("gst", "challenge", "dude", "cord")},
+           "most_fields_per_page": {n: config.k_of(n, tier) for n in ("gst", *config.BORROWED, "dude", "cord")},
            "pipeline": asdict(Config()), "ocr": WITNESS, "ocr_look": LOOK, "top_tokens": TOPK,
            "token_limits": {"read_a": P.READ_A_TOKENS, "read_b": P.READ_B_TOKENS, "crop": P.CROP_TOKENS, "qa": P.QA_TOKENS,
                             "qa_grounded": P.QA_GROUNDED_TOKENS, "receipt_a": E.RECEIPT_TOKENS, "receipt_b": E.RECEIPT_B_TOKENS}}
@@ -79,7 +79,7 @@ def splits(names) -> dict[str, str]:
 
             out[n] = truth._file_hash(MANIFESTS / f"{n}.json")
         else:
-            for role in ("test",) if n == "challenge" else config.ROLES:
+            for role in ("test",) if n in config.BORROWED else config.ROLES:
                 out[f"{n}/{role}"] = truth._file_hash(truth.gst_manifest(n, role))
     return out
 
@@ -175,7 +175,7 @@ def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], decid
     engine, revision = one_engine({n: f.cost for n, f in frames.items()})
     plan = {"what": "Made from the fit split only, before the calibrate split was opened. See evals/protocol.py.",
             "commit": made_from, "frozen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tier": tier, "engine": engine, "model_revision": revision,
-            "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, "challenge"] if "gst" in frames else frames),
+            "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, *filter(truth.available, config.BORROWED)] if "gst" in frames else frames),
             "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), **decided[n]} for n, f in frames.items()}}
     text = json.dumps(plan, indent=1, ensure_ascii=False, allow_nan=False)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")

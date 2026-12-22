@@ -13,6 +13,8 @@ LONGEST = 1200                         # characters; a short answer is never nea
 WITHHELD = ("dude",)                   # OCR words of these pages may not be released, see docs/DATA.md
 RESULTS = ROOT / "results"
 CHALLENGE = ROOT / "bench" / "challenge"
+PHOTO = ROOT / "bench" / "photo"
+BORROWED = ("challenge", "photo")      # test pages only; they are judged by the policy frozen on the GST set
 FROZEN = ROOT / "evals" / "frozen.json"             # hashes of the test sets
 PLAN = ROOT / "evals" / "frozen_plan.json"          # what was fixed on the fit split, see protocol.py
 
@@ -28,11 +30,12 @@ TIERS = {
             "M": {"fit": 150, "calibrate": 400, "test": 252},
             "L": {"fit": 150, "calibrate": 400, "test": 252}},
     "challenge": {t: {"test": 40} for t in "SML"},     # always whole; a policy is never fitted on it
+    "photo": {t: {"test": 32} for t in "SML"},         # 16 bills, two photos each
     **PUBLIC_TIERS,
 }
-TITLES = {"gst": "GST stress set", "challenge": "Challenge set (other author)", "dude": "DUDE, single-page documents",
+TITLES = {"gst": "GST stress set", "challenge": "Challenge set (other author)", "photo": "Phone photos of 16 printed test bills", "dude": "DUDE, single-page documents",
           "cord": "CORD v2 receipts, monetary fields", "synthetic": "SYNTHETIC smoke test, not a result"}
-K = {"gst": 12, "challenge": 12, "cord": 8, "synthetic": 8}      # most fields per document; DUDE: questions per document
+K = {"gst": 12, "challenge": 12, "photo": 12, "cord": 8, "synthetic": 8}      # most fields per document; DUDE: questions per document
 
 
 # Two versions per set, the strict one first; the choice is made on fit by the rule in docs/DATA.md. On GST: may a crop re-read replace a value?
