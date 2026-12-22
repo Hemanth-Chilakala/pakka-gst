@@ -72,15 +72,15 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, othe
     for n, frames in loaded.items():
         if n == "challenge":
             continue
-        plan.append((n, frames["test"], n, 0, sizes(frames)))
-        tests = [frames["test"]]
+        pick, tests = ready[n]["version"], [frames["test"]]
+        plan.append((n, run.as_chosen(tests[0], pick), n, 0, sizes(frames)))
         if n == "gst" and "challenge" in loaded:
             tests.append(loaded["challenge"]["test"])
-            plan.append(("challenge", tests[1], "gst", 1, sizes({}, "the GST stress set")))
+            plan.append(("challenge", run.as_chosen(tests[1], pick), "gst", 1, sizes({}, "the GST stress set")))
         jobs[n] = run.submit(pool, frames, tests, ready[n])
     done = {k: {s: j.result() for s, j in v.items()} for k, v in jobs.items()}
     later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples, record,
-                         None if n == "challenge" else ready[n]["proof"])
+                         None if n == "challenge" else ready[n]["version"])
              for n, f, src, i, z in plan]
     text = protocol.describe(frozen, config.PLAN, display) + "\n\n" + "\n".join(j.result() for j in later)
     if not other:
@@ -90,8 +90,8 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, othe
     return text, engines.compare(names, tier, cache, other, {n: done["gst" if n == "challenge" else n] for n in names}, frozen, folder)
 
 
-def finish(f, outs, size, folder, tier, samples, record=None, proof=None) -> str:
-    return run.save(run.score(f, outs, size, samples, proof), f, folder, tier, record)
+def finish(f, outs, size, folder, tier, samples, record=None, version=None) -> str:
+    return run.save(run.score(f, outs, size, samples, version), f, folder, tier, record)
 
 
 def quick(folder: Path, pool) -> str:
@@ -102,7 +102,7 @@ def quick(folder: Path, pool) -> str:
     frames = {r: split(f, r) for r in config.ROLES}
     ready = run.plan(pool, {"synthetic": frames["fit"]})["synthetic"]          # the same two steps, without the file
     done = {s: j.result() for s, j in run.submit(pool, frames, [frames["test"]], ready).items()}
-    return finish(frames["test"], {s: o[0] for s, o in done.items() if o}, sizes(frames), folder, "quick", 200, None, ready["proof"])
+    return finish(frames["test"], {s: o[0] for s, o in done.items() if o}, sizes(frames), folder, "quick", 200, None, ready["version"])
 
 
 def main(argv: list[str] | None = None) -> int:

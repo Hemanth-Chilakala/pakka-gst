@@ -9,6 +9,7 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
     flags      page flags, for example instruction-like text
     rows       one FieldRow per requested field: readings, signals and vetoes before and after the crop re-read
     open_rows  the same with the injection defence switched off; only on flagged GST test pages, elsewhere nothing changes
+    kept_rows  GST: the same when a crop re-read may not replace a value; only on pages where one did. open_kept_rows: both switched off
     native     name -> value from the native-abstention prompt (null = it declined); missing if not run
     native_failed  names for which that answer was cut off, malformed or missing: they go to a person
 """

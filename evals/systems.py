@@ -49,26 +49,52 @@ def gated(system: System, gate: str) -> System:
     return replace(system, blocks=tuple(gate if b == "proof" else b for b in system.blocks))
 
 
-def choose_proof(f_fit: Frame, target: float = config.TARGET) -> dict | None:
-    """Which version of the proof gate this set uses, by the rule in docs/DATA.md. None where there is no choice."""
-    if f_fit.dataset not in config.PROOF:
+def versions(f: Frame) -> dict[str, tuple[Frame, str]]:
+    """Version -> its rows and its proof veto, the strict one first. Empty where there is no choice."""
+    if f.dataset not in config.VERSIONS:
+        return {}
+    strict, loose = config.VERSIONS[f.dataset]
+    if f.dataset == "gst":                           # one proof; the versions differ in whether a crop re-read may replace a value
+        return {strict: (f.kept if f.kept is not None else f, "proof"), loose: (f, "proof")}
+    return {strict: (f, "proof"), loose: (f, "proof_loose")}
+
+
+def as_chosen(f: Frame, pick: dict | None) -> Frame:
+    """The rows of the chosen version. The challenge set follows the choice made on the GST set."""
+    return f.kept if pick and pick["chosen"] == "KEEP" and f.kept is not None else f
+
+
+def loosest(score: np.ndarray, free: np.ndarray, unsafe: np.ndarray, target: float) -> float | None:
+    """The loosest threshold with at most `target` unsafe among the accepted, or None."""
+    for t in np.unique(score[free]):
+        on = free & (score >= t)
+        if unsafe[on].sum() <= target * on.sum() + 1e-9:
+            return float(t)
+    return None
+
+
+def cross_validated(system: System, f: Frame) -> tuple[list, np.ndarray, np.ndarray, np.ndarray]:
+    """(rows with a value, their scores from models that did not see their document, no veto, unsafe)"""
+    rows = [r for r in f.rows if answered(r, system)]
+    safe = "safe" if system.stage == "after" else "safe_before"
+    return (rows, np.round(out_of_fold(system, rows, fit(rows, system).ridge), 6), np.array([not vetoes(r, system) for r in rows], bool),
+            np.array([not getattr(r, safe) for r in rows], bool))
+
+
+def choose_version(f_fit: Frame, target: float = config.TARGET) -> dict | None:
+    """Which version this set uses, by the rule in docs/DATA.md. None where there is no choice."""
+    out = {}
+    for name, (f, gate) in versions(f_fit).items():
+        _, score, free, unsafe = cross_validated(gated(SYSTEMS[OURS], gate), f)
+        t = loosest(score, free, unsafe, target)
+        on = free & (score >= t) if t is not None else np.zeros(len(score), bool)
+        out[name] = {"gate": gate, "accepted": int(on.sum()), "unsafe": int(unsafe[on].sum()), "requested": len(f), "coverage": float(on.sum() / len(f))}
+    if not out:
         return None
-    strict, loose = config.PROOF[f_fit.dataset]
-    system = SYSTEMS[OURS]
-    rows = [r for r in f_fit.rows if answered(r, system)]
-    score = np.round(out_of_fold(system, rows, fit(rows, system).ridge), 6)       # the gate is a veto, so both versions share the weights
-    unsafe, out = np.array([not r.safe for r in rows], bool), {}
-    for name, gate in ((strict, "proof"), (loose, "proof_loose")):
-        free = np.array([not vetoes(r, gated(system, gate)) for r in rows], bool)
-        n = bad = 0
-        for t in np.unique(score[free]):                                         # loosest first
-            on = free & (score >= t)
-            if unsafe[on].sum() <= target * on.sum() + 1e-9:
-                n, bad = int(on.sum()), int(unsafe[on].sum())
-                break
-        out[name] = {"gate": gate, "accepted": n, "unsafe": bad, "requested": len(f_fit), "coverage": n / len(f_fit)}
-    better = out[loose]["coverage"] - out[strict]["coverage"] >= config.PROOF_MARGIN - 1e-9
-    return {"versions": out, "chosen": loose if better else strict, "gate": "proof_loose" if better else "proof"}
+    strict, loose = out
+    better = out[loose]["coverage"] - out[strict]["coverage"] >= config.VERSION_MARGIN - 1e-9
+    chosen = loose if better else strict
+    return {"versions": out, "chosen": chosen, "gate": out[chosen]["gate"]}
 
 
 def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict | None:

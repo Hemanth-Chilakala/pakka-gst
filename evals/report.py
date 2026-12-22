@@ -134,10 +134,10 @@ def dataset_report(title: str, r: dict) -> str:
         out += certification(r, r["trust"])
     else:
         out += [f"Certificates and their limits: see {n['policy_from']}. They do not extend to this set.", ""]
-    if p := r.get("proof"):
-        out += ["### Version of the proof gate, chosen on fit", "",
+    if p := r.get("version"):
+        out += ["### May a closer look replace a value? Chosen on fit" if r["dataset"] == "gst" else "### Version of the proof gate, chosen on fit", "",
                 f"The rule was fixed before the model had answered any page (docs/DATA.md): cross-validation by document on the fit split, coverage with at most "
-                f"{config.TARGET:.0%} unsafe there, and the looser version only if it accepts at least {100 * config.PROOF_MARGIN:g} points more. "
+                f"{config.TARGET:.0%} unsafe there, and the looser version only if it accepts at least {100 * config.VERSION_MARGIN:g} points more. "
                 f"**Chosen: {p['chosen']}.** These are fit numbers, not a result.", "",
                 table(["Version", "Accepted on fit", "Unsafe among them"],
                       [[k, f"{x['coverage']:.1%} ({x['accepted']}/{x['requested']})", x["unsafe"]] for k, x in p["versions"].items()]), ""]

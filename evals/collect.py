@@ -89,6 +89,14 @@ def _native(reader: Recorder, dataset: str, page, truth_page) -> dict:
     return out
 
 
+def _bill(rec: Recorder, witness, page, truth_page, defend: bool = True):
+    """The bill with crop re-reads allowed to replace a value, and, if one did, also the rows when they are not. Both ask the same questions."""
+    run = lambda adopt: Pipeline(rec, witness, config=Config(defend=defend, adopt_crop=adopt)).examine(page, truth_page.doc_id, truth_page.group)
+    got = run(True)
+    replaced = any(r.after.value != r.before.value for r in got.rows)
+    return got, {"kept_rows": [r.to_json() for r in run(False).rows]} if replaced else {}
+
+
 def one(dataset: str, page, truth_page, reader, witness) -> dict:
     """Evidence for one page. Raises MissingGeneration when an answer is not cached yet (it is then queued)."""
     page = page.convert("RGB")
@@ -110,13 +118,15 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
                 except MissingGeneration as e:
                     missing = missing or e
         else:
-            pipe = Receipts(rec, witness) if dataset == "cord" else Pipeline(rec, witness)
-            got = pipe.examine(page, truth_page.doc_id, truth_page.group)
+            if dataset == "cord":
+                got = Receipts(rec, witness).examine(page, truth_page.doc_id, truth_page.group)
+            else:
+                got, native = _bill(rec, witness, page, truth_page)
             rows, flags = got.rows, got.flags
             if dataset == "gst" and truth_page.role == "test" and "instruction_like_text" in flags:
                 rec.stage = "open"                   # the same page with the injection defence switched off
-                undefended = Pipeline(rec, witness, config=Config(defend=False)).examine(page, truth_page.doc_id, truth_page.group)
-                native["open_rows"] = [r.to_json() for r in undefended.rows]
+                undefended, kept = _bill(rec, witness, page, truth_page, defend=False)
+                native |= {"open_rows": [r.to_json() for r in undefended.rows]} | {f"open_{k}": v for k, v in kept.items()}
     except MissingGeneration as e:
         missing = e
     if truth_page.role == "test":

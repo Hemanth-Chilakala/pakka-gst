@@ -28,9 +28,9 @@ from .frame import Frame
 from .truth import IntegrityError
 
 # Not part of the decision. The engines only answer requests, and every answer is stored under the hash of its request.
-# The planner makes no result. Tables and figures may be reworded after the freeze; that is reported, not refused.
+# The planner and the look at the fit split make no result. Tables and figures may be reworded after the freeze; that is reported, not refused.
 ENGINES = {f"pakka/reader/{n}.py" for n in ("batch", "gate", "http", "jobs", "kaggle", "local", "merge", "probe", "run", "validate", "vllm_engine")}
-OUTSIDE = ENGINES | {"evals/plan.py"}
+OUTSIDE = ENGINES | {"evals/plan.py", "evals/tune.py"}
 DISPLAY = {"evals/report.py", "evals/figures.py"}
 TOLERANCE = 1e-6                 # the same fit data gives the same plan to about 1e-12 on Linux and Windows
 
@@ -86,7 +86,7 @@ def splits(names) -> dict[str, str]:
 
 def fit_data(f: Frame) -> str:
     """Hash of exactly what the weights and thresholds are made from: signals, readings and their truth labels."""
-    return _sha(_canonical([r.to_json() for r in f.rows]))
+    return _sha(_canonical([[r.to_json() for r in g.rows] for g in (f, f.kept) if g is not None]))
 
 
 # ------------------------------------------------------------------------------------------------ is the evidence complete?
@@ -104,8 +104,9 @@ def gate_active(f: Frame) -> None:
                 raise IntegrityError(f"{at}: the value has no proof signal, so the proof gate did not run. Collect the signals again with the current code.")
             if bool(proven) == ("proof" in v.blocks) or ("proof_loose" in v.blocks and proven):
                 raise IntegrityError(f"{at}: the proof signal and the proof veto contradict each other")
-    if f.open:
-        gate_active(f.open)
+    for other in (f.open, f.kept):
+        if other is not None:
+            gate_active(other)
 
 
 def one_engine(costs: dict[str, dict]) -> tuple[str, str]:

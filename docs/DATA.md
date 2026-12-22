@@ -156,7 +156,7 @@ ADOPT is the looser version. The same choice is used for the challenge set. On r
 1. For each version, Pakka (with crop re-read) is fitted with the usual recipe and scored by cross-validation in five parts. All pages of one source document are in the same part.
 2. The pooled scores give the loosest threshold with at most 2% unsafe values among those accepted. Coverage is accepted values divided by all requested values, and
    0 if there is no such threshold.
-3. The looser version (LABEL, AGREE or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise STRICT is taken.
+3. The looser version (LABEL, AGREE or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise the stricter one (STRICT or KEEP) is taken.
 4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
    The baselines have no proof gate.
 

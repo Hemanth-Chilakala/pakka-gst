@@ -19,14 +19,14 @@ from . import config, evidence, protocol, truth
 from .analysis import _norm
 from .frame import Frame, build, split
 from .report import table
-from .systems import LABELS, OURS, PRIMARY_BASELINE, apply
+from .systems import LABELS, OURS, PRIMARY_BASELINE, apply, as_chosen
 from .truth import IntegrityError
 
 
-def _frame(name: str, tier: str, pages: list, docs: dict, cache: Cache) -> Frame:
+def _frame(name: str, tier: str, pages: list, docs: dict, cache: Cache, pick: dict | None) -> Frame:
     f = build(name, config.k_of(name, tier), pages, docs, evidence.verify(name, pages, docs, cache))
     protocol.gate_active(f)
-    return f
+    return as_chosen(f, pick)
 
 
 def changes(f: Frame, g: Frame, policy) -> dict:
@@ -53,7 +53,8 @@ def compare(names: list[str], tier: str, cache: Cache, root: Path, outs: dict[st
         pages = [p for p in truth.load(name, tier) if p.doc_id in theirs]
         if not pages:
             continue
-        f, g = _frame(name, tier, pages, ours, cache), _frame(name, tier, pages, theirs, second)
+        pick = plan["sets"]["gst" if name == "challenge" else name]["version"]
+        f, g = _frame(name, tier, pages, ours, cache, pick), _frame(name, tier, pages, theirs, second, pick)
         costs[name] = g.cost
         for role in config.ROLES:
             if any(p.role == role for p in pages):

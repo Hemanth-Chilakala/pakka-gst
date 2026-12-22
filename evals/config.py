@@ -35,8 +35,9 @@ TITLES = {"gst": "GST stress set", "challenge": "Challenge set (other author)", 
 K = {"gst": 12, "challenge": 12, "cord": 8, "synthetic": 8}      # most fields per document; DUDE: questions per document
 
 
-PROOF = {"cord": ("STRICT", "LABEL"), "dude": ("STRICT", "AGREE"), "synthetic": ("STRICT", "LOOSE")}    # versions, see docs/DATA.md
-PROOF_MARGIN = 0.02                    # the looser one must accept this much more on fit
+# Two versions per set, the strict one first; the choice is made on fit by the rule in docs/DATA.md. On GST: may a crop re-read replace a value?
+VERSIONS = {"gst": ("KEEP", "ADOPT"), "cord": ("STRICT", "LABEL"), "dude": ("STRICT", "AGREE"), "synthetic": ("STRICT", "LOOSE")}
+VERSION_MARGIN = 0.02                  # the looser one must accept this much more on fit
 
 
 def k_of(dataset: str, tier: str) -> int:

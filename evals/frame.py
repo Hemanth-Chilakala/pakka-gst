@@ -9,6 +9,8 @@ from pakka.trust import FieldRow, View
 
 from .truth import Page, right
 
+OTHER_ROWS = ("open_rows", "kept_rows", "open_kept_rows")     # the same page run with another setting, see evidence.py
+
 
 @dataclass
 class Frame:
@@ -28,6 +30,7 @@ class Frame:
     flags: list[list[str]] = field(default_factory=list)
     open: "Frame | None" = None           # the same pages with the injection defence switched off, where that was run
     failed: dict[str, np.ndarray] = field(default_factory=dict)      # reading -> cut-off, malformed or missing output
+    kept: "Frame | None" = None           # the same pages when a crop re-read may not replace a value, where that differs
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -76,13 +79,15 @@ def build(dataset: str, k: int, pages: list[Page], docs: dict[str, dict], cost: 
     read["native"] = [None if bad else v for v, bad in zip(native, native_failed)]
     failed = {k: np.array([r.error is not None for r in rows], bool) for k in ("before", "after")} | {"native": np.array(native_failed, bool)}
     flag = lambda key: np.array([bool(t[key]) for t in truth], bool)
-    undefended = {i: {**{k: v for k, v in d.items() if k != "open_rows"}, "rows": d["open_rows"]}
-                  for i, d in docs.items() if "open_rows" in d}
+    bare = lambda d: {k: v for k, v in d.items() if k not in OTHER_ROWS}
+    kept = {i: bare(d) | {"rows": d.get("kept_rows", d["rows"])} | ({"open_rows": d.get("open_kept_rows", d["open_rows"])} if "open_rows" in d else {})
+            for i, d in docs.items()} if any("kept_rows" in docs[p.doc_id] or "open_kept_rows" in docs[p.doc_id] for p in pages) else None
+    undefended = {i: bare(d) | {"rows": d.get("open_rows", d["rows"])} for i, d in docs.items()} if any("open_rows" in docs[p.doc_id] for p in pages) else None
     return Frame(dataset, k, pages, rows, np.array(page_of, int), flag("present"), flag("legible"), flag("valid"), names,
                  {n: np.array([right(dataset, m, t, v) for m, t, v in zip(names, truth, vs)], bool) for n, vs in read.items()},
                  {n: np.array([v is not None for v in vs], bool) for n, vs in read.items()},
                  ran, cost or {}, [docs[p.doc_id].get("flags", []) for p in pages],
-                 build(dataset, k, pages, docs | undefended) if undefended else None, failed)
+                 build(dataset, k, pages, undefended, cost) if undefended else None, failed, build(dataset, k, pages, kept, cost) if kept else None)
 
 
 def split(f: Frame, role: str) -> Frame:
@@ -93,7 +98,8 @@ def split(f: Frame, role: str) -> Frame:
                  np.array([new[i] for i in f.page_of[mask]], int), f.present[mask], f.legible[mask], f.valid[mask],
                  [n for n, m in zip(f.names, mask) if m], {k: v[mask] for k, v in f.right.items()},
                  {k: v[mask] for k, v in f.has.items()}, f.native_ran, f.cost, [f.flags[i] for i in keep],
-                 split(f.open, role) if f.open else None, {k: v[mask] for k, v in f.failed.items()})
+                 split(f.open, role) if f.open is not None else None, {k: v[mask] for k, v in f.failed.items()},
+                 split(f.kept, role) if f.kept is not None else None)
 
 
 @dataclass

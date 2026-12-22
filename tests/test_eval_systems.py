@@ -158,7 +158,7 @@ def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_publi
 def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule():
     """The looser version wins only with 2 points more; it is recorded, used by every variant of Pakka and by no baseline."""
     from evals import run as scoring
-    from evals.systems import choose_proof, wanted
+    from evals.systems import choose_version, wanted
     f = frames(docs=(60, 2, 2))["fit"]
     for r in f.rows:                                          # everything is proven under both versions, except:
         for v in (r.before, r.after):
@@ -169,7 +169,7 @@ def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule():
     for n, chosen in ((9, "STRICT"), (10, "LOOSE")):          # 2 points of 480 requested values are 9.6
         for r in good[:n]:
             r.after.blocks["proof"] = ["no"]
-        got = choose_proof(f)
+        got = choose_version(f)
         a, b = (got["versions"][k] for k in ("STRICT", "LOOSE"))
         assert (b["accepted"] - a["accepted"], a["requested"], got["chosen"]) == (n, 480, chosen)
         assert a["unsafe"] <= .02 * a["accepted"] and b["unsafe"] <= .02 * b["accepted"]
@@ -177,8 +177,80 @@ def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule():
     assert gate == "proof_loose" and scoring.gate_of(None) == "proof"
     systems = {x.name: x.blocks for x in wanted(gate=gate)}
     assert "proof_loose" in systems[OURS] and "proof" not in systems[OURS] and not any(b.startswith("proof") for b in systems[PRIMARY_BASELINE])
-    f.dataset = "gst"
-    assert choose_proof(f) is None
+    f.dataset = "challenge"
+    assert choose_version(f) is None and got["gate"] == gate
+
+
+def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
+    """GST: the same rule decides between KEEP and ADOPT, and everything afterwards runs on the rows of the chosen version."""
+    from copy import deepcopy
+
+    from evals import run as scoring
+    from evals.systems import as_chosen, choose_version
+    adopt = frames(docs=(60, 2, 2))["fit"]
+    adopt.dataset = "gst"
+    for r in adopt.rows:
+        for v in (r.before, r.after):
+            v.blocks.pop("proof", None), v.blocks.pop("proof_loose", None)
+            v.signals["proven"] = 1.0
+            if not r.safe:
+                v.blocks["output"] = ["left out of this test"]
+    plain = choose_version(adopt)                             # no crop replaced anything: the same rows, so the strict version
+    assert plain["chosen"] == "KEEP" and plain["versions"]["KEEP"] == plain["versions"]["ADOPT"] and as_chosen(adopt, plain) is adopt
+    good = [i for i, r in enumerate(adopt.rows) if r.safe and not r.after.blocks]
+    for n, chosen in ((9, "KEEP"), (10, "ADOPT")):
+        adopt.kept = None
+        adopt.kept = deepcopy(adopt)
+        for i in good[:n]:                                    # without the crop value the first reading is wrong and held
+            adopt.kept.rows[i].safe, adopt.kept.rows[i].after.blocks["crop"] = False, ["a closer look disagrees"]
+        got = choose_version(adopt)
+        assert (got["chosen"], got["gate"]) == (chosen, "proof") and as_chosen(adopt, got) is (adopt.kept if chosen == "KEEP" else adopt)
+        other = deepcopy(adopt)
+        other.dataset = "challenge"
+        assert as_chosen(other, got) is (other.kept if chosen == "KEEP" else other)
+
+    class Now:
+        def submit(self, f, *a):
+            from concurrent.futures import Future
+            j = Future()
+            j.set_result((f.__name__, a))
+            return j
+
+    pick = {"versions": {}, "chosen": "KEEP", "gate": "proof"}
+    import evals.run as mod
+    old, mod.choose_version = mod.choose_version, lambda f: pick
+    try:
+        jobs = scoring.submit(Now(), {"fit": adopt, "calibrate": adopt}, [adopt], {"version": pick, "systems": {}}, ablations=False)
+    finally:
+        mod.choose_version = old
+    for j in jobs.values():
+        _, (_, f_fit, f_cal, tests, _) = j.result()
+        assert f_fit is f_cal is tests[0] is adopt.kept
+
+
+def test_the_look_at_fit_never_opens_another_split_and_writes_no_plan(monkeypatch, tmp_path, capsys):
+    from evals import collect, config, tune
+    asked, f = [], frames(docs=(30, 2, 2))["fit"]
+    f.dataset, f.cost = "cord", {"_engines": {"e/x": {"fit": 1}}, "_revisions": ["r"]}
+    monkeypatch.setattr(config, "CACHE", config.CACHE), monkeypatch.setattr(config, "EVIDENCE", config.EVIDENCE)
+    monkeypatch.setattr(config, "PLAN", tmp_path / "plan.json")
+    monkeypatch.setattr(collect, "collect", lambda names, tier, roles, *a: asked.append(tuple(roles)) or {"cord": (30, 0), "gst": (59, 1)})
+    monkeypatch.setattr(tune.run, "load_fit", lambda n, tier, cache: asked.append(n) or f)
+    (tmp_path / "cache").mkdir()
+    assert tune.main(["--only", "gst", "cord", "--cache", str(tmp_path / "cache"), "--jobs", str(tmp_path / "jobs")]) == 3
+    out = capsys.readouterr().out
+    assert asked == [("fit",), "cord"] and "gst 59 pages done, 1 waiting" in out and "Version: **" in out and "Token probability + rules (baseline)" in out
+    assert not config.PLAN.exists() and not (tmp_path / "jobs").exists()
+
+
+def test_held_out_thresholds_come_from_other_documents():
+    from evals.tune import held_out, look
+    f = frames(docs=(80, 2, 2))["fit"]
+    x = look(SYSTEMS[OURS], f)
+    assert 0 < x["held_out"][0] and x["chosen"][1] <= .02 * x["chosen"][0] and x["requested"] == len(f)
+    rows, n = f.rows, len(f)
+    assert held_out(rows, np.zeros(n), np.ones(n, bool), np.zeros(n, bool), .02) == (n, 0)
+    assert held_out(rows, np.zeros(n), np.ones(n, bool), np.ones(n, bool), .02) == (0, 0)
 
 
 def test_the_headline_is_coverage_on_gst_and_never_aurc(run):
