@@ -19,11 +19,19 @@ class Status(str, Enum):
     ABSTAIN = "abstain"
 
 
+class RuleOutcome(str, Enum):
+    PASS = "pass"
+    FAIL = "fail"
+    NOT_APPLICABLE = "not_applicable"
+    UNAVAILABLE = "unavailable"   # an input the rule needs was not read
+
+
 @dataclass
 class Token:
     text: str
     logprob: float
     topk: list[tuple[str, float]] = field(default_factory=list)
+    id: int | None = None
 
 
 @dataclass
@@ -33,6 +41,9 @@ class Generation:
     prompt_tokens: int
     seconds: float
     cache_key: str
+    truncated: bool = False       # stopped by max_new_tokens, not by an end token
+    backend: str = ""             # e.g. "transformers-cpu"
+    dtype: str = ""               # e.g. "bf16"
 
 
 class MissingGeneration(LookupError):
@@ -54,6 +65,15 @@ class FieldResult:
     reasons: list[str] = field(default_factory=list)
     signals: dict[str, float] = field(default_factory=dict)
     box: tuple[int, int, int, int] | None = None
+    # Audit trail: enough to show whether each step helped or harmed.
+    read_a: str | None = None         # value from the schema read, never overwritten
+    read_b: str | None = None         # value from the second, different read
+    read_crop: str | None = None      # value from the crop re-read, if one was made
+    status_before_crop: Status | None = None
+    suggestion: str | None = None     # rule-consistent alternative, shown to the reviewer only
+    competing: list[str] = field(default_factory=list)   # other plausible values near other labels
+    rules: dict[str, RuleOutcome] = field(default_factory=dict)
+    error: str | None = None          # "malformed_json", "missing_key", "truncated", ...
 
 
 @dataclass
