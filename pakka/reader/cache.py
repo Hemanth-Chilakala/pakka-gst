@@ -31,7 +31,8 @@ def _q(x: float) -> int:
 
 
 def encode(req: Request, tokens: list[Token], prompt_tokens: int, seconds: float, backend: str,
-           dtype: str) -> dict:
+           dtype: str, stopped: str | None = None) -> dict:
+    """`stopped`: why the runner ended the answer itself ("loop"). Stored as "why", and only then."""
     alts = []
     for t in tokens:
         top = t.topk[: req.topk]
@@ -45,7 +46,8 @@ def encode(req: Request, tokens: list[Token], prompt_tokens: int, seconds: float
         alts.append(flat)
     return {"k": req.key, "rev": req.revision, "im": req.image_shas, "p": req.prompt, "n": req.max_new_tokens,
             "tk": req.topk, "pt": prompt_tokens, "s": round(seconds, 3), "be": backend, "dt": dtype,
-            "t": [t.text for t in tokens], "i": [t.id for t in tokens], "l": [_q(t.logprob) for t in tokens], "a": alts}
+            "t": [t.text for t in tokens], "i": [t.id for t in tokens], "l": [_q(t.logprob) for t in tokens], "a": alts,
+            **({"why": stopped} if stopped else {})}
 
 
 def decode(rec: dict) -> Generation:
@@ -58,7 +60,7 @@ def decode(rec: dict) -> Generation:
             top.insert(0, (text, lp / SCALE))
         tokens.append(Token(text, lp / SCALE, top, i))
     return Generation("".join(rec["t"]), tokens, rec["pt"], rec["s"], rec["k"],
-                      truncated=len(tokens) >= rec["n"], backend=rec["be"], dtype=rec["dt"])
+                      truncated=len(tokens) >= rec["n"] or "why" in rec, backend=rec["be"], dtype=rec["dt"])
 
 
 def source(rec: dict) -> str:
@@ -119,6 +121,10 @@ class Cache:
     def sources(self) -> dict[str, int]:
         """How many records each backend and number type produced. Results should name them when there are several."""
         return dict(Counter(source(json.loads(line)) for line in self.lines.values()))
+
+    def loops(self) -> list[str]:
+        """Keys of the answers the runner stopped because they repeated themselves without end."""
+        return [k for k, line in self.lines.items() if '"why":"loop"' in line and json.loads(line).get("why") == "loop"]
 
     def get(self, key: str) -> Generation | None:
         rec = self.record(key)

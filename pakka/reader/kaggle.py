@@ -25,7 +25,7 @@ from .merge import merge
 from .run import todo
 
 ROOT = Path(__file__).resolve().parents[2]
-KERNEL = "pakka-reader"
+KERNEL = os.environ.get("PAKKA_KAGGLE_KERNEL", "pakka-reader")  # another name runs next to the first
 ASSETS = ("patram15-7b-weights", "pakka-hf-wheels", "pakka-wheels-py313")
 FINISHED = ("complete", "error", "cancel")
 

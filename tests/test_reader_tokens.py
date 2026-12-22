@@ -5,7 +5,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from PIL import Image
 
+from pakka.reader import Request
 from pakka.reader.http import HttpReader
+from pakka.types import Token
 from pakka.reader.tokens import TokenDecoder, _byte_table
 
 
@@ -65,3 +67,26 @@ def test_http_reader(tokenizer):
     assert g.tokens[0].topk == [("Rs", -0.1), (" 5", -2.5)]
     assert (seen["temperature"], seen["max_tokens"]) == (0, 9)
     assert seen["messages"][0]["content"][0]["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+def test_only_an_endless_repetition_is_a_loop():
+    from pakka.reader.tokens import LOOP_SPAN, looping
+    row = list(range(100, 128))                                     # an empty table row of six cells is 28 tokens
+    ever = lambda ids: next((n for n in range(1, len(ids) + 1) if looping(ids[:n])), None)
+    head = list(range(1000, 1350))
+    assert ever(head + row * 26 + head) is None, "26 equal rows are still a table"
+    assert ever(head + [x for i in range(200) for x in (*row, 5000 + i)]) is None, "numbered rows are not equal"
+    for piece in (row, [7, 8, 9, 10], [0], [1, 2]):
+        at = ever(head + piece * 3000)
+        assert LOOP_SPAN <= at <= len(head) + LOOP_SPAN + 64
+        assert at == ever(head + piece * 100000)
+
+
+def test_a_stopped_loop_is_marked_and_other_records_do_not_change():
+    from pakka.reader.cache import decode, dumps, encode
+    req = Request("p", ["a" * 64], 3072)
+    toks = [Token("x", -0.5, [("x", -0.5)], 5)] * 10
+    plain, loop = encode(req, toks, 9, 0.1, "b", "fp16"), encode(req, toks, 9, 0.1, "b", "fp16", "loop")
+    assert "why" not in plain and not decode(plain).truncated
+    assert decode(loop).truncated and decode(loop).text == "x" * 10 and '"why":"loop"' in dumps(loop)
+    assert {k: v for k, v in loop.items() if k != "why"} == plain

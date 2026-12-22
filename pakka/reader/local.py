@@ -6,7 +6,7 @@ Two things make it faster than calling `generate` once per question, and neither
   their key/value cache is shared by every prompt on that page.
 * Rows are decoded together, and a finished row is replaced straight away (continuous batching).
 
-Decoding is greedy. Every generated token keeps its log-prob and the five best alternatives.
+Decoding is greedy. An answer that only repeats itself is stopped early (`tokens.looping`). Every generated token keeps its log-prob and the five best alternatives.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from pakka.types import Generation
 
 from .cache import decode, encode
 from .keys import Request
-from .tokens import EOS_IDS, TokenDecoder
+from .tokens import EOS_IDS, TokenDecoder, looping
 
 PAGE_COLUMNS = 3200  # a full page is about 2,800 tokens at 24 crops, plus the question
 ANSWER_COLUMNS = 800  # room for an answer at first; a longer one makes the rows longer, and fewer of them fit
@@ -73,6 +73,7 @@ class _Row:
     ids: list[int] = field(default_factory=list)
     steps: list[tuple[float, list[int], list[float]]] = field(default_factory=list)
     decode_seconds: float = 0.0
+    loop: bool = False
 
 
 @dataclass
@@ -195,13 +196,16 @@ class LocalEngine:
 
     @staticmethod
     def _done(row: _Row) -> bool:
-        return row.ids[-1] in EOS_IDS or len(row.ids) >= row.req.max_new_tokens
+        if row.ids[-1] in EOS_IDS or len(row.ids) >= row.req.max_new_tokens:
+            return True
+        row.loop = looping(row.ids)
+        return row.loop
 
     def _record(self, row: _Row) -> dict:
         self.stats["requests"] += 1
         steps = [(lp, i[:row.req.topk], p[:row.req.topk]) for lp, i, p in row.steps]
         return encode(row.req, self.decoder.tokens(row.ids, steps), row.prompt_tokens,
-                      row.prefill_seconds + row.decode_seconds, self.name, self.dtype_name)
+                      row.prefill_seconds + row.decode_seconds, self.name, self.dtype_name, "loop" if row.loop else None)
 
     def _sync(self) -> None:
         if self.first.type == "cuda":

@@ -56,3 +56,19 @@ class TokenDecoder:
             top = [(text if j == i else self.single(j), p) for j, p in zip(best, lps)]
             out.append(Token(text, lp, top, i))
         return out
+
+
+# Among 859 finished answers the longest exact repetition had 367 tokens (13 empty table rows, as printed). Answers that ran
+# into their limit repeated for 1,492 tokens or more. Nothing was seen in between.
+LOOP_SPAN, LOOP_PERIOD, LOOP_EVERY = 768, 64, 32
+
+
+def looping(ids: list[int]) -> bool:
+    """The last LOOP_SPAN tokens are one piece of at most LOOP_PERIOD tokens over and over, without any change.
+
+    Looks only at every LOOP_EVERY-th token, so where an answer stops depends on the answer alone."""
+    n = len(ids)
+    if n < LOOP_SPAN or n % LOOP_EVERY:
+        return False
+    tail = ids[-LOOP_SPAN:]
+    return any(tail[p:] == tail[:-p] for p in range(1, LOOP_PERIOD + 1) if tail[-1] == tail[-1 - p])

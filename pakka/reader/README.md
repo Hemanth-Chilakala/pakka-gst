@@ -61,3 +61,9 @@ Check a backend against the CPU: `python -m pakka.reader.validate queue JOBS --m
 Run the same command again after any interruption. It picks up the running session, or queues what is still open. Raw output
 and logs stay next to the jobs folder in `kaggle-<run>/`. Kaggle keeps the answers of a session that fails, is killed or
 times out (tried on 22 December 2026), and an engine that crashes inside a session is started again where it stopped.
+
+## Endless answers
+The portable engine stops an answer whose last 768 tokens are one short piece (up to 64 tokens) repeated without any change. The text is
+kept, `truncated` is true and the record has `"why": "loop"` (`Cache.loops()` lists the keys). On the 1,360 answers stored on 22 December
+2026 this ends the 28 endless ones and no finished one; the longest repetition in a finished answer had 367 tokens. The check looks at one
+answer only. Stopping a row does change which rows are decoded together, and that can tip a near-tie elsewhere, as any change of the queue can.
