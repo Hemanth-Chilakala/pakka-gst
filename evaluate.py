@@ -6,10 +6,15 @@
     python evaluate.py --quick            smoke test of the whole code path on made-up data (under a minute, not a result)
     python evaluate.py --live             run Patram for whatever is not cached yet, then evaluate (needs the images and a GPU,
                                           or patience on a CPU); see `python -m evals.collect --help`
+
+Before that, in this order (evals/protocol.py):
+
     python evaluate.py --freeze gst       record the hash of a finished test set, once
+    python evaluate.py --freeze-plan      fix weights, thresholds and bets on the fit split alone, once, in evals/frozen_plan.json
 
 It stops with an error if a model call is missing from the cache, a cached call does not match its key, the test set
-changed since it was frozen, or anything is shared between fit, calibrate and test.
+changed since it was frozen, anything is shared between fit, calibrate and test, or the code, prompts, settings or fit
+data are not those of the frozen plan.
 """
 from __future__ import annotations
 
@@ -25,7 +30,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from evals import config, run, truth
+from evals import config, protocol, run, truth
 
 ORDER = ("gst", "challenge", "dude", "cord")
 
@@ -40,11 +45,26 @@ def sizes(frames: dict, policy_from: str | None = None) -> dict:
     return out | ({"policy_from": policy_from} if policy_from else {})
 
 
-def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int) -> str:
+def freeze_plan(names: list[str], tier: str, pool) -> str:
+    """Step 1: reads the fit split only."""
     from pakka.reader.cache import Cache
 
-    cache = Cache(config.CACHE)
+    made_from, cache = protocol.commit(), Cache(config.CACHE)
+    fits = {n: run.load_fit(n, tier, cache) for n in names}
+    plan = protocol.write(config.PLAN, tier, made_from, fits, run.plan(pool, fits))
+    return (f"{config.show(config.PLAN)}: tier {tier}, commit {made_from[:10]}, "
+            + ", ".join(f"{n} from {x['fit_pages']} fit pages" for n, x in plan["sets"].items()) + "\nCommit this file before the calibrate split is opened.")
+
+
+def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int) -> str:
+    """Step 2: certify the frozen plan on the calibrate split, then score the test set."""
+    from pakka.reader.cache import Cache
+
+    frozen = protocol.read(config.PLAN)
+    display, cache = protocol.check(frozen, tier), Cache(config.CACHE)
     loaded = {n: run.load(n, tier, cache) for n in names}
+    ready = {n: protocol.check_fit(frozen, n, f["fit"]) for n, f in loaded.items() if n != "challenge"}
+    record = {k: frozen[k] for k in ("sha256", "commit", "frozen_at", "tier")}
     jobs, plan = {}, []
     for n, frames in loaded.items():
         if n == "challenge":
@@ -54,15 +74,15 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int) -> s
         if n == "gst" and "challenge" in loaded:
             tests.append(loaded["challenge"]["test"])
             plan.append(("challenge", tests[1], "gst", 1, sizes({}, "the GST stress set")))
-        jobs[n] = run.submit(pool, frames, tests)
+        jobs[n] = run.submit(pool, frames, tests, ready[n])
     done = {k: {s: j.result() for s, j in v.items()} for k, v in jobs.items()}
-    later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples)
+    later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples, record)
              for _, f, src, i, z in plan]
-    return "\n".join(j.result() for j in later)
+    return protocol.describe(frozen, config.PLAN, display) + "\n\n" + "\n".join(j.result() for j in later)
 
 
-def finish(f, outs, size, folder, tier, samples) -> str:
-    return run.save(run.score(f, outs, size, samples), f, folder, tier)
+def finish(f, outs, size, folder, tier, samples, record=None) -> str:
+    return run.save(run.score(f, outs, size, samples), f, folder, tier, record)
 
 
 def quick(folder: Path, pool) -> str:
@@ -71,7 +91,8 @@ def quick(folder: Path, pool) -> str:
 
     f = build("synthetic", synthetic.K, *synthetic.make(docs=(60, 120, 120)))
     frames = {r: split(f, r) for r in config.ROLES}
-    done = {s: j.result() for s, j in run.submit(pool, frames, [frames["test"]]).items()}
+    ready = run.plan(pool, {"synthetic": frames["fit"]})["synthetic"]          # the same two steps, without the file
+    done = {s: j.result() for s, j in run.submit(pool, frames, [frames["test"]], ready).items()}
     return finish(frames["test"], {s: o[0] for s, o in done.items() if o}, sizes(frames), folder, "quick", 200)
 
 
@@ -82,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--freeze", metavar="SET", choices=ORDER)
+    ap.add_argument("--freeze-plan", action="store_true")
     ap.add_argument("--samples", type=int, default=config.SAMPLES, help="bootstrap samples")
     ap.add_argument("--out", type=Path, default=config.RESULTS)
     ap.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
@@ -95,6 +117,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         tier = a.tier or released_tier()
         with ProcessPoolExecutor(a.workers) as pool:
+            if a.freeze_plan:
+                print(freeze_plan(a.only or [n for n in ORDER if n != "challenge"], a.tier or config.DEFAULT_TIER, pool))
+                return 0
             if a.quick:
                 print("SYNTHETIC smoke test of the evaluation code. These numbers are not results.\n")
                 print(quick(a.out / "quick", pool))

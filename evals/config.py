@@ -13,7 +13,8 @@ LONGEST = 1200                         # characters; a short answer is never nea
 WITHHELD = ("dude",)                   # OCR words of these pages may not be released, see docs/DATA.md
 RESULTS = ROOT / "results"
 CHALLENGE = ROOT / "bench" / "challenge"
-FROZEN = ROOT / "evals" / "frozen.json"
+FROZEN = ROOT / "evals" / "frozen.json"             # hashes of the test sets
+PLAN = ROOT / "evals" / "frozen_plan.json"          # what was fixed on the fit split, see protocol.py
 
 TARGET = 0.02
 DESCRIPTIVE = 0.01

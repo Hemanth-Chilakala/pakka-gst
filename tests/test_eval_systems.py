@@ -6,8 +6,8 @@ from evals import metrics as M
 from evals import synthetic
 from evals.frame import Output, build, split
 from evals.summary import Scorer, difference
-from evals.systems import OURS, PRIMARY_BASELINE, TRUST, accept_everything, apply, trust_systems
-from pakka.trust import log_evidence, upper_bound
+from evals.systems import OURS, PRIMARY_BASELINE, TRUST, accept_everything, apply, learn, propose, trust_systems
+from pakka.trust import SYSTEMS, Policy, log_evidence, upper_bound
 
 
 def frames(**kw):
@@ -115,7 +115,45 @@ def test_the_certificate_is_kept_and_shown(run):
     assert policy.certificate.bills == 500 and len(policy.plan.bets) == len(policy.plan.thresholds) > 0
     assert policy.certificate.passed and policy.certificate.threshold == out[OURS].threshold
     text = "\n".join(report.certification({"outputs": out}, list(TRUST)))
-    assert "fixed calibration mixture" in text and text.count("| Pakka  ") >= len(policy.plan.thresholds) and "passed" in text
+    assert "passed a one-sided 95% test at 2% on our stated calibration population" in text and "at most 2%" not in text and text.count("| Pakka  ") >= len(policy.plan.thresholds) and "passed" in text
+
+
+def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_published(tmp_path):
+    """With bet 1 such a bill makes the evidence zero, its logarithm minus infinity, and a certificate impossible."""
+    import json
+
+    from evals import run as scoring
+
+    f = frames(docs=(60, 40, 40))
+    for r in f["calibrate"].rows[:synthetic.K]:
+        r.before.value = r.after.value = "wrong"
+        r.before.blocks, r.after.blocks, r.abstained, r.safe, r.safe_before = {}, {}, False, False, False
+    outs = {}
+    for name in (PRIMARY_BASELINE, OURS):
+        plan = propose(SYSTEMS[name], f["fit"]) | {"thresholds": [-99.0], "bets": [1.0]}
+        outs[name] = apply(learn(SYSTEMS[name], plan, f["fit"], f["calibrate"]), f["test"])
+    trial = outs[OURS].policy.certificate.trials[0]
+    assert trial.log_evidence == -np.inf and not outs[OURS].certified
+    text = scoring.save(scoring.score(f["test"], outs, {"fit_pages": 60, "calibrate_pages": 40}, 50), f["test"], tmp_path, "S")
+    line = next(x for x in text.splitlines() if x.startswith("| Pakka ") and "1 of 1" in x)
+    assert "no bound" in line and "| 0 " in line and "nothing is certified" in text and "empirical, not certified" in text and "at most 2%" not in text
+    strict = lambda p: json.loads(p.read_text(encoding="utf-8"), parse_constant=lambda c: pytest.fail(f"{c} is not valid JSON"))
+    strict(tmp_path / "synthetic.json")
+    saved = tmp_path / "policies" / "synthetic_ours.json"
+    assert strict(saved)["certificate"]["trials"][0]["log_evidence"] is None and strict(saved)["model"]["weights"] == outs[OURS].policy.model.weights
+    again = Policy.load(saved)
+    assert again.certificate.trials[0].log_evidence == -np.inf and (again.model.score(f["test"].rows) == outs[OURS].policy.model.score(f["test"].rows)).all()
+
+
+def test_values_without_proof_are_counted_per_field(run):
+    from evals import analysis, report
+
+    f, _, outs, _ = run
+    t, o = f["test"], outs[OURS]
+    got = analysis.vetoes(t, o, np.array(t.names))["by_field"]
+    assert sum(x["all"]["correct"] + x["all"]["wrong"] for x in got.values()) == sum(not r.abstained and r.after.value is not None for r in t.rows)
+    assert sum(x["agreement"]["wrong"] for x in got.values()) == analysis.vetoes(t, o)["by_kind"]["agreement"]["wrong"]
+    assert report._of(3, 12) == "3 (25%)" and report._of(0, 0) == "0"
 
 
 def test_veto_counts_add_up(run):

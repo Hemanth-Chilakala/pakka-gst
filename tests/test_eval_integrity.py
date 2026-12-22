@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 import evaluate
 from eval_fake import FakeModel, schema_answer
-from evals import collect, config, evidence, truth
+from evals import collect, config, evidence, protocol, truth
 from evals.receipts import Receipts, look, rules
 from evals.truth import IntegrityError, Page
 from pakka.reader import JobQueue, ReplayReader
@@ -76,18 +76,33 @@ def released(tmp_path_factory):
                 f.write(dumps(model(req)) + "\n")
         jobs.discard({r.key for r in jobs.pending()})
     assert turn == 2 and len(docs) == 30      # two reads at once, then the crops, then nothing is missing
-    evidence.write(cache / "evidence" / "cord.jsonl.gz", docs)
+    path = cache / "evidence" / "cord.jsonl.gz"
+    evidence.write(path, [d for d in docs if d["doc_id"].startswith("fit")])
+    with pytest.MonkeyPatch.context() as mp:                # step 1 sees the fit split only
+        setup(mp, root, pages)
+        mp.setattr(protocol, "commit", lambda: "c0ffee" * 7)
+        assert evaluate.main(FREEZE) == 0
+    evidence.write(path, docs)
     return root, pages
+
+
+FREEZE = ["--freeze-plan", "--only", "cord", "--tier", "S", "--workers", "2"]
+
+
+def setup(monkeypatch, root, pages):
+    monkeypatch.setattr(config, "CACHE", root / "cache")
+    monkeypatch.setattr(config, "EVIDENCE", root / "cache" / "evidence")
+    monkeypatch.setattr(config, "FROZEN", root / "frozen.json")
+    monkeypatch.setattr(config, "PLAN", root / "plan.json")
+    monkeypatch.setitem(truth.LOADERS, "cord", lambda tier: pages)
 
 
 @pytest.fixture
 def site(released, tmp_path, monkeypatch):
     root, pages = released
     shutil.copytree(root / "cache", tmp_path / "cache")
-    monkeypatch.setattr(config, "CACHE", tmp_path / "cache")
-    monkeypatch.setattr(config, "EVIDENCE", tmp_path / "cache" / "evidence")
-    monkeypatch.setattr(config, "FROZEN", tmp_path / "frozen.json")
-    monkeypatch.setitem(truth.LOADERS, "cord", lambda tier: pages)
+    shutil.copy(root / "plan.json", tmp_path / "plan.json")
+    setup(monkeypatch, tmp_path, pages)
     monkeypatch.setattr(truth, "test_hash", lambda d: "abc")
     truth.freeze("cord")
     return tmp_path, pages
@@ -104,8 +119,14 @@ def edit_evidence(site, change):
     evidence.write(path, list(docs.values()))
 
 
-def test_a_complete_release_evaluates(site, capsys, monkeypatch):
+def test_a_complete_release_evaluates(site, capsys):
     from evals import run as run_mod
+
+    assert run(site) == 0
+    out = capsys.readouterr().out
+    assert "**Order of events.**" in out and "from commit c0ffeec0ff" in out and "is the same" in out
+    saved = json.loads((site[0] / "out" / "cord.json").read_text(encoding="utf-8"))
+    assert saved["plan"]["sha256"] == truth._file_hash(config.PLAN) and saved["plan"]["tier"] == "S"
 
     frames = run_mod.load("cord", "S", Cache(config.CACHE))
     assert len(frames["test"]) == 80 and frames["test"].native_ran
@@ -167,7 +188,7 @@ def test_test_pages_are_queued_only_when_asked_for(monkeypatch, tmp_path):
     monkeypatch.setattr(collect, "collect", lambda names, tier, roles, *a: asked.append(list(roles)) or {})
     collect.main(["--tier", "S", "--cache", str(tmp_path)])
     collect.main(["--tier", "S", "--cache", str(tmp_path), "--roles", "test"])
-    assert asked == [["fit", "calibrate"], ["test"]]
+    assert asked == [["fit"], ["test"]]
 
 
 def test_a_test_only_set_leaves_no_trace_before_its_turn(tmp_path):
@@ -180,6 +201,113 @@ def test_nothing_from_an_unfrozen_test_set_is_queued(site):
     with pytest.raises(IntegrityError, match="not frozen"):
         collect.collect(["cord"], "S", ("test",), config.CACHE, site[0] / "jobs")
     assert not (site[0] / "jobs").exists()
+
+
+# ---------------------------------------------------------------------------------------------- the order of events
+def test_a_plan_is_made_once_and_from_fit_alone(site, capsys, monkeypatch):
+    monkeypatch.setattr(protocol, "commit", lambda: "c0ffee" * 7)
+    config.PLAN.unlink()
+    assert evaluate.main(FREEZE) == 1 and "signals of 20 pages outside the fit split" in capsys.readouterr().err
+    edit_evidence(site, lambda d: [d.pop(k) for k in list(d) if not k.startswith("fit")])
+    seen = []
+    real = truth.load
+    monkeypatch.setattr(truth, "load", lambda name, tier, roles=config.ROLES: seen.append(tuple(roles)) or real(name, tier, roles))
+    assert evaluate.main(FREEZE) == 0 and set(seen) == {("fit",)}
+    assert evaluate.main(FREEZE) == 1 and "frozen once" in capsys.readouterr().err
+    plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
+    ours = plan["sets"]["cord"]["systems"]["ours"]
+    assert {"weights", "thresholds", "bets", "candidates", "signals", "vetoes"} <= set(ours) and len(ours["bets"]) == len(ours["thresholds"])
+    assert plan["prompts"]["read_a"] and plan["code"]["pakka/trust/model.py"] and plan["splits"]["cord"] and plan["settings"]["target"] == .02
+
+
+def test_evaluation_needs_a_plan(site, capsys):
+    config.PLAN.unlink()
+    assert run(site) == 1 and "Freeze the plan on the fit split first" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("what", ["code", "prompt", "setting", "split", "tier"])
+def test_anything_changed_since_the_plan_stops(site, capsys, monkeypatch, what):
+    plan = protocol.read(config.PLAN)
+    if what == "code":
+        now = protocol.code()
+        monkeypatch.setattr(protocol, "code", lambda: now | {"pakka/trust/model.py": "0"})
+    elif what == "prompt":
+        monkeypatch.setattr(protocol.P, "READ_B", protocol.P.READ_B + " ")
+    elif what == "setting":
+        monkeypatch.setattr(config, "TARGET", .03)
+    elif what == "split":
+        monkeypatch.setattr(protocol, "splits", lambda names: {"cord": "0"})
+    said = {"code": "code: pakka/trust/model.py", "prompt": "prompts: read_b", "setting": "settings: target", "split": "splits: cord", "tier": "for tier S, not M"}
+    with pytest.raises(IntegrityError, match=said[what]):
+        protocol.check(plan, "M" if what == "tier" else "S")
+    if what == "code":
+        assert run(site) == 1 and said[what] in capsys.readouterr().err
+
+
+def test_only_tables_and_figures_may_change_after_the_plan(site, monkeypatch):
+    now = protocol.code()
+    assert "evals/report.py" in now and "evals/metrics.py" in now and "pakka/reader/vllm_engine.py" not in now
+    monkeypatch.setattr(protocol, "code", lambda: now | {"evals/report.py": "0"})
+    assert protocol.check(protocol.read(config.PLAN), "S") == ["evals/report.py"]
+
+
+def test_other_fit_data_or_an_edited_plan_stops(site, capsys):
+    def nudge(docs):
+        docs["fit-1"]["rows"][0]["after"]["signals"]["clarity"] = .123
+
+    released = (config.EVIDENCE / "cord.jsonl.gz").read_bytes()
+    edit_evidence(site, nudge)
+    assert run(site) == 1 and "the fit data of cord" in capsys.readouterr().err
+    (config.EVIDENCE / "cord.jsonl.gz").write_bytes(released)
+    plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
+    plan["sets"]["cord"]["systems"]["ours"]["thresholds"][0] += .01
+    config.PLAN.write_text(json.dumps(plan), encoding="utf-8")
+    assert run(site) == 1 and "cord, ours: the plan recomputed from the fit data is not the frozen one. Different: thresholds" in capsys.readouterr().err
+
+
+def test_no_other_split_is_stored_before_the_plan(site, monkeypatch):
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    edit_evidence(site, lambda d: [d.pop(k) for k in list(d) if not k.startswith("fit")])
+    monkeypatch.setattr(collect, "unpack_cord", lambda ids: None)
+
+    class Pool:
+        __init__, __enter__, __exit__ = lambda self, n: None, lambda self: self, lambda self, *a: None
+
+        def map(self, work, pages, chunksize):
+            return [("ok", docs[p.doc_id]) for p in pages]
+
+    monkeypatch.setattr(collect, "ProcessPoolExecutor", Pool)
+    monkeypatch.setattr(collect, "_tesseract", lambda *a: None)
+    plan = config.PLAN.read_bytes()
+    config.PLAN.unlink()
+    with pytest.raises(IntegrityError, match="Freeze the plan"):
+        collect.collect(["cord"], "S", ("calibrate",), config.CACHE)
+    assert len(evidence.read(config.EVIDENCE / "cord.jsonl.gz")) == 10
+    config.PLAN.write_bytes(plan)
+    assert collect.collect(["cord"], "S", ("calibrate",), config.CACHE) == {"cord": (10, 0)}
+    assert len(evidence.read(config.EVIDENCE / "cord.jsonl.gz")) == 20
+
+
+def test_the_plan_names_a_commit_that_holds_the_code(tmp_path, monkeypatch):
+    import subprocess
+
+    git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com", *a], check=True, capture_output=True)
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    with pytest.raises(IntegrityError, match="inside the git repository"):
+        protocol.commit()
+    git("init")
+    (tmp_path / "pakka").mkdir()
+    (tmp_path / "pakka" / "a.py").write_text("1")
+    git("add", "."), git("commit", "-m", "code")
+    plan, path = {"commit": protocol.commit()}, tmp_path / "plan.json"
+    path.write_text("{}")
+    assert "NOT committed" in protocol.history(plan, path)
+    git("add", "."), git("commit", "-m", "plan")
+    assert f"{plan['commit'][:10]} is in the history" in protocol.history(plan, path) and "last committed in" in protocol.history(plan, path)
+    assert "NOT in" in protocol.history({"commit": "1" * 40}, path)
+    (tmp_path / "pakka" / "a.py").write_text("2")
+    with pytest.raises(IntegrityError, match="commit these files"):
+        protocol.commit()
 
 
 def test_changed_test_set_stops(site, capsys, monkeypatch):

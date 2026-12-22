@@ -63,7 +63,7 @@ def risk_coverage(f: Frame, outs: dict[str, Output], names: list[str], path: Pat
     top = min(1.0, max(.06, 1.08 * min(highest, .25), *[1.3 * y for _, y in dots.values()]))   # the target must stay visible
     ax.axhspan(0, config.TARGET, color="#e9f1fc", lw=0)
     ax.axhline(config.TARGET, color=INK, lw=1.2, ls=(0, (5, 4)))
-    ax.text(.996, config.TARGET + top * .012, "target: at most 2% wrong", fontsize=12, va="bottom", ha="right")
+    ax.text(.996, config.TARGET + top * .012, "target: 2% wrong", fontsize=12, va="bottom", ha="right")
     for n, (cov, risk) in curves.items():
         rank = 4 if n == OURS else 3 if n in main else 2
         ax.plot(cov, risk, color=COLOUR.get(n, GREY), lw=3 if n == OURS else 2.4 if n in main else 1.3, zorder=rank,

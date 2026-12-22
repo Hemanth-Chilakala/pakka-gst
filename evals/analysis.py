@@ -43,18 +43,24 @@ def crop_changes(f: Frame, ours: Output) -> dict[str, int | float]:
 
 
 # ------------------------------------------------------------------------------------------------ vetoes
-def vetoes(f: Frame, o: Output) -> dict:
+def vetoes(f: Frame, o: Output, field: np.ndarray | None = None) -> dict:
     """What each veto costs and what it saves. "Correct" means safe to export. "Alone" counts the values that score high
-    enough and have no other veto, so that this one decided. Reasons are counted without the values they quote."""
+    enough and have no other veto, so that this one decided. Reasons are counted without the values they quote.
+    `field`: what each row is grouped by in `by_field`, where "all" is the number of values Patram gave."""
     system, score = o.policy.model.system, o.policy.model.score(f.rows)
     high = score >= o.policy.threshold if o.policy.threshold is not None else np.zeros(len(f), bool)
     kinds, reasons = {k: Counter(correct=0, wrong=0, correct_alone=0, wrong_alone=0) for k in (*system.blocks, "any")}, {}
+    fields: dict[str, dict[str, Counter]] = {}
     for i, r in enumerate(f.rows):
         view = getattr(r, system.stage)
         if r.abstained or view.value is None:
             continue
         hit = [k for k in system.blocks if view.blocks.get(k)]
         good = "correct" if o.safe[i] else "wrong"
+        if field is not None:
+            mine = fields.setdefault(str(field[i]), {k: Counter(correct=0, wrong=0) for k in ("all", *system.blocks)})
+            for k in ["all", *hit]:
+                mine[k][good] += 1
         for k in hit + ["any"] * bool(hit):
             kinds[k][good] += 1
             kinds[k][good + "_alone"] += bool(high[i] and (k == "any" or len(hit) == 1))
@@ -62,7 +68,7 @@ def vetoes(f: Frame, o: Output) -> dict:
             for text in view.blocks[k]:
                 plain = re.sub(r"\d[\d,./-]*", "#", re.sub(r"'.*?'(?!\w)", "'...'", text))
                 reasons.setdefault(f"{k}: {plain}", Counter(correct=0, wrong=0))[good] += 1
-    return {"by_kind": {k: dict(c) for k, c in kinds.items()},
+    return {"by_kind": {k: dict(c) for k, c in kinds.items()}, "by_field": {n: {k: dict(c) for k, c in v.items()} for n, v in sorted(fields.items())},
             "by_reason": {k: dict(c) for k, c in sorted(reasons.items(), key=lambda kv: -sum(kv[1].values()))}}
 
 

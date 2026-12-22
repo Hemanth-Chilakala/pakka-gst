@@ -1,10 +1,12 @@
 """Run the pipeline over the benchmarks and store what it saw (cache/evidence). Needs the page images.
 
-    python -m evals.collect --tier S                     # use cached answers, queue the missing ones in jobs/
+    python -m evals.collect --tier S                     # fit split: use cached answers, queue the missing ones in jobs/
     python -m pakka.reader.batch jobs --backend cuda --model WEIGHTS       # answer the queue
     (repeat both until nothing is missing: the crop re-reads depend on the first answers)
 
-    python -m evals.collect --tier S --roles test        # only after the policy is frozen; never queued by default
+    python evaluate.py --freeze-plan --tier S            # then commit evals/frozen_plan.json
+    python -m evals.collect --tier S --roles calibrate   # stores nothing of these splits unless a plan is frozen
+    python -m evals.collect --tier S --roles test
     python -m evals.collect --check                      # recompute the released evidence and compare
 
 Images: $PAKKA_DATA (public sets, default ~/data/public) and $PAKKA_GST / $PAKKA_CHALLENGE (default ~/data/gst, bench/challenge).
@@ -30,7 +32,7 @@ from pakka.reader.keys import image_sha
 from pakka.signals.beliefs import field_value, is_abstention, json_values
 from pakka.signals.witness import CONFIG as WITNESS, TesseractWitness
 
-from . import config, evidence, truth
+from . import config, evidence, protocol, truth
 from .prompts import GST_NATIVE, GST_TOKENS, RECEIPT_NATIVE, RECEIPT_TOKENS, RECEIPT_WORDS, qa_native
 from .receipts import Receipts
 
@@ -165,7 +167,9 @@ def _work(dataset: str, cache: str, jobs: str | None, page) -> tuple[str, dict |
 
 
 def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs: Path | None = None, workers: int = 3) -> dict:
-    """One pass. Returns {set: (pages done, pages waiting for the model)}; writes evidence for sets that are complete."""
+    """One pass. Returns {set: (pages done, pages waiting for the model)}; writes evidence for sets that are complete.
+
+    Requests of any split may be queued, but signals outside the fit split are stored only when a plan is frozen and still valid."""
     out = {}
     for name in names:
         if "test" in roles:
@@ -182,6 +186,8 @@ def collect(names: list[str], tier: str, roles, cache: Path = config.CACHE, jobs
         done = [r for s, r in res if s == "ok"]
         out[name] = (len(done), len(pages) - len(done))
         if len(done) == len(pages):
+            if set(roles) - {"fit"}:
+                protocol.check(protocol.read(config.PLAN), tier)
             path = cache / "evidence" / f"{name}.jsonl.gz"
             old = evidence.read(path) if path.exists() else {}
             evidence.write(path, list({**old, **{d["doc_id"]: d for d in done}}.values()))
@@ -239,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tier", choices=["S", "M", "L"], default=config.DEFAULT_TIER)
     ap.add_argument("--only", nargs="+", choices=list(truth.LOADERS))
-    ap.add_argument("--roles", nargs="+", choices=config.ROLES, default=["fit", "calibrate"])
+    ap.add_argument("--roles", nargs="+", choices=config.ROLES, default=["fit"])
     ap.add_argument("--jobs", type=Path, default=Path("jobs"))
     ap.add_argument("--cache", type=Path, default=config.CACHE)
     ap.add_argument("--workers", type=int, default=3)

@@ -72,7 +72,7 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
     missing = [p.doc_id for p in pages if p.doc_id not in docs]
     if missing:
         raise IntegrityError(f"{dataset}: no evidence for {len(missing)} of {len(pages)} pages, e.g. {missing[0]}")
-    cost, sources = {}, set()
+    cost, sources, revisions = {}, set(), set()
     for p in pages:
         d = docs[p.doc_id]
         if p.image_sha and d["images"] != [p.image_sha]:
@@ -97,6 +97,7 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
             s["tokens_out"] += len(rec["t"])
             s["seconds"] += rec["s"]
             sources.add((rec.get("src"), rec.get("dt"), rec["rev"]))
+            revisions.add(rec["rev"])
         cost[p.doc_id] = per
-    cost["_sources"] = sorted(map(str, sources))
+    cost["_sources"], cost["_revisions"] = sorted(map(str, sources)), sorted(revisions)
     return cost

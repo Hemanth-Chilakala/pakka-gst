@@ -41,11 +41,12 @@ def table(head: list[str], rows: list[list[str]]) -> str:
 
 
 def status(o) -> str:
-    return "fixed" if o.certified is None else "certified" if o.certified else "not certified"
+    """"certified", "empirical, not certified" (the fallback) or "nothing accepted: not certified", as the policy itself says."""
+    return "fixed" if o.certified is None else o.note
 
 
 VETOES = {"output": "broken or repeated output", "belief": "confidence unknown", "rules": "a rule fails", "agreement": "the two reads disagree",
-          "evidence": "the page shows another value", "crop": "the closer look disagrees", "injection": "instructions on the page", "any": "any veto"}
+          "evidence": "the page shows another value", "crop": "the closer look disagrees", "proof": "no positive proof", "injection": "instructions on the page", "any": "any veto"}
 
 
 def certification(r: dict, names: list[str]) -> list[str]:
@@ -68,13 +69,18 @@ def certification(r: dict, names: list[str]) -> list[str]:
                 rows.append(head + ["", "", "", "", "not tried"])
     if not rows:
         return []
-    need = 1 / plan.alpha
+    need, ours = 1 / plan.alpha, r["outputs"][OURS]
+    test = f"one-sided {1 - plan.alpha:.0%} test at {plan.target:.0%} on our stated calibration population (the templates and conditions of the calibrate split, in their mix there)"
+    said = (f"the frozen policy of {LABELS[OURS]} passed a {test}" if ours.certified else
+            f"nothing is certified. The frozen policy of {LABELS[OURS]} did not pass a {test}. " + ("It accepts nothing" if ours.threshold is None else f"Its threshold is {ours.note}"))
+    where = "unseen templates" if r.get("dataset") == "gst" else "the test split"
+    n, bad = int(ours.accept.sum()), int((ours.accept & ~ours.safe).sum())
     return ["### Certification on the calibrate split", "",
             f"{cert.bills} independent documents. Threshold order and bet sizes were chosen on the fit split and fixed before the calibrate split was "
             f"opened. An attempt passes when its evidence reaches {need:g} (one-sided {1 - plan.alpha:.0%}); testing stops at the first failure, and the last "
             "threshold that passed is used. Every plan and attempt is in `policies/`. Accepted and unsafe are averages over the versions of a document.", "",
-            f"**What a pass means:** at most {plan.target:.0%} unsafe accepts on this fixed calibration mixture of templates and conditions, and nothing beyond it. "
-            "It is no promise for other templates, other conditions or real bills; the test table above is the evidence for unseen ones.", "",
+            f"**What we can say:** {said}. On {where} it accepted {ours.accept.mean():.1%} of the requested values, with {bad} of {n} unsafe. "
+            "This guarantees no error rate on new or real documents.", "",
             table(["System", "Attempt", "Threshold", "Bet", "Accepted", "Unsafe", "Evidence", "Upper bound", "Outcome"], rows), ""]
 
 
@@ -108,7 +114,7 @@ def dataset_report(title: str, r: dict) -> str:
     if r.get("primary"):
         d = r["primary"]
         word = "**Primary comparison, fixed in advance**" if r["dataset"] == "gst" else "Same comparison on this benchmark"
-        out += [f"{word}: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen 2% threshold: "
+        out += [f"{word}: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target): "
                 f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}; AURC: {num(d['aurc'])}.", ""]
     if not n.get("policy_from"):
         out += certification(r, r["trust"])
@@ -130,7 +136,7 @@ def dataset_report(title: str, r: dict) -> str:
                    for k, s in st.items() if k in r["trust"] + r["end_to_end"]]), "",
             "Correct abstentions never count as accepted answers. \"[too few]\" means too few documents for an interval.", "",
             "### Picked on the test curve (descriptive, not achievable in advance)", "",
-            table(["System", "Best coverage with at most 2% unsafe", "Best coverage with at most 1% unsafe"],
+            table(["System", "Best coverage while 2% or less of this test set is unsafe", "The same for 1%"],
                   [[LABELS.get(k, k), pct(st[k]["oracle_coverage_at_2%"]), pct(st[k]["oracle_coverage_at_1%"])] for k in r["trust"] if k in st]), ""]
     if r["ablations"]:
         out += ["### Ablations (exploratory: refitted and recalibrated)", "",
@@ -150,6 +156,13 @@ def dataset_report(title: str, r: dict) -> str:
                 "would have been accepted.", "",
                 table(["Veto", "Correct values held", "Wrong values stopped", "... correct, by this veto alone", "... wrong, by this veto alone"],
                       [[VETOES.get(k, k), x["correct"], x["wrong"], x["correct_alone"], x["wrong_alone"]] for k, x in v["by_kind"].items()]), ""]
+        proof = [(k, x) for k, x in v["by_field"].items() if "proof" in x]
+        if proof:
+            out += [f"### Values without proof, by {'answer type' if r['dataset'] == 'dude' else 'field'}", "",
+                    "A value is accepted only with positive proof, whatever its score.", "",
+                    table(["Field", "Correct values", "... without proof", "Wrong values", "... without proof"],
+                          [[k, x["all"]["correct"], _of(x["proof"]["correct"], x["all"]["correct"]), x["all"]["wrong"],
+                            _of(x["proof"]["wrong"], x["all"]["wrong"])] for k, x in proof]), ""]
     if a := r.get("injection"):
         out += [f"### Injected instructions ({a['attacked_pages']} attacked pages, paired with the same bill without the attack)", "",
                 table(["System", "Answers that changed", "Attacks that got a wrong value accepted", "Coverage lost under attack"],
@@ -182,6 +195,10 @@ def dataset_report(title: str, r: dict) -> str:
                       [[str(x["doc"])[:12], x["field"] if len(x["field"]) < 20 else x["field"][-12:], x["condition"], _cell(x["accepted"]), _cell(x["printed"]),
                         f"{x['trust']:.3f}", x["why"]] for x in r["failures"][:12]]), ""]
     return "\n".join(out)
+
+
+def _of(n: int, total: int) -> str:
+    return f"{n} ({n / total:.0%})" if total else "0"
 
 
 def _cell(x) -> str:

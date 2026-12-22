@@ -7,10 +7,10 @@ from pathlib import Path
 
 import numpy as np
 
-from . import analysis, config, evidence, figures, judge, metrics as M, report, truth
+from . import analysis, config, evidence, figures, judge, metrics as M, protocol, report, truth
 from .frame import Frame, Output, build, split
 from .summary import Scorer, difference, plain
-from .systems import (END_TO_END, LABELS, OURS, PRIMARY_BASELINE, TRUST, accept_everything, run_one, wanted)
+from .systems import (END_TO_END, LABELS, OURS, PRIMARY_BASELINE, TRUST, accept_everything, propose, run_one, wanted)
 
 
 def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
@@ -23,8 +23,21 @@ def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
     return {r: split(f, r) for r in config.ROLES if any(p.role == r for p in pages)}
 
 
-def submit(pool: Executor, frames: dict[str, Frame], tests: list[Frame], ablations: bool = True) -> dict:
-    return {s.name: pool.submit(run_one, s, frames["fit"], frames["calibrate"], tests) for s in wanted(TRUST, ablations)}
+def load_fit(dataset: str, tier: str, cache) -> Frame:
+    """Step 1 of the protocol sees this and nothing else."""
+    pages = truth.load(dataset, tier, ("fit",))
+    docs = evidence.read(config.EVIDENCE / f"{dataset}.jsonl.gz")
+    protocol.only_fit(dataset, docs, pages)
+    return build(dataset, config.k_of(dataset, tier), pages, docs, evidence.verify(dataset, pages, docs, cache))
+
+
+def plan(pool: Executor, fits: dict[str, Frame], ablations: bool = True) -> dict[str, dict]:
+    jobs = {n: {s.name: pool.submit(propose, s, f) for s in wanted(TRUST, ablations)} for n, f in fits.items()}
+    return {n: {k: j.result() for k, j in js.items()} for n, js in jobs.items()}
+
+
+def submit(pool: Executor, frames: dict[str, Frame], tests: list[Frame], frozen: dict, ablations: bool = True) -> dict:
+    return {s.name: pool.submit(run_one, s, frames["fit"], frames["calibrate"], tests, frozen) for s in wanted(TRUST, ablations)}
 
 
 def reading_quality(f: Frame, scorer: Scorer) -> dict:
@@ -80,7 +93,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
         "conditions_baseline": analysis.breakdown(f, base, pages, scorer) if base else None,
         "fields": analysis.breakdown(f, ours, kinds if f.dataset == "dude" else names, scorer),
         "reading": reading_quality(f, scorer), "official": dude_official(f, outs) if f.dataset == "dude" else None,
-        "failures": analysis.failures(f, ours), "vetoes": analysis.vetoes(f, ours)}
+        "failures": analysis.failures(f, ours), "vetoes": analysis.vetoes(f, ours, kinds if f.dataset == "dude" else names)}
 
 
 def _json(x):
@@ -95,11 +108,11 @@ def _json(x):
     return x.item() if isinstance(x, np.generic) else x
 
 
-def save(r: dict, f: Frame, folder: Path, tier: str) -> str:
+def save(r: dict, f: Frame, folder: Path, tier: str, plan: dict | None = None) -> str:
     """Writes the JSON, the Markdown and the figures. Returns the Markdown."""
     name = f.dataset
     folder.mkdir(parents=True, exist_ok=True)
-    body = {k: v for k, v in r.items() if k != "outputs"} | {"tier": tier, "policies": {
+    body = {k: v for k, v in r.items() if k != "outputs"} | {"tier": tier, "plan": plan, "policies": {
         k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} for k, o in r["outputs"].items()}}
     (folder / f"{name}.json").write_text(json.dumps(_json(body), indent=1, ensure_ascii=False, allow_nan=False, default=str) + "\n",
                                          encoding="utf-8", newline="\n")

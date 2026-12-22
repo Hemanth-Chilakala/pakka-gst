@@ -96,7 +96,21 @@ versions of one bill. Intervals resample bills, not pages: 28 bills in S, all 84
 assumed (correlation 0.3), the half-widths for 84 bills grow from 3.6 to 5.9 points for coverage and from 1.2 to 1.8 points for the unsafe rate.
 
 **What the public sets cannot show.** Certifying a 2% limit with no unsafe accept at all takes 149 documents at 100% coverage and 247 at 60%. The S and M
-calibration parts of DUDE and CORD are smaller, so their thresholds will be labelled "not certified". Only the GST set has the 400 bills planned for this.
+calibration parts of DUDE and CORD are smaller, so their thresholds will be labelled "empirical, not certified". Only the GST set has the 400 bills planned for this.
+
+## Order of events
+
+The thresholds must be fixed before the calibration pages are looked at, and the test pages come last. Two recorded steps show that order.
+
+1. `python evaluate.py --freeze-plan --tier M` reads the fit split only and writes `evals/frozen_plan.json`: weights, ordered thresholds and bet sizes of every
+   system, settings, hashes of the prompts, the code, every split and the fit data, and the commit it was made from. It refuses if signals of any other page are
+   already stored, if the code has uncommitted changes, or if a plan exists. The file is then committed.
+2. `python evaluate.py` uses the weights and thresholds in that file. It stops if the code, a prompt, a setting, a split or the fit data has changed, or if the plan
+   recomputed from the fit data is another one. This runs on a laptop from the released cache.
+
+Three things may change after the freeze. The engines that run the model may, because every answer is stored under the hash of its request. The size planner may, because
+it makes no result. The code for tables and figures may, and the report names it. The file shows what the plan was made from. That no one looked at other pages earlier
+can only be shown by the commit history.
 
 ## When is an answer right?
 
