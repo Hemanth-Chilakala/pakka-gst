@@ -143,12 +143,20 @@ In both versions a sum that contradicts the amount blocks it, and an amount that
 - *STRICT:* the OCR engine shows the answer on the page.
 - *AGREE:* the same, but only for an answer that is itself printed (a name, number, date or phrase), not for yes/no, a count or a computed value.
 
+**GST bills: does a closer look replace a value?** *(Added on 22 December 2026, before any answer to the fit pages had arrived.)* The proof has one version here, but the crop
+re-read has two:
+
+- *KEEP:* the first reading always stays. Another value from the crop is only a suggestion for the reviewer.
+- *ADOPT:* the crop value replaces the first reading when the strict rule in SPEC section 3, step 5 allows it.
+
+ADOPT is the looser version. The same choice is used for the challenge set. On receipts and in DUDE a crop never replaces a value, so there is nothing to choose.
+
 **The choice.** It is made once per set, on the fit split only, as part of `--freeze-plan`:
 
 1. For each version, Pakka (with crop re-read) is fitted with the usual recipe and scored by cross-validation in five parts. All pages of one source document are in the same part.
 2. The pooled scores give the loosest threshold with at most 2% unsafe values among those accepted. Coverage is accepted values divided by all requested values, and
    0 if there is no such threshold.
-3. The looser version (LABEL or AGREE) is taken only if its coverage is at least 2 percentage points higher. Otherwise STRICT is taken.
+3. The looser version (LABEL, AGREE or ADOPT) is taken only if its coverage is at least 2 percentage points higher. Otherwise STRICT is taken.
 4. Both results and the choice are stored in `evals/frozen_plan.json` and shown in the report as a choice made on fit. All variants and ablations of Pakka use the chosen version.
    The baselines have no proof gate.
 
