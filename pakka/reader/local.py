@@ -10,6 +10,7 @@ Decoding is greedy. Every generated token keeps its log-prob and the five best a
 """
 from __future__ import annotations
 
+import gc
 import time
 from dataclasses import dataclass, field
 from functools import partial
@@ -81,20 +82,21 @@ class _Prefix:
 
 
 class _Record:
-    """Cache that keeps what the layers produce, on top of an optional prefix. Used for prefill."""
+    """Cache for one prefill. Keeps only what is new; the page it builds on is joined for one layer at a time, so there
+    is never a second copy of a whole page."""
 
     def __init__(self, layers: int, prefix: list | None = None):
-        self.kv = list(prefix) if prefix else [None] * layers
+        self.prefix, self.kv = prefix, [None] * layers
 
     def update(self, k, v, layer_idx, cache_kwargs=None):
-        old = self.kv[layer_idx]
-        if old is not None:
-            k, v = torch.cat([old[0], k], 2), torch.cat([old[1], v], 2)
         self.kv[layer_idx] = (k, v)
-        return k, v
+        if self.prefix is None:
+            return k, v
+        old = self.prefix[layer_idx]
+        return torch.cat([old[0], k], 2), torch.cat([old[1], v], 2)
 
     def get_seq_length(self, layer_idx: int = 0) -> int:
-        return 0 if self.kv[layer_idx] is None else self.kv[layer_idx][0].shape[2]
+        return 0 if self.prefix is None else self.prefix[layer_idx][0].shape[2]
 
 
 class LocalEngine:
@@ -164,7 +166,7 @@ class LocalEngine:
         return _Prefix(tuple(req.image_shas), ids, rec.kv, t2 - t0)
 
     def _text(self, prefix: _Prefix, ids: torch.Tensor):
-        """Run the text after the page. Returns the full key/values and the logits for the first answer token."""
+        """Run the text after the page. Returns its key/values (without the page) and the logits for the first answer token."""
         t0 = time.perf_counter()
         start, tail = prefix.ids.shape[1], ids[:, prefix.ids.shape[1]:]
         n = tail.shape[1]
@@ -207,18 +209,36 @@ class LocalEngine:
     def run(self, requests: Iterable[Request], load: Callable[[Request], Sequence[Image]] | None = None,
             stop: Callable[[], bool] = lambda: False) -> Iterator[dict]:
         """`load` fetches images only when a request is reached. `stop` is checked before a page is started:
-        rows in flight are finished, nothing new is begun."""
+        rows in flight are finished, nothing new is begun. If a GPU runs out of memory, the rows in flight start again
+        with one row less."""
         queue = list(requests)[::-1]
         self.total = int(self.kv_bytes / self.column_bytes)  # columns that fit in memory, over all rows
         self.short = PAGE_COLUMNS + min(ANSWER_COLUMNS, max((r.max_new_tokens for r in queue), default=0))
+        while queue:
+            rows: list[_Row] = []
+            self._reading = None
+            try:
+                yield from self._answer(queue, rows, load, stop)
+                return
+            except torch.OutOfMemoryError:
+                slots = self._slots(self.short)
+                if slots == 1:
+                    raise
+                self.total = self.total * (slots - 1) // slots
+                queue += [r.req for r in rows] + ([self._reading] if self._reading else [])
+                self.stats["out_of_memory"] = self.stats.get("out_of_memory", 0) + 1
+            gc.collect()
+            torch.cuda.empty_cache()
+            self.log(f"out of GPU memory with {slots} rows; going on with fewer")
+
+    def _answer(self, queue: list[Request], rows: list[_Row], load, stop) -> Iterator[dict]:
         slots = self._slots(self.short)
         self.log(f"{slots} rows of {self.short} columns, {slots * self.short * self.column_bytes / 1e9:.1f} GB of key/values")
         cache = SlotCache(slots, self.short, self.n_layers, self.heads, self.dim, self.dtype, self.devices)
-        rows: list[_Row] = []
         prefix: _Prefix | None = None
         while queue or rows:
             while queue and len(rows) < cache.slots and not stop():
-                req = queue.pop()
+                req = self._reading = queue.pop()
                 if load and not req.images:
                     req.images = list(load(req))
                 inputs = self._inputs(req.images, req.prompt)
@@ -233,15 +253,19 @@ class LocalEngine:
                     req.images = []
                 self._pick([row], logits)
                 if self._done(row):
+                    self._reading = None
                     yield self._record(row)
                     continue
                 need = max(r.length for r in (*rows, row)) + 1
                 if need > cache.columns and len(rows) + 1 > self._slots(need + GROW):
+                    self._reading = None
                     queue.append(req)  # it does not fit next to the rows in flight; its turn comes when one is done
                     break
                 self._make_room(cache, rows, row)
-                _place(cache, len(rows), kv, row.length)
+                _place(cache, len(rows), prefix.kv, cache.cursor - row.length)
+                _place(cache, len(rows), kv, cache.cursor - row.length + prefix.ids.shape[1])
                 rows.append(row)
+                self._reading = kv = None
             if not rows:
                 break
             if cache.cursor >= cache.columns:
@@ -319,10 +343,10 @@ class LocalEngine:
         self.stats["decode_tokens"] += n
 
 
-def _place(cache: SlotCache, slot: int, kv: list, length: int) -> None:
+def _place(cache: SlotCache, slot: int, kv: list, column: int) -> None:
     for layer, (k, v) in enumerate(kv):
-        cache.k[layer][slot, :, cache.cursor - length:cache.cursor] = k[0]
-        cache.v[layer][slot, :, cache.cursor - length:cache.cursor] = v[0]
+        cache.k[layer][slot, :, column:column + k.shape[2]] = k[0]
+        cache.v[layer][slot, :, column:column + v.shape[2]] = v[0]
 
 
 def _device_map(device: str):
@@ -339,8 +363,9 @@ def _device_map(device: str):
 def _free_gb(devices: set[torch.device]) -> float:
     """Memory left for key/values once the model is loaded."""
     if all(d.type == "cuda" for d in devices):
-        # the fullest GPU decides; prefilling a page needs about 2.5 GB more on each (vision states, page cache twice)
-        return max(1.0, min(torch.cuda.mem_get_info(d)[0] for d in devices) / 1e9 - 2.5) * len(devices) * 0.95
+        # the fullest GPU decides; reading a page needs up to about 1.5 GB more on it (first the vision states, then the
+        # page's own key/values and the attention over it)
+        return max(1.0, min(torch.cuda.mem_get_info(d)[0] for d in devices) / 1e9 - 2.2) * len(devices) * 0.95
     try:  # the weights are mapped from disk, so the system still counts them as available
         fields = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())
         return max(2.0, (int(fields["MemAvailable"].split()[0]) / 1e6 - 17) * 0.5)
