@@ -59,7 +59,7 @@ _PATTERNS = {
     "buyer": r"(buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
              r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|client(\s*(name|details))?|क्रेता|खरीदार|ग्राहक)" + _ABOUT,
     "consignee": r"consignee|ship(ped|ping|ment)?[\s\-]*(to|address|add\b\.?|details|location)(\s*party)?|des?patch(ed)?[\s\-]*to|dispatch(ed)?[\s\-]*to"
-                 r"|deliver(ed|y)?[\s\-]*(to|at|address|add\b\.?|location|point)|drop\s*(point|location)|unloading\s*(at|point)|notify\s*party",
+                 r"|deliver(ed|y)?[\s\-]*(to|at|address|add\b\.?|location|point)|drop\s*(point|location)|unloading\s*(at|point)|(notify|delivery|shipping|receiving|consignee)\s*party",
     "billing": r"billing\s*(address|details|name)",
     # "Original for Buyer" says who keeps this sheet, not whose details follow. Longer than "buyer", so it wins.
     "copy_mark": r"(original|duplicate|triplicate|quadruplicate|extra|office|(first|second|third|fourth|1st|2nd|3rd|4th)\s*copy)(\s*copy)?\s*[-:(]*\s*"

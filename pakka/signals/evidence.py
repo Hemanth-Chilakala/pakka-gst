@@ -273,13 +273,22 @@ def _keep_nearest(spots: list[Spot]) -> None:
 def _settle_bare_dates(spots: list[Spot], segs: Sequence[Seg]) -> None:
     """Many bills say only "Date" or "Dated", several times. "Invoice date" wins; else the one nearest the invoice number."""
     bare = [s for s in spots if s.score == OWN and s.label == "date"]
-    if any(s.label == "invoice_date" for s in spots):
+    anchors = [s.span_box(a, b) for s in segs for _, a, b in classify(s.text, frozenset({"invoice_no"}))]
+    if named := [s for s in spots if s.label == "invoice_date"]:
+        # "Date" in the bill's own head, and "Invoice Date" far from it, on a stamp or a second bill: neither wins by its label
+        def off(s): return min((_gap(s.label_box or s.value_box, a) for a in anchors), default=0.0)
+        nearest = min(map(off, named))
+        bare = [s for s in bare if off(s) >= nearest]
         keep = None
     else:
-        anchors = [s.span_box(a, b) for s in segs for _, a, b in classify(s.text, frozenset({"invoice_no"}))]
         if len({s.norm for s in bare}) < 2 or not anchors:
             return
-        keep = min(bare, key=lambda s: min(_gap(s.label_box or s.value_box, a) for a in anchors)).norm
+        def far(s): return min(_gap(s.label_box or s.value_box, a) for a in anchors)
+        first = min(bare, key=far)
+        level = {s.norm for s in bare if any(same_row(s.label_box or s.value_box, a) for a in anchors)}      # "Invoice No. | Dated" side by side
+        if level != {first.norm} and min(far(s) for s in bare if s.norm != first.norm) <= 1.5 * far(first):
+            return                                     # one above the number and one below it: nothing tells them apart
+        keep = first.norm
     for s in bare:
         if s.norm != keep:
             s.score = UNLABELLED
@@ -480,7 +489,7 @@ _BEFORE_NAME = {"for", "from", "by", "s", "to", "name", "messrs"}      # "For As
 
 _TITLE = frozenset("tax invoice bill of supply cash credit debit memo note retail original duplicate triplicate copy for recipient buyer transporter "
                    "supplier gst estimate quotation proforma pro forma challan delivery receipt voucher statement sales order e way eway computer "
-                   "generated कर बीजक चालान बिल इनवॉइस टैक्स मूल प्रति रसीद नकद".split())
+                   "generated export commercial interstate कर बीजक चालान बिल इनवॉइस टैक्स मूल प्रति रसीद नकद".split())
 
 
 def is_title(text: str) -> bool:

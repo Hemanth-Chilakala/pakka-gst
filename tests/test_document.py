@@ -163,7 +163,15 @@ BAD = [
     (dict(place_of_supply="36-Telangana", taxable_value="1000", igst="180", total="1180"), "Bill No: B-9\nGrand Total 500\nInvoice No: A-17\nPlace of Supply: 36-Telangana\n" + TAX + "Grand Total 1180", None, "place_of_supply taxable_value igst total"),
     (dict(NAME, supplier_gstin=S), f"East Supplies\nGSTIN: {T}\nBuyer: Kumar Stores\nGSTIN: {B}\n--- SECOND BILL ---\nSupplier: Asha Traders\nSupplier GSTIN: {S}", None, "supplier_name supplier_gstin"),
     (dict(NAME, supplier_gstin=S), f"East Supplies\nGSTIN: {T}\nBuyer: Kumar Stores\nGSTIN: {B}\nSupplier: Asha Traders\nSupplier GSTIN: {S}", None, "supplier_name supplier_gstin"),
+    # the reviewer's own scripts, run again
+    *[(dict(NAME, supplier_gstin=S, buyer_gstin=T), f"{NEW}\nBill To: Kumar Stores\n{h}: Kumar Stores Warehouse\nGSTIN: {T}", None, "buyer_gstin") for h in ("Delivery Party", "Shipping Party", "Receiving Party", "Previous Buyer", "End Customer", "Sub Buyer", "Goods Receiver")],
+    (dict(invoice_no="A-17"), "Invoice No: A-17\nInvoice No: XYZ", None, "invoice_no"),
+    (dict(invoice_date="05-Apr-2026"), "Date: 05/04/2026\nInvoice No: C-17\nDate: 09/04/2026", None, "invoice_date"),
     (NAME, f"East Supplies\nPattavarthi: {T}\nSupplier: Asha Traders", None, "supplier_name"),
+    # a label we do not know, also without a colon
+    *[(dict(invoice_no="A-17"), f"{u} MN/2451\nInvoice No: A-17", None, "invoice_no") for u in ("Nambar", "Yaadi No", "Bijak Kr", "ಸಂಖ್ಯೆ", "எண்")],
+    *[(dict(invoice_date="05/04/2026"), f"{u} 09/04/2026\nInvoice Date: 05/04/2026", None, "invoice_date") for u in ("Tarikh", "Miti", "ದಿನಾಂಕ")],
+    (dict(invoice_date="09/04/2026"), "Invoice No: C-17\nDate: 05/04/2026\nTransport: Road\nVehicle: TS09AB1234\nInvoice Date: 09/04/2026", None, "invoice_date"),
 ]
 FINE = [
     (SUM2, ROW.format("1180.00"), None, "total taxable_value igst"),
@@ -179,6 +187,10 @@ FINE = [
     *[(dict(invoice_no="A-17"), t + "\nInvoice No: A-17", None, "invoice_no") for t in ("Plot No. 12-B, Clock Tower Lane", "Voucher No: 881", "Vehicle No: TS09AB1234", "LUT ARN: AD270324001234X", "Token No. 45", "A/c No. 123456789012", "HSN: 8471",
                                                                                  "Udyam: UDYAM-MH-01-0001234", "Drug Lic. No.: 20B/1234", "Estd. 1987", "Shop 14, Market Road")],
     *[(dict(invoice_date="05/04/2026"), t + "\nInvoice Date: 05/04/2026", None, "invoice_date") for t in ("Due Date: 05/05/2026", "PO Date: 01/04/2026", "Valid till 31/03/2027", "Received on 07/04/2026", "Batch Exp: 01/04/2027")],
+    # an article with a number in its name, and a reference after the total, are no rivals
+    *[(dict(SUM, invoice_no="A-17"), f"Invoice No: A-17\n<table><tr><td>S.No</td><td>Description</td><td>HSN</td><td>Qty</td><td>Amount</td></tr><tr><td>1</td><td>{g}</td><td>8471</td><td>1</td><td>1000.00</td></tr></table>\n{TAX}Grand Total 1180",
+       None, "invoice_no total") for g in ("Bath Towel 30x60", "Wireless Router N300", "TMT Bar 12mm Fe550", "Tyre 145/80 R12", "Butter Biscuit 12x75g")],
+    *[(dict(SUM, invoice_no="A-17"), f"Invoice No: A-17\n{TAX}Grand Total 1180\n{t}", None, "invoice_no total") for t in ("Against PO 123", "Voucher No. 77")],
     *[(dict(place_of_supply="36-Telangana"), t, None, "place_of_supply") for t in ("Supply State: 36-Telangana", "POS 36-Telangana", "POS: 36 - Telangana", "State of Supply: 36-Telangana")],
     *[(dict(invoice_no="A-17", invoice_date="05/04/2026"), t, None, "invoice_no invoice_date") for t in ("Doc No.: A-17\nDoc Date: 05/04/2026", "<table><tr><td>Doc No</td><td>Doc Date</td></tr><tr><td>A-17</td><td>05/04/2026</td></tr></table>")],
     (dict(taxable_value="1000.00", igst="180.00", total="1180.00"), "<table><tr><td>Item</td><td>Qty</td><td>Rate</td><td>Taxable Value</td></tr><tr><td>Pens</td><td>10</td><td>100.00</td><td>1000.00</td></tr></table>\n"

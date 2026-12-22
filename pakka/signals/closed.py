@@ -65,6 +65,12 @@ _CURRENCIES = re.compile(r"\b(usd|eur|gbp|aed|sgd|cad|aud|nzd|jpy|cny|chf|hkd|np
 _PLACES = re.compile(r"\b(road|rd|street|st|lane|marg|nagar|colony|chowk|bazaa?r|market|mandi|building|bldg|floor|plot|shop|unit|near|opp|opposite|behind|beside|estate|area|phase|sector"
                      r"|block|gali|galli|path|vihar|enclave|layout|extn|extension|complex|tower|towers|dist|district|city|town|village|post|taluka?|tehsil|industrial|park|gate|station"
                      r"|house|apartments?|circle|cross|main|bagh|peth|pura?m?|ganj|wadi|khurd|india)\b|(रोड|मार्ग|नगर|कॉलोनी|चौक|बाजार|बाज़ार|मंडी|दुकान|प्लॉट|गली|विहार|जिला|भवन|सड़क)", re.I)
+# Numbers and dates that bills carry and that are neither the bill's number nor its date.
+REFERENCE = re.compile(r"\b(category|type|mode|status|grade|size|brand|make|colou?r|voucher|vch|lut|arn|bond|udyam|msme|cin|pan|tan|iec|esi|epf|pf|token|table|counter|cashier|user|operator|salesm[ae]n|executive|route|beat|area|project|site|job|indent|grn|gate\s*pass"
+                        r"|estimate|enquiry|inquiry|contract|agreement|tender|policy|warranty|model|engine|chassis|imei|meter|consumer|member(ship)?|loyalty|card|cheque|chq|utr|txn|transaction|upi|swift|micr|branch"
+                        r"|licen[cs]e|lic|drug|dl|fssai|seal|container|bilty|l\.?\s?r|r\.?\s?r|g\.?\s?r|consignment|docket|awb|tracking|driver|page|copy|sheet|line|item|hsn|sac|lot|batch|roll|bundle|packages?|jurisdiction|section|rule|act|form|iso"
+                        r"|validity|valid|period|expiry|exp|mfg|mfd|best\s+before|from|to|till|upto|until|received|receipt|paid|payment|delivered|supply|printed|print|checked|verified|approved|stamp|register(ed)?|established|estd|since)\b"
+                        r"|वाउचर|लाइसेंस|वाहन|पंजीकरण|भुगतान|प्राप्त", re.I)
 
 
 # ------------------------------------------------------------------------------------- pieces

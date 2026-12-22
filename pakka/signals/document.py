@@ -16,7 +16,7 @@ import re
 from typing import Sequence
 
 from ..rules import parse_date, state_in
-from .closed import _FURNITURE, _HEADERS, _PLACES, CONTACT, sure_text
+from .closed import _FURNITURE, _HEADERS, _PLACES, CONTACT, REFERENCE, sure_text
 from .evidence import _DATE, _ID, OWN, evidence, is_title
 from .labels import _PATTERNS, NUMBER_KEYS, PARTY_KEYS, classify, headings, same_column, same_row
 from .layout import Seg
@@ -34,7 +34,7 @@ _WEAK = {
     "delivery challan": r"((delivery|job\s*work|transport|des?patch|dispatch|outward|inward|returnable|non[\s\-]*returnable|material)\s*)*challan|delivery\s*(note|order|slip)|packing\s*(slip|list)"
                         r"|goods\s*(received?|receipt|return)\s*note|\bg\.?r\.?n\b|gate\s*pass|(डिलीवरी|डिलिवरी|सुपुर्दगी)\s*(चालान|नोट)|माल\s*(रसीद|चालान)",
     "purchase order": r"(purchase|sales?|work|job|service|supply)\s*order|order\s*(form|confirmation|acknowledge?ment|copy)|\bindent\b|(क्रय|खरीद|परचेज|कार्य|सेल्स|बिक्री)\s*(आदेश|ऑर्डर)",
-    "receipt voucher": r"((cash|bank)\s*)?(receipt|payment|refund|advance|journal|contra|credit|debit|petty\s*cash)\s*voucher|(payment|money|advance|deposit)\s*receipt|(payment|remittance)\s*advice"
+    "receipt voucher": r"((cash|bank|advance)\s*)?(receipt|payment|refund|advance|journal|contra|credit|debit|petty\s*cash)\s*voucher|(payment|money|advance|deposit)\s*receipt|(payment|remittance)\s*advice"
                        r"|(रसीद|भुगतान|प्राप्ति|अग्रिम|रिफंड|जमा)\s*वाउचर|(भुगतान|अग्रिम|प्राप्ति)\s*(की\s*)?रसीद",
     "statement": r"((customer|party|vendor|supplier|monthly|outstanding)\s*)?((account\s*)?statement(\s*of\s*accounts?)?|ledger(\s*(account|statement|extract))?)|account\s*summary|खाता\s*(विवरण|बही|सारांश)|लेजर(\s*खाता)?",
     "cancelled bill": r"cancell?ed(\s*(tax\s*)?(invoice|bill|copy))?|void|रद्द(\s*(बिल|किया\s*गया))?",
@@ -129,11 +129,12 @@ def other_document(segs: Sequence[Seg], beside: Sequence[Seg] = ()) -> str | Non
             continue                                    # a line of goods, a sum, or a cell of the bill's own data
         free = strong or not (titled or numbered) or i < head and (not titled or bool(titles) and i <= titles[0] + 2)
         rest = re.sub(r"\b(section|sec|rule)\b\.?\s*\d+[\d()A-Za-z]*", " ", _KIND.sub(" ", _no_copy(text)), flags=re.I)
-        if _CUM.search(rest) and (_BILL.search(rest) or not strong and titled):
+        near = " ".join(t for t in texts[max(0, i - 1):i + 2] if len(t.split()) <= 6)      # the title may be wrapped
+        if _CUM.search(near) and _BILL.search(near) and not strong or _CUM.search(rest) and (_BILL.search(rest) or not strong and titled):
             continue                                    # "Tax Invoice cum Delivery Challan"
         both = _BILL.sub(" ", rest)
-        if not strong and _BILL.search(rest) and re.search(r"/|&|\band\b", rest):
-            continue                                    # "Invoice / Delivery Challan" is one form for both
+        if kind == "delivery challan" and re.search(r"[a-z]\W*(/|&|\band\b)", rest, re.I) and _BILL.search(rest) and not re.search(r"[\u0900-\u097f]", text):
+            continue                                    # "Invoice / Delivery Challan" is one form for both; "कर चालान / Delivery Challan" is one title in two languages
         alone = not re.search(r"[^\W\d_]{2,}|\d", _AROUND.sub(" ", both))
         if free and alone and not re.search(r"[:]\s*$", text):
             return kind
@@ -158,24 +159,29 @@ def second_document(segs: Sequence[Seg], sure: float = 0.0) -> bool:
 
 # ------------------------------------------------------------------------------------- labels that nobody knows
 _NAMED = re.compile(r"(\b(no|num|number|nr|id|ref|code|sl|serial)\b\.?|#|नं\.?|नंबर|संख्या|सं\.?|क्र\.?|क्रमांक)\W*$", re.I)
-_DATED = re.compile(r"(\b(date|dt|on|dated)\b\.?|दिनांक|तारीख|तिथि)\W*$", re.I)
 _FOREIGN = re.compile(r"[^\W\d_a-zA-Z\u0900-\u097f\u00c0-\u024f]")
-# Numbers and dates that bills carry and that are neither the bill's number nor its date.
-_REFERENCE = re.compile(r"\b(category|type|mode|status|grade|size|brand|make|colou?r|voucher|vch|lut|arn|bond|udyam|msme|cin|pan|tan|iec|esi|epf|pf|token|table|counter|cashier|user|operator|salesm[ae]n|executive|route|beat|area|project|site|job|indent|grn|gate\s*pass"
-                        r"|estimate|enquiry|inquiry|contract|agreement|tender|policy|warranty|model|engine|chassis|imei|meter|consumer|member(ship)?|loyalty|card|cheque|chq|utr|txn|transaction|upi|swift|micr|branch"
-                        r"|licen[cs]e|lic|drug|dl|fssai|seal|container|bilty|l\.?\s?r|r\.?\s?r|g\.?\s?r|consignment|docket|awb|tracking|driver|page|copy|sheet|line|item|hsn|sac|lot|batch|roll|bundle|packages?|jurisdiction|section|rule|act|form|iso"
-                        r"|validity|valid|period|expiry|exp|mfg|mfd|best\s+before|from|to|till|upto|until|received|receipt|paid|payment|delivered|supply|printed|print|checked|verified|approved|stamp|register(ed)?|established|estd|since)\b"
-                        r"|वाउचर|लाइसेंस|वाहन|पंजीकरण|भुगतान|प्राप्त", re.I)
 
 
-def _unknown_label(text: str, kind: str, keyed: bool) -> bool:
+_COLUMN = re.compile(r"\b(item|particulars|description|product|goods|hsn|sac|qty|quantity|unit|uom|rate|price|mrp|disc|batch|amount|amt|value|gst|tax)\b|विवरण|मात्रा|दर|राशि|एचएसएन", re.I)
+
+
+def _goods(segs: Sequence[Seg]) -> tuple[float, float]:
+    """From the header of the goods to the first sum below them. A name with a number there is an article: "Wireless Router N300"."""
+    rows = [s.box[1] for s in segs if _COLUMN.search(s.text) and not re.search(r"\d", s.text)
+            and len({m[0].casefold() for t in segs if t.table == s.table and same_row(t.box, s.box) for m in _COLUMN.finditer(t.text)}) >= 3]
+    top = min(rows, default=float("inf"))
+    sums = [s.box[1] for s in segs if s.box[1] > top and s.box[1] not in rows and classify(s.text, frozenset({"taxable", "subtotal", "cgst", "sgst", "igst", "total", "words"}))]
+    return top, min(sums, default=float("inf"))
+
+
+def _unknown_label(text: str, kind: str, token: str, article: bool) -> bool:
     """This text stands before a number or date like a label does, and it is none that we know."""
     text = text.strip()
-    if not re.search(r"[^\W\d_]", text) or len(text.split()) > 6 or classify(text, frozenset(_PATTERNS)) or CONTACT.search(text) or _REFERENCE.search(text) or _FURNITURE.match(text) or is_title(text):
+    if not any(c.isalpha() for c in text) or len(text.split()) > 6 or classify(text, frozenset(_PATTERNS)) or CONTACT.search(text) or REFERENCE.search(text) or _FURNITURE.match(text) or is_title(text):
         return False
-    if _FOREIGN.search(text):
+    if _FOREIGN.search(text) or kind == "date" or text.endswith((":", ":-", "#")) or _NAMED.search(text):
         return True
-    return keyed and text.endswith((":", ":-", "#")) or bool((_NAMED if kind == "id" else _DATED).search(text))
+    return not article and len(text.split()) <= 3 and not re.fullmatch(r"\d+[xX*]\d+\w*", token) and bool(re.search(r"[A-Za-z].*\d|\d.*[/\-]", token) and len(re.sub(r"\D", "", token)) >= 3)      # "Nambar MN/24-25/9684"
 
 
 def strangers(field: str, value: str, segs: Sequence[Seg], known: str = "") -> str | None:
@@ -183,23 +189,29 @@ def strangers(field: str, value: str, segs: Sequence[Seg], known: str = "") -> s
     kind = FIELD_TYPE[field]
     if kind not in ("id", "date"):
         return None
-    want = normalise(field, value)
+    want, goods = normalise(field, value), _goods(segs)
+    for s in segs if kind == "id" else ():              # the same label again, with something that has no digits: "Invoice No: XYZ"
+        for key, _, b in classify(s.text, frozenset({"invoice_no"})):
+            if (m := re.match(r"\s*[:#=]\s*([^\W\d_]{2,})\s*$", s.text[b:])) and _squeeze(m[1]) not in _squeeze(value) and (s.words is None or min((s.words[i].conf for i in set(s.src) if i >= 0), default=0) >= 80):
+                return s.text
     for s in segs:
         for m in (_ID if kind == "id" else _DATE).finditer(s.text):
             token = m[0]
             if normalise(field, token) == want or _squeeze(token) in _squeeze(value) or _squeeze(value) in _squeeze(token):
                 continue
-            if kind == "date" and parse_date(token) is None or kind == "id" and (len(re.sub(r"\W", "", token)) < 3 or _DATE.search(s.text[max(0, m.start() - 6):m.end() + 6]) or re.fullmatch(r"\d[\d,]*\.\d\d", token)):
+            if kind == "date" and parse_date(token) is None or kind == "id" and (len(re.sub(r"\W", "", token)) < 3 or any(d.start() <= m.start() and m.end() <= d.end() and parse_date(d[0]) for d in _DATE.finditer(s.text)) or re.fullmatch(r"\d[\d,]*\.\d\d", token)):
                 continue
             if s.words is not None and min((s.words[i].conf for i in s.src[m.start():m.end()] if i >= 0), default=0) < 80 or _squeeze(token) in known:
                 continue
-            if kind == "id" and (_PLACES.search(s.text) or state_in(s.text)[1]):       # "Plot No. 12-B, Clock Tower Lane"
+            if kind == "id" and (_PLACES.search(s.text) or state_in(s.text.casefold())[1]):       # "Plot No. 12-B, Clock Tower Lane"
                 continue
-            label = s.text[:m.start()]
+            label, article = s.text[:m.start()], goods[0] < s.box[1] < goods[1]
+            if kind == "id" and re.match(r"[\d,.]+/-", s.text[m.start():]) or re.search(r"(₹|\brs\.?|\binr)\s*$", label, re.I):
+                continue                                # money
             if s.words is not None and re.search(r"\w", label) and min((s.words[i].conf for i in s.src[:m.start()] if i >= 0), default=0) < 80:
                 continue
             if re.search(r"\w", label):
-                if _unknown_label(re.split(r"[|;]|\s{3,}", label)[-1], kind, True):
+                if _unknown_label(re.split(r"[|;]|\s{3,}", label)[-1], kind, token, article):
                     return s.text
                 continue
             if re.search(r"\w", s.text[m.end():]) or s.table is not None and sum(t.table == s.table and same_row(t.box, s.box) for t in segs) > 4:
@@ -209,7 +221,7 @@ def strangers(field: str, value: str, segs: Sequence[Seg], known: str = "") -> s
             above = [t for t in segs if t is not s and t.table == s.table and same_column(t.box, s.box) and -0.4 * line <= s.box[1] - t.box[3] < (0.5 if s.words is None else 1.5 * line)]
             for t in (max(left, key=lambda t: t.box[2], default=None), max(above, key=lambda t: t.box[3], default=None)):
                 if t is not None and (t.words is None or min((t.words[i].conf for i in set(t.src) if i >= 0), default=0) >= 80) \
-                        and not re.search(r"\d", t.text) and _unknown_label(t.text, kind, True):
+                        and not re.search(r"\d", t.text) and _unknown_label(t.text, kind, token, article):
                     return f"{t.text} {s.text}"
     return None
 

@@ -41,6 +41,13 @@ _GOODS = re.compile(r"\W*(materials?|goods|products?|supplies|suppliers?|distrib
 REACH = 14                 # lines between a GSTIN and its party's name
 
 
+def _odd_head(before: str) -> str | None:
+    """A word in front of a heading that changes whose it is."""
+    rest = re.sub(r"\b(name|address|details?|particulars|info\w*|and|&|of|the|our|to|gst|gstin|no|state|code|tax|invoice|bill|original|for|m/s|messrs)\b|के|का|की|नाम|पता|विवरण", " ", before, flags=re.I)
+    word = re.search(r"[^\W\d_]{3,}[^|:/,]*$", rest) if not re.search(r"[|:]\s*$|\d", before) else None
+    return word[0].strip() or None if word else None
+
+
 def _neutral(text: str) -> bool:
     """A line that belongs to the party above it, or to nobody."""
     if not re.search(r"\w", text) or is_title(text) or classify(text, frozenset({"copy_mark", "tagline"})) or _FURNITURE.match(text):
@@ -147,6 +154,8 @@ def owner(spot: Spot, name: str | None, segs: Sequence[Seg]) -> tuple[str | None
             return None, s.text
         heads = headings(s)
         if heads and id(s) not in firms:
+            if odd := _odd_head(s.text[:heads[0].span[0]]):
+                return None, odd                        # "Delivery Party:", "Previous Buyer:" name somebody else
             if len({h.role for h in heads}) > 1:
                 return _role(spot.label), s.text        # several headings side by side: by position or order
             extra = unknown[1:] if len(unknown) == 2 and (_other_script(unknown[0].text, unknown[1].text) or _wraps(unknown[1].text, unknown[0].text)) else unknown

@@ -25,7 +25,7 @@ from decimal import Decimal
 from typing import Mapping, Sequence
 
 from ..rules import parse_amount
-from .closed import _CURRENCIES, _FURNITURE, _RATE, CONTACT, address_like
+from .closed import _CURRENCIES, _FURNITURE, _RATE, CONTACT, REFERENCE, address_like
 from .evidence import _DATE, AMOUNT, OWN, amount_label, evidence, signed
 from .labels import AMOUNT_KEYS, NUMBER_KEYS, classify, same_column, same_row
 from .layout import Seg
@@ -113,6 +113,8 @@ def _number_line(f: Figure) -> bool:
     """A reference, a phone number, an address or a page number: a figure, but no money."""
     if re.search(r"₹|\brs\b|\binr\b|\d,\d|\d\.\d\d$", f.text, re.I):
         return False
+    if (m := re.search(r"\b(no|number|ref|po|p\.o|order|challan|invoice|bill|voucher)\b\W*$", f.label, re.I)) and (REFERENCE.search(f.label) or m[1].lower() not in ("no", "number", "bill", "invoice")):
+        return True                                    # "Against PO 123", "Voucher No. 77"
     return bool(classify(f.label, NUMBER_KEYS) or CONTACT.search(f.label) or _FURNITURE.match(f.text) or address_like(re.sub(r"\d", "", f.label)))
 
 
