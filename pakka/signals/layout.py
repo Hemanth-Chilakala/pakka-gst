@@ -29,6 +29,7 @@ class Seg:
     box: Box
     src: list[int]                    # per character: offset in the transcript, or index of the OCR word
     words: Sequence[Word] | None = field(default=None, repr=False)
+    table: int | None = None          # which table of the transcript; a column header names only its own table
 
     def span_box(self, a: int, b: int) -> Box:
         """Position of characters a..b: exact for OCR words, the whole cell for a transcript."""
@@ -84,6 +85,7 @@ _BREAKS = {"br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol
 class _Builder:
     def __init__(self, raw: str):
         self.raw, self.segs = raw, []
+        self.tables, self.pipes_end = 0, -1.0      # how many tables so far, and where the last Markdown row ended
         self.y = 0.0
         self.table: dict | None = None     # {"col", "busy": {col: rows left}, "bottom"}
         self.cell: dict | None = None
@@ -106,7 +108,7 @@ class _Builder:
             y = self.cell["y"]
             self.cell["y"] = y + 1
             self.table["bottom"] = max(self.table["bottom"], y + 1)
-            self.segs.append(Seg(text, (self.cell["x0"], y, self.cell["x1"], y + 1), src))
+            self.segs.append(Seg(text, (self.cell["x0"], y, self.cell["x1"], y + 1), src, table=self.tables))
         else:
             self.segs.append(Seg(text, (0.0, self.y, _WIDE, self.y + 1), src))
             self.y += 1
@@ -125,17 +127,19 @@ class _Builder:
         if re.fullmatch(r"[\s|:\-]+", self.raw[start:end]):
             return
         bars = [i for i in range(start, end) if self.raw[i] == "|"]
+        self.tables += self.y != self.pipes_end      # rows without anything between them are one table
         self.table = {"bottom": self.y}
         for col, (a, b) in enumerate(zip(bars, bars[1:] + ([end] if self.raw[bars[-1] + 1:end].strip() else []))):
             self.cell = {"x0": col * 100.0, "x1": col * 100.0 + 99, "y": self.y}
             self.emit(a + 1, b)
-        self.y = self.table["bottom"]
+        self.y = self.pipes_end = self.table["bottom"]
         self.table = self.cell = None
 
     def tag(self, closing: bool, name: str, attrs: str) -> None:
         if name == "table":
             if not closing and self.table is None:
                 self.table = {"col": 0, "busy": {}, "bottom": self.y}
+                self.tables += 1
             elif closing and self.table is not None:
                 self.y, self.table, self.cell = self.table["bottom"], None, None
         elif self.table is not None and name == "tr" and not closing:

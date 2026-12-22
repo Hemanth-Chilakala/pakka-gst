@@ -7,7 +7,7 @@ from typing import Sequence
 
 from ..rules import Adjustment, Evidence as RuleContext, parse_amount
 from .evidence import AMOUNT, amount_label, signed
-from .labels import AMOUNT_KEYS, classify, same_row
+from .labels import AMOUNT_KEYS, above_label, classify, same_row
 from .layout import Seg
 
 _PERCENT = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,3})?)\s?%")
@@ -79,11 +79,20 @@ def _rate(segs: Sequence[Seg], seg: Seg) -> Decimal | None:
     return single[0][0] if len(single) == 1 else None
 
 
+def _row_text(segs: Sequence[Seg], seg: Seg) -> str:
+    return " | ".join(s.text for s in segs if s.table == seg.table and same_row(s.box, seg.box))
+
+
+def _goods(segs: Sequence[Seg], seg: Seg) -> bool:
+    """A table row with a code, a quantity and a price as well as an amount."""
+    return seg.table is not None and sum(bool(re.fullmatch(r"[\d.,]+", c)) for c in _row_text(segs, seg).split(" | ")) >= 3
+
+
 def rule_context(segs: Sequence[Seg]) -> RuleContext:
     lines: dict[tuple, list[tuple[Decimal, Seg]]] = {}
     found: dict[tuple, tuple[str, Decimal, bool, float, bool]] = {}      # adjustments, each printed charge once
     columns, rates, base_at = set(), set(), None
-    unread = False
+    unread, used = [], set()                            # charges without an amount beside them; labels that have one
     for seg in segs:
         for m in AMOUNT.finditer(seg.text):
             start, _, sign = signed(seg.text, m)
@@ -91,8 +100,16 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
             if value is None:
                 continue
             key, hit, strong = amount_label(segs, seg, m.start(1), seg.span_box(*m.span(1)))
+            if strong and key in _SIGN and _goods(segs, seg):
+                key, strong = "amount", False           # "Loading | 996719 | 1 | 2,133.00" is a service sold, not a charge on top
+                hit = above_label(segs, seg, seg.span_box(*m.span(1)), AMOUNT_KEYS)
+                if not hit or hit[0] not in ("amount", "taxable"):
+                    continue
+                key = hit[0]
             if strong and key == "taxable" and base_at is None:
                 base_at = seg.box[1]
+            if strong and hit:
+                used.add(hit[1])
             if strong and key in (*_SIGN, "round_off") and value:
                 less = sign < 0 or bool(re.search(r"\bless\b", seg.text, re.I))
                 explicit = bool(re.search(r"\b(add|less)\b|\(\s*[-+]\s*\)", seg.text, re.I)) and key != "round_off"
@@ -101,7 +118,7 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
                 # A cess or round-off repeated in a table and a summary is one amount. So is a charge with the same name.
                 name = key if key in ("cess", "round_off") else re.sub(r"\W", "", hit[2]).casefold()
                 found.setdefault((name, value), (key, amount, bare, seg.box[1], explicit))
-            elif not strong and hit and key in _SIGN and value:
+            elif not strong and hit and key in _SIGN and value and seg.table is not None:
                 columns.add(key)
             elif not strong and key in ("taxable", "amount") and hit:
                 lines.setdefault((key != "taxable", hit[1]), []).append((value, seg))
@@ -111,7 +128,7 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
             tail = seg.text[labels[0][2]:].strip(" :-.")
             named = labels[0][1] <= 6 and (len(tail) <= 3 or re.search(r"unclear|illegible|\?|\ufffd|_{2,}|\.{3,}", tail, re.I))
             if named and not any(AMOUNT.search(s.text) or classify(s.text, AMOUNT_KEYS) for s in row):
-                unread = True                           # a charge is printed, but its amount was not read
+                unread.append(seg.span_box(*labels[0][1:]))
         if {k for k, _, _ in labels} & {"cgst", "sgst", "igst"}:
             r = _rate(segs, seg) if _PERCENT.search(seg.text) else None
             if r is None and (m := _PERCENT.fullmatch(_next_cell(segs, seg).strip(" @()"))):
@@ -122,15 +139,17 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
     if lines:                                           # the first item table; prefer a "taxable" column
         first = min(lines, key=lambda k: (k[0], k[1][1]))
         items, named = lines[first], not first[0]
+        if not re.search(r"[^\W\d_]{2,}|\d\s*%", _row_text(segs, items[-1][1])):
+            items = items[:-1]                          # the sum below the lines: no goods and no rate in that row
         amounts = tuple(v for v, _ in items)
         each = [_rate(segs, s) for _, s in items]
-        if all(r is not None for r in each):
+        if each and all(r is not None for r in each):
             line_rates, complete = tuple(each), True
         rates |= {r for r in each if r is not None}
     kinds = {k for k, *_ in found.values()}
     return RuleContext(
         line_amounts=amounts, line_rates=line_rates, printed_rates=tuple(sorted(rates)), lines_taxable=named, rates_complete=complete,
         adjustments=tuple(Adjustment(v, k, None if base_at is None else y > base_at, bare, add) for k, v, bare, y, add in found.values()),
-        unknown_charges=unread or bool(columns & {"charge", "cess"} - kinds), line_discounts="discount" in columns,
+        unknown_charges=any(b not in used for b in unread) or bool(columns & {"charge", "cess"} - kinds), line_discounts="discount" in columns,
         tax_inclusive=any(_INCLUSIVE.search(s.text) for s in segs), nil_rated=any(_NIL.search(s.text) for s in segs),
         reverse_charge=_reverse_charge(segs), composition=_stated(_COMPOSITION, segs), special_supply=_stated(_SPECIAL, segs))

@@ -17,9 +17,9 @@ _PATTERNS = {
     # amounts
     "taxable": r"(total\s*)?taxable(\s*(value|amount|amt))?|assessable\s*value|(amount|total|value)\s*before\s*tax|कर\s*योग्य(\s*(मूल्य|राशि))?",
     "subtotal": r"sub[\s\-]*total|gross\s*(total|amount|amt|value)|सकल\s*(राशि|योग)|उप\s*योग",
-    "cgst": r"(add\s*:?\s*)?c\.?\s?gst(\s*(amount|amt))?|central\s*(gst|tax)(\s*amount)?|सीजीएसटी|केंद्रीय\s*कर|केन्द्रीय\s*कर",
-    "sgst": r"(add\s*:?\s*)?(s|ut)\.?\s?gst(\s*/\s*utgst)?(\s*(amount|amt))?|state\s*(gst|tax)(\s*amount)?|एसजीएसटी|राज्य\s*कर",
-    "igst": r"(add\s*:?\s*)?i\.?\s?gst(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी|एकीकृत\s*कर",
+    "cgst": r"(add\s*:?\s*|total\s*)?c\.?\s?gst(\s*(amount|amt))?|central\s*(gst|tax)(\s*amount)?|सीजीएसटी|केंद्रीय\s*कर|केन्द्रीय\s*कर",
+    "sgst": r"(add\s*:?\s*|total\s*)?(s|ut)\.?\s?gst(\s*/\s*utgst)?(\s*(amount|amt))?|state\s*(gst|tax)(\s*amount)?|एसजीएसटी|राज्य\s*कर",
+    "igst": r"(add\s*:?\s*|total\s*)?i\.?\s?gst(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी|एकीकृत\s*कर",
     "total_tax": r"total\s*(gst|tax)(\s*(amount|amt))?|tax\s*(amount|amt|total)|gst\s*(amount|amt|total)|कुल\s*(जीएसटी|कर(?!\s*योग्य))",
     "cess": r"(gst\s*)?(compensation\s*)?cess",
     "charge": r"freight|packing|forwarding|transport(ation)?\s*charges?|loading|insurance|handling|courier|delivery\s*charges?"
@@ -29,18 +29,18 @@ _PATTERNS = {
     "total": r"grand\s*total|total\s*(invoice\s*)?(amount|amt|value|payable|due)?(\s*(after|incl\w*|with)\s*(of\s*)?(tax|gst))?"
              r"|(invoice|bill)\s*(total|value|amount|amt)|(amount|amt)\s*(payable|due)|net\s*(amount|amt|payable|total)"
              r"|amount\s*after\s*tax|कुल(\s*(राशि|योग))?|महायोग|(कुल\s*)?(देय|भुगतान\s*योग्य)\s*(राशि|रकम)",
-    "not_amount": r"(total\s*)?(qty|quantity|items?|pcs|nos)\b|amount\s*paid|paid|advance|received|balance|previous|opening|saved"
+    "not_amount": r"(total\s*(of\s*)?)?(qty|quantity)\b|total\s*(of\s*)?(items?|pcs|nos)\b|amount\s*paid|paid|advance|received|balance|previous|opening|saved"
                   r"|savings|mrp|hsn(/sac)?|\bsac\b|(पिछला|कुल|शेष|बाकी)?\s*(बकाया|शेष\s*राशि|बाकी)|अग्रिम|मात्रा",
-    "rate": r"\brate\b|\bprice\b|gst\s*%|tax\s*%|\brate\s*%",
-    "amount": r"\bamount\b|\bamt\b|\bvalue\b|राशि",
+    "rate": r"\brate\b|\bprice\b|gst\s*%|tax\s*%|\brate\s*%|(?<!\S)दर(?!\S)",
+    "amount": r"\bamount\b|\bamt\b|\bvalue\b|राशि|रकम",
     # numbers and dates
     "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(number|num|no|n०|#|id)\b\.?|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
-                  r"|(बिल|इनवॉइस|चालान)\s*(नंबर|नं|संख्या|सं)\.?",
+                  r"|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?",
     "other_no": r"(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
                 r"|reference|ref|vehicle|truck|a/?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
                 r"|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
-    "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
+    "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
     "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
                   r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|due\s*by"
@@ -50,7 +50,7 @@ _PATTERNS = {
     "tax_words": r"tax\s*(amount)?\s*\(?\s*in\s*words\s*\)?",
     # parties
     "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(no|number|reg\w*\s*no)\b\.?|जीएसटीआईएन",
-    "seller": r"seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:|विक्रेता|आपूर्तिकर्ता",
+    "seller": r"seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:(?!.{0,60}\bto\s*:)|विक्रेता|आपूर्तिकर्ता",
     "buyer": r"buyer|(bill(ed)?|invoiced?|sold|sale|issued|supplied)\s*to|customer|recipient|purchaser|(purchased|ordered|bought)\s*by"
              r"|purchasing\s*(entity|party|company|firm|dealer)|m/s\s*:|party(\s*name|\s*details)?|receiver|क्रेता|खरीदार|ग्राहक",
     "consignee": r"consignee|ship(ped|ping)?\s*(to|address|details)|dispatch(ed)?\s*to|deliver(ed|y)?\s*(to|at|address)",
@@ -60,6 +60,7 @@ _PATTERNS = {
                  r"(for|to)?\s*(the\s+)?(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)"
                  r"|(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)('?s)?\s*'?\s*copy"
                  r"|copy\s*(for|to|of)\s*(the\s+)?(buyer|recipient|customer|receiver|consignee|purchaser|transporter|supplier|seller|consignor|vendor)",
+    "tagline": r"(थोक|फुटकर|खुदरा|रिटेल|होलसेल)[^|,:]{0,30}विक्रेता|(whole\s*sale|retail)\w*\W+((and|&)\s*)?((whole\s*sale|retail)\w*\s*)?(seller|supplier|vendor)s?",
     "addressee": r"^\s*m/s\b\.?",
     "third_party": r"transporter(\s*(name|details|id))?|transport\s*(details|name|gst\w*|id)|e[\s\-]*commerce(\s*operator)?|agent|broker|job\s*worker"
                    r"|(warehouse|carrier|courier|logistics|principal|branch|godown)\s*(details|address|name)|dispatch(ed)?\s*from",
@@ -135,7 +136,7 @@ _FIGURE = re.compile(r"(?<![\d.,])\d[\d,]*(\.\d+)?(?![\d.,]|\s?%)")
 def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *, reach: float | None = None):
     """Column header above the value: skips figures, stops at the first other text. (key, box, printed label) or None."""
     column = [s for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
-              and same_column(s.box, box) and s.box[2] - s.box[0] < _too_wide(seg)]
+              and same_column(s.box, box) and s.box[2] - s.box[0] < _too_wide(seg) and s.table == seg.table]
     generic = None
     for s in sorted(column, key=lambda s: -s.box[3]):
         if reach is not None and box[1] - s.box[3] > reach:
