@@ -1,0 +1,149 @@
+"""Which printed label does a value belong to?
+
+`classify` names the label inside a piece of text; `label_of` looks at the text before the value, the
+segments to its left, and the column header or heading above it.
+"""
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+from typing import Sequence
+
+from .layout import Box, Seg
+
+# label key -> what may be printed. When two overlap, the longer text wins.
+_PATTERNS = {
+    # amounts
+    "taxable": r"(total\s*)?taxable(\s*(value|amount|amt))?|assessable\s*value|(amount|total|value)\s*before\s*tax|कर\s*योग्य(\s*(मूल्य|राशि))?",
+    "subtotal": r"sub[\s\-]*total",
+    "cgst": r"(add\s*:?\s*)?c\.?\s?gst(\s*(amount|amt))?|central\s*(gst|tax)(\s*amount)?|सीजीएसटी",
+    "sgst": r"(add\s*:?\s*)?(s|ut)\.?\s?gst(\s*/\s*utgst)?(\s*(amount|amt))?|state\s*(gst|tax)(\s*amount)?|एसजीएसटी",
+    "igst": r"(add\s*:?\s*)?i\.?\s?gst(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी",
+    "total_tax": r"total\s*(gst|tax)(\s*(amount|amt))?|tax\s*(amount|amt|total)|gst\s*(amount|amt|total)",
+    "cess": r"(gst\s*)?(compensation\s*)?cess",
+    "charge": r"freight|packing|forwarding|transport(ation)?\s*charges?|loading|insurance|handling|courier|delivery\s*charges?"
+              r"|other\s*charges|\btcs\b|\btds\b|भाड़ा",
+    "discount": r"(less\s*:?\s*)?(trade\s*|cash\s*)?discount|rebate|छूट",
+    "round_off": r"round(ed|ing)?[\s\-]*off|rounding",
+    "total": r"grand\s*total|total\s*(invoice\s*)?(amount|amt|value|payable|due)?(\s*(after|incl\w*|with)\s*(of\s*)?(tax|gst))?"
+             r"|(invoice|bill)\s*(total|value|amount|amt)|(amount|amt)\s*(payable|due)|net\s*(amount|amt|payable|total)"
+             r"|amount\s*after\s*tax|कुल(\s*(राशि|योग))?",
+    "not_amount": r"(total\s*)?(qty|quantity|items?|pcs|nos)\b|amount\s*paid|paid|advance|received|balance|previous|opening|saved"
+                  r"|savings|mrp|hsn(/sac)?|\bsac\b",
+    "rate": r"\brate\b|\bprice\b|gst\s*%|tax\s*%|\brate\s*%",
+    "amount": r"\bamount\b|\bamt\b|\bvalue\b|राशि",
+    # numbers and dates
+    "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(number|num|no|n०|#|id)\b\.?|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
+                  r"|(बिल|इनवॉइस|चालान)\s*(नंबर|नं|संख्या|सं)\.?",
+    "other_no": r"(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
+                r"|reference|ref|vehicle|truck|a/?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
+                r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
+                r"|\bpan\b|\birn\b|\bpin(\s*code)?\b|buyer'?s?\s*order\s*(no\.?)?",
+    "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
+    "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
+    "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
+                  r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|due\s*by",
+    "place_of_supply": r"place\s*of\s*supply|(state\s*of\s*supply)|आपूर्ति\s*(का\s*)?स्थान",
+    "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",
+    "tax_words": r"tax\s*(amount)?\s*\(?\s*in\s*words\s*\)?",
+    # parties
+    "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(no|number|reg\w*\s*no)\b\.?|जीएसटीआईएन",
+    "seller": r"seller|supplier|sold\s*by|vendor|consignor|from\s*:|विक्रेता|आपूर्तिकर्ता",
+    "buyer": r"buyer|bill(ed)?\s*to|invoice\s*to|sold\s*to|customer|recipient|purchaser|m/s\s*:|party(\s*name|\s*details)?|receiver|क्रेता|खरीदार|ग्राहक",
+    "consignee": r"consignee|ship(ped)?\s*to|deliver(ed|y)?\s*(to|at|address)",
+    "third_party": r"transporter|e[\s\-]*commerce|agent|broker|job\s*worker",
+}
+_COMPILED = {k: re.compile(p, re.I) for k, p in _PATTERNS.items()}
+AMOUNT_KEYS = frozenset({"taxable", "subtotal", "cgst", "sgst", "igst", "total_tax", "cess", "charge", "discount",
+                         "round_off", "total", "not_amount", "rate", "amount"})
+NUMBER_KEYS = frozenset({"invoice_no", "other_no", "gstin", "invoice_date", "date", "other_date", "place_of_supply"})
+DATE_KEYS = frozenset({"invoice_date", "date", "other_date", "invoice_no", "other_no", "gstin", "place_of_supply"})
+PARTY_KEYS = frozenset({"seller", "buyer", "consignee", "third_party"})
+
+
+@lru_cache(maxsize=20_000)
+def _matches(text: str) -> tuple[tuple[str, int, int], ...]:
+    found = []
+    for key, rx in _COMPILED.items():
+        for m in rx.finditer(text):
+            a, b = m.span()
+            if b == a or (a and text[a - 1].isalnum() and text[a].isalnum() and text[a].isascii()):
+                continue
+            if b < len(text) and text[b].isalpha() and text[b - 1].isalpha() and text[b].isascii():
+                continue
+            found.append((key, a, b))
+    found.sort(key=lambda t: t[1] - t[2])
+    kept: list[tuple[str, int, int]] = []
+    for k, a, b in found:
+        if all(b <= c or a >= d for _, c, d in kept):
+            kept.append((k, a, b))
+    return tuple(sorted(kept, key=lambda t: t[1]))
+
+
+def classify(text: str, keys: frozenset[str]) -> list[tuple[str, int, int]]:
+    """Labels in reading order as (key, start, end), limited to `keys`."""
+    return [m for m in _matches(text) if m[0] in keys]
+
+
+def same_row(a: Box, b: Box) -> bool:
+    overlap = min(a[3], b[3]) - max(a[1], b[1])
+    return overlap > 0.5 * min(a[3] - a[1], b[3] - b[1])
+
+
+def same_column(a: Box, b: Box) -> bool:
+    overlap = min(a[2], b[2]) - max(a[0], b[0])
+    return overlap > 0.3 * min(a[2] - a[0], b[2] - b[0])
+
+
+def left_label(segs: Sequence[Seg], seg: Seg, start: int, box: Box, keys: frozenset[str]):
+    """Nearest label before the value on its own row: (key, box) or None."""
+    inline = classify(seg.text[:start], keys)
+    if inline:
+        k, a, b = inline[-1]
+        return k, seg.span_box(a, b)
+    row = [s for s in segs if s is not seg and s.box[2] <= box[0] + 1 and same_row(s.box, box)]
+    for s in sorted(row, key=lambda s: -s.box[2]):
+        if hits := classify(s.text, keys):
+            k, a, b = hits[-1]
+            return k, s.span_box(a, b)
+    return None
+
+
+def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *, reach: float | None = None):
+    """Column header above the value: skips figures, stops at the first other text. (key, box) or None."""
+    column = [s for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
+              and same_column(s.box, box) and s.box[2] - s.box[0] < _too_wide(seg)]
+    generic = None
+    for s in sorted(column, key=lambda s: -s.box[3]):
+        if reach is not None and box[1] - s.box[3] > reach:
+            break
+        hits = [h for h in classify(s.text, keys)]
+        if hits:
+            # In an OCR row several headers can sit in one segment: take the one over the value.
+            k, a, b = max(hits, key=lambda h: _overlap(s.span_box(h[1], h[2]), box))
+            hit = (k, s.span_box(a, b))
+            if k not in ("amount", "rate"):
+                return ("rate", hit[1]) if generic and generic[0] == "rate" else hit
+            generic = generic or hit
+        elif sum(c.isalpha() for c in s.text) > 3 and not any(c.isdigit() for c in s.text):
+            break
+    return generic
+
+
+def _too_wide(seg: Seg) -> float:
+    return float("inf") if seg.words is not None or seg.box[2] > 10_000 else 50_000.0
+
+
+def _overlap(a: Box, b: Box) -> float:
+    return min(a[2], b[2]) - max(a[0], b[0])
+
+
+def party_of(segs: Sequence[Seg], seg: Seg, start: int, box: Box) -> str | None:
+    """Whose block is this value in: 'seller', 'buyer', 'consignee', 'third_party', or None when no heading applies."""
+    if hit := left_label(segs, seg, start, box, PARTY_KEYS):
+        return hit[0]
+    whole = seg.box                                    # "GSTIN: 27..." lines up with its heading as a whole
+    heads = [(box[1] - s.box[3], k) for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
+             and (same_column(s.box, whole) or abs(s.box[0] - whole[0]) < 2 * (box[3] - box[1]))
+             for k, _, _ in classify(s.text, PARTY_KEYS)[-1:]]
+    return min(heads)[1] if heads else None

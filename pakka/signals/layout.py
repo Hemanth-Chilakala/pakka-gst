@@ -1,0 +1,171 @@
+"""One page model for two sources: Patram's transcript (Read B) and OCR word boxes (the witness).
+
+Both become `Seg`s: short runs of text with a position. OCR segments carry page pixels. Transcript segments
+carry a grid position (line, or table row and column), so "the label to the left" and "the column header"
+mean the same thing in both, and the label rules are written once.
+"""
+from __future__ import annotations
+
+import html
+import re
+from dataclasses import dataclass, field
+from typing import Sequence
+
+Box = tuple[float, float, float, float]
+_WIDE = 100_000.0        # a transcript line outside tables spans every column
+
+
+@dataclass
+class Word:
+    text: str
+    box: tuple[int, int, int, int]
+    conf: float = 100.0
+    line: int = 0
+
+
+@dataclass
+class Seg:
+    text: str
+    box: Box
+    src: list[int]                    # per character: offset in the transcript, or index of the OCR word
+    words: Sequence[Word] | None = field(default=None, repr=False)
+
+    def span_box(self, a: int, b: int) -> Box:
+        """Position of characters a..b: exact for OCR words, the whole cell for a transcript."""
+        if self.words is None:
+            return self.box
+        boxes = [self.words[i].box for i in sorted({i for i in self.src[a:b] if i >= 0})]
+        return union(boxes) if boxes else self.box
+
+
+def union(boxes: Sequence[Box]) -> Box:
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+# ------------------------------------------------------------------------------------- OCR words
+def segments_from_words(words: Sequence[Word]) -> list[Seg]:
+    """Join the words of an OCR line, cutting where the gap is wide enough to be another column."""
+    lines: dict[int, list[int]] = {}
+    for i, w in enumerate(words):
+        if w.text.strip():
+            lines.setdefault(w.line, []).append(i)
+    segs = []
+    for idx in lines.values():
+        idx.sort(key=lambda i: words[i].box[0])
+        heights = sorted(words[i].box[3] - words[i].box[1] for i in idx)
+        gap = 1.6 * max(1, heights[len(heights) // 2])
+        run: list[int] = []
+        for i in idx:
+            if run and words[i].box[0] - words[run[-1]].box[2] > gap:
+                segs.append(_seg(words, run))
+                run = []
+            run.append(i)
+        if run:
+            segs.append(_seg(words, run))
+    return sorted(segs, key=lambda s: (s.box[1], s.box[0]))
+
+
+def _seg(words: Sequence[Word], run: list[int]) -> Seg:
+    text, src = "", []
+    for i in run:
+        if text:
+            text += " "
+            src.append(-1)
+        text += words[i].text
+        src += [i] * len(words[i].text)
+    return Seg(text, union([words[i].box for i in run]), src, words)
+
+
+# ------------------------------------------------------------------------------------- transcript
+_TAG = re.compile(r"<\s*(/?)\s*([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>")
+_BREAKS = {"br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "tr", "hr", "caption"}
+
+
+class _Builder:
+    def __init__(self, raw: str):
+        self.raw, self.segs = raw, []
+        self.y = 0.0
+        self.table: dict | None = None     # {"col", "busy": {col: rows left}, "bottom"}
+        self.cell: dict | None = None
+
+    def emit(self, start: int, end: int) -> None:
+        text, src, i = "", [], start
+        while i < end:
+            ch, step = self.raw[i], 1
+            if ch == "&" and (m := re.match(r"&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);", self.raw[i:i + 12])):
+                ch, step = html.unescape(m[0]), len(m[0])
+            if ch != "*" and not (ch == "#" and not text.strip()):
+                text += ch
+                src += [i] * len(ch)
+            i += step
+        lead = len(text) - len(text.lstrip())
+        text, src = text.strip(), src[lead:lead + len(text.strip())]
+        if not text:
+            return
+        if self.cell:
+            y = self.cell["y"]
+            self.cell["y"] = y + 1
+            self.table["bottom"] = max(self.table["bottom"], y + 1)
+            self.segs.append(Seg(text, (self.cell["x0"], y, self.cell["x1"], y + 1), src))
+        else:
+            self.segs.append(Seg(text, (0.0, self.y, _WIDE, self.y + 1), src))
+            self.y += 1
+
+    def lines(self, start: int, end: int) -> None:
+        pos = start
+        for part in self.raw[start:end].split("\n"):
+            stop = pos + len(part)
+            if self.table is None and part.strip().startswith("|") and part.count("|") > 2:
+                self.markdown_row(pos, stop)
+            else:
+                self.emit(pos, stop)
+            pos = stop + 1
+
+    def markdown_row(self, start: int, end: int) -> None:
+        if re.fullmatch(r"[\s|:\-]+", self.raw[start:end]):
+            return
+        bars = [i for i in range(start, end) if self.raw[i] == "|"]
+        self.table = {"bottom": self.y}
+        for col, (a, b) in enumerate(zip(bars, bars[1:] + ([end] if self.raw[bars[-1] + 1:end].strip() else []))):
+            self.cell = {"x0": col * 100.0, "x1": col * 100.0 + 99, "y": self.y}
+            self.emit(a + 1, b)
+        self.y = self.table["bottom"]
+        self.table = self.cell = None
+
+    def tag(self, closing: bool, name: str, attrs: str) -> None:
+        if name == "table":
+            if not closing and self.table is None:
+                self.table = {"col": 0, "busy": {}, "bottom": self.y}
+            elif closing and self.table is not None:
+                self.y, self.table, self.cell = self.table["bottom"], None, None
+        elif self.table is not None and name == "tr" and not closing:
+            t = self.table
+            self.y = max(self.y, t["bottom"])
+            t["busy"] = {c: n - 1 for c, n in t["busy"].items() if n > 1}
+            t["col"], self.cell = 0, None
+        elif self.table is not None and name in ("td", "th"):
+            if closing:
+                self.cell = None
+                return
+            t = self.table
+            span = {k: max(1, int(v)) for k, v in re.findall(r"(colspan|rowspan)\s*=\s*[\"']?(\d{1,2})", attrs)}
+            while t["col"] in t["busy"]:
+                t["col"] += 1
+            c, n = t["col"], span.get("colspan", 1)
+            for k in range(c, c + n):
+                if span.get("rowspan", 1) > 1:
+                    t["busy"][k] = span["rowspan"]
+            t["col"] = c + n
+            self.cell = {"x0": c * 100.0, "x1": (c + n) * 100.0 - 1, "y": self.y}
+            t["bottom"] = max(t["bottom"], self.y + 1)
+
+
+def segments_from_transcript(raw: str) -> list[Seg]:
+    """Lines and table cells of an OCR transcript that may mix plain text, HTML tables and Markdown tables."""
+    b, pos = _Builder(raw), 0
+    for m in _TAG.finditer(raw):
+        b.lines(pos, m.start())
+        b.tag(bool(m[1]), m[2].lower(), m[3])
+        pos = m.end()
+    b.lines(pos, len(raw))
+    return b.segs
