@@ -8,7 +8,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 import evaluate
-from eval_fake import FakeModel, schema_answer
+from eval_fake import SHARES, FakeModel, FitOnlyModel, FitPage, NotFit, made_up_splits, schema_answer
 from evals import collect, config, evidence, protocol, truth
 from evals.receipts import Receipts, look, proofs, rules
 from evals.truth import IntegrityError, Page
@@ -335,7 +335,7 @@ def test_a_plan_is_made_once_and_from_fit_alone(site, capsys, monkeypatch):
     plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
     ours = plan["sets"]["cord"]["systems"]["ours"]
     assert {"weights", "thresholds", "bets", "candidates", "signals", "vetoes"} <= set(ours) and len(ours["bets"]) == len(ours["thresholds"])
-    assert plan["sets"]["cord"]["proof"]["chosen"] in ("STRICT", "LABEL") and set(plan["sets"]["cord"]["proof"]["versions"]) == {"STRICT", "LABEL"}
+    assert plan["sets"]["cord"]["version"]["chosen"] in ("STRICT", "LABEL") and set(plan["sets"]["cord"]["version"]["versions"]) == {"STRICT", "LABEL"}
     assert plan["prompts"]["read_a"] and plan["code"]["pakka/trust/model.py"] and plan["splits"]["cord"] and plan["settings"]["target"] == .02
 
 
@@ -468,6 +468,30 @@ def test_public_test_sets_are_the_frozen_ones():
             truth.load(name, tier)
 
 
+def test_a_simulated_run_cannot_reach_a_label_outside_fit(monkeypatch):
+    """Stand-in answers made from calibrate, test or challenge labels would show how the pipeline does there before the plan is frozen."""
+    real = {n: {r: {p.doc_id for p in truth.load(n, "L", (r,))} for r in config.ROLES} for n in truth.LOADERS}
+    outside = next(p for p in truth.load("cord", "S", ("test",)))
+    asked, load = [], truth.load
+    monkeypatch.setattr(truth, "load", lambda name, tier, roles=config.ROLES: asked.append((name, tuple(roles))) or load(name, tier, roles))
+    made = made_up_splits(monkeypatch.setattr)
+    assert asked == [(n, ("fit",)) for n in SHARES] and set(made) == set(truth.LOADERS)
+    for target, pages in made.items():
+        assert {p.role for p in pages} == ({"test"} if target == "challenge" else set(config.ROLES))
+        for p in pages:
+            assert p.doc_id in real[p.source_set]["fit"] and not any(p.doc_id in ids[r] for ids in real.values() for r in ("calibrate", "test"))
+        assert truth.load(target, "S", ("test",)) == [p for p in pages if p.role == "test"]
+    for name in truth.LOADERS:                               # the way to the real labels is closed
+        with pytest.raises(NotFit):
+            truth.LOADERS[name]("S")
+    relabelled = FitPage("d", "d", "fit", "receipt", {}, source=outside, source_set="cord")
+    for page in (outside, relabelled):
+        with pytest.raises(NotFit):
+            FitOnlyModel({"sha": page}, {})
+    with pytest.raises(NotFit, match="neither a borrowed page nor a crop"):
+        FitOnlyModel({"sha": made["cord"][0]}, {}).answer("Extract all text", ["other"], None)
+
+
 def test_tiers_are_nested():
     for name in ("cord", "dude", "gst"):
         small, mid, large = ({(p.role, p.doc_id, f) for p in truth.load(name, t) for f in p.fields} for t in "SML")
@@ -483,6 +507,46 @@ def test_gst_intervals_resample_bills_not_pages():
         pages = truth.load("gst", tier, ("test",))
         s = Scorer(build("gst", 12, pages, {p.doc_id: {"rows": []} for p in pages}), 10)
         assert (len(pages), s.n, s.w.shape) == (3 * bills, bills, (10, bills)) and (s.w.sum(1) == bills).all()
+
+
+# ---------------------------------------------------------------------------------------------- may a crop replace a value?
+def test_a_bill_is_stored_both_ways_only_where_a_crop_replaced_a_value(monkeypatch):
+    from types import SimpleNamespace
+
+    from pakka.trust import FieldRow, View
+
+    ran = []
+
+    class Pipe:
+        """A crop replaces the total of a page called "changes", if it may."""
+
+        def __init__(self, reader, witness, config):
+            self.cfg = config
+
+        def examine(self, page, doc_id, group):
+            ran.append((self.cfg.defend, self.cfg.adopt_crop))
+            new = "2.00" if self.cfg.adopt_crop and doc_id == "changes" else "1.00"
+            return SimpleNamespace(rows=[FieldRow(doc_id, "total", "amount", View("1.00"), View(new))], flags=["instruction_like_text"])
+
+    monkeypatch.setattr(collect, "Pipeline", Pipe)
+    monkeypatch.setattr(collect, "_native", lambda *a: {"native": {"total": None}, "native_failed": []})
+    field = {"total": {"present": True, "legible": True, "valid": True, "norm": "2.00", "also": [], "printed": "2.00"}}
+    docs, pages = {}, [Page(d, d, "test", "injection", field) for d in ("same", "changes")]
+    for p in pages:
+        docs[p.doc_id] = collect.one("gst", receipt(p.doc_id), p, None, Witness(config.ROOT))
+    value = lambda key: docs["changes"][key][0]["after"]["value"]
+    assert "kept_rows" not in docs["same"] and "open_kept_rows" not in docs["same"] and "open_rows" in docs["same"]
+    assert (value("rows"), value("kept_rows"), value("open_rows"), value("open_kept_rows")) == ("2.00", "1.00", "2.00", "1.00")
+    assert ran == [(True, True), (False, True), (True, True), (True, False), (False, True), (False, False)]
+
+    from evals.frame import build, split
+
+    f = split(build("gst", 12, pages, docs, {"changes": {"page": 1}}), "test")
+    assert f.kept.cost == f.open.cost == f.cost == {"changes": {"page": 1}}
+    seen = lambda g: [r.after.value for r in g.rows]
+    assert seen(f) == seen(f.open) == ["1.00", "2.00"] and seen(f.kept) == seen(f.kept.open) == ["1.00", "1.00"] and f.kept.kept is None
+    assert f.right["after"].tolist() == [False, True] and not f.kept.right["after"].any()
+    assert protocol.fit_data(f) != protocol.fit_data(f.kept)
 
 
 # ---------------------------------------------------------------------------------------------- receipt adapter
