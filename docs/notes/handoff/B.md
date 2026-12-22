@@ -26,7 +26,7 @@ reviewer's scripts have not been run against it. The QA proof is not started. Wo
 - Proven, all bills: name 90%, supplier GSTIN 92%, buyer GSTIN 91%, invoice no 47%, date 67%, place 85%, taxable 95%, CGST 89%, SGST 88%,
   IGST 87%, total 87%, words 92%. Below 80% on clean bills: only invoice no, 10 of 13. Main cause: the OCR engine misreads the characters.
 
-## Failing tests (last run: 260 pass, 10 fail; the reader, eval and app tests were not run on this code)
+## Failing tests (last run: 307 pass, 10 fail (the WIP commit message says "of 270", which is wrong); the reader, eval and app tests were not run on this code)
 - Expect the old rules, so change the test: test_rules_engine `test_reverse_charge_must_be_stated`; test_signals `test_json_positions`,
   `test_top_level_keys_win_over_nested_ones`.
 - Probably a lone total with no sum or words, not yet confirmed one by one: test_pipeline `test_malformed_truncated_and_missing_output`;
