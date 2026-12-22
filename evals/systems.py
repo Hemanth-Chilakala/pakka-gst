@@ -6,8 +6,6 @@ End to end: different ways of asking, with their extra calls shown.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, replace
-
 import numpy as np
 
 from pakka.trust import SYSTEMS, Policy, System, certify, fit, freeze, plan_thresholds, without
@@ -17,12 +15,13 @@ from . import config
 from .frame import Frame, Output
 
 PRIMARY_BASELINE, OURS = "token_rules", "ours"
-TRUST = ("token", "agreement", "rules", "token_rules", "ours_no_crop", "ours")
+TRUST = ("token", "agreement", "rules", "token_rules", "token_rules_min", "ours_no_crop", "ours")
 END_TO_END = ("accept_all", "native", "ours_no_crop", "ours")
 ABLATIONS = ("belief", "agreement", "evidence", "rules", "crop", "quality")
 LABELS = {
     "accept_all": "Accept everything", "native": "Patram's own abstention", "token": "Token probability",
     "agreement": "Agreement of two reads", "rules": "Rules only", "token_rules": "Token probability + rules",
+    "token_rules_min": "... with the weakest token only",
     "ours_no_crop": "Pakka without crop re-read", "ours": "Pakka", "ours_open": "Pakka without its defence", "tesseract": "Tesseract + field rules (not Patram)",
     **{f"ours_without_{g}": f"Pakka without {t}" for g, t in
        (("belief", "token beliefs"), ("agreement", "second read"), ("evidence", "label evidence"), ("rules", "rules"),
@@ -42,14 +41,12 @@ def has_signals(system: System, f: Frame) -> bool:
     return any(len(v) > 1 for v in seen.values())
 
 
-def learn(system: System, f_fit: Frame, f_cal: Frame, target: float = config.TARGET) -> tuple[Policy, dict]:
+def learn(system: System, f_fit: Frame, f_cal: Frame, target: float = config.TARGET) -> Policy:
     """The one recipe for every system. If nothing certifies, `freeze` gives all systems alike the loosest candidate with
     at most `target` unsafe accepts on `calibrate`; that is a point estimate and is reported as not certified."""
     model = fit(f_fit.rows, system)
     plan = plan_thresholds(model, f_fit.rows, target=target, k=f_fit.k)
-    cert = certify(model, plan, f_cal.rows)
-    policy = freeze(model, plan, cert, f_cal.rows)
-    return policy, {"fitted_on": len({r.cluster for r in f_fit.rows}), "plan": asdict(plan), "certificate": asdict(cert)}
+    return freeze(model, plan, certify(model, plan, f_cal.rows), f_cal.rows)
 
 
 def apply(policy: Policy, f: Frame) -> Output:
@@ -73,8 +70,8 @@ def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame]) -> l
     """Fit and freeze once, then score each test frame. None when the benchmark gives this system no signal."""
     if not has_signals(system, f_fit):
         return None
-    policy, record = learn(system, f_fit, f_cal)
-    return [replace(apply(policy, t), certification=record) for t in tests]
+    policy = learn(system, f_fit, f_cal)
+    return [apply(policy, t) for t in tests]
 
 
 def trust_systems(frames: dict[str, Frame], names=TRUST, ablations: bool = True) -> dict[str, Output]:

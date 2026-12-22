@@ -55,6 +55,8 @@ Only `evaluate.py --live` and `evals.collect` need these files. `python evaluate
   that look almost the same as a test receipt. The official validation split is not used.
 - **Fields:** eight amounts. Present in the 100 test receipts: subtotal 65, discount 6, service charge 12, tax 43, total 95, cash 67, change 56, card 16.
   A field without an annotation counts as not present, and any value accepted for it is an unsafe accept.
+- **Crop re-reads:** on receipts a closer look never replaces a value. The strict rule for that in the pipeline depends on GST labels. A closer look can only
+  hold a value back or suggest another one to the reviewer.
 - **What we may release:** answers and transcripts, with attribution.
 
 ## SROIE is not used

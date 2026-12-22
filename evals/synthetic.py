@@ -32,7 +32,8 @@ def make(seed: int = 0, docs=(80, 160, 160), error: float = 0.15, useful: float 
                 sig = {"belief": useful * (5 * good) + rng.normal(1, 2), "agree": agree,
                        "evidence": float(rng.random() < (.5 + .45 * useful if good else .5 - .35 * useful)),
                        "rule_pass": float(rng.random() < (.5 + .3 * useful if good else .5)), "rule_fail": 0.0,
-                       "rivals": 0.0, "clarity": float(np.clip(.6 - .2 * hard + rng.normal(0, .1), 0, 1))}
+                       "rivals": 0.0, "crop_same": 0.0, "crop_diff": 0.0, "crop_changed": 0.0, "clarity": float(np.clip(.6 - .2 * hard + rng.normal(0, .1), 0, 1))}
+                sig["lp_mean"], sig["lp_margin"] = -float(np.log1p(np.exp(-sig["belief"] - 1))), max(0.0, sig["belief"] + rng.normal(0, 1))
                 blocks = {"output": ["broken"]} if broken else {} if agree else {"agreement": ["reads differ"]}
                 before = View(value, sig, blocks)
                 final = crop if doubt else value

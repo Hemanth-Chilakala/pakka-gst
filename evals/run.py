@@ -80,7 +80,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
         "conditions_baseline": analysis.breakdown(f, base, pages, scorer) if base else None,
         "fields": analysis.breakdown(f, ours, kinds if f.dataset == "dude" else names, scorer),
         "reading": reading_quality(f, scorer), "official": dude_official(f, outs) if f.dataset == "dude" else None,
-        "failures": analysis.failures(f, ours)}
+        "failures": analysis.failures(f, ours), "vetoes": analysis.vetoes(f, ours)}
 
 
 def _json(x):
@@ -100,9 +100,14 @@ def save(r: dict, f: Frame, folder: Path, tier: str) -> str:
     name = f.dataset
     folder.mkdir(parents=True, exist_ok=True)
     body = {k: v for k, v in r.items() if k != "outputs"} | {"tier": tier, "policies": {
-        k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} | (o.certification or {}) for k, o in r["outputs"].items()}}
+        k: {"threshold": o.threshold, "certified": o.certified, "note": o.note} for k, o in r["outputs"].items()}}
     (folder / f"{name}.json").write_text(json.dumps(_json(body), indent=1, ensure_ascii=False, allow_nan=False, default=str) + "\n",
                                          encoding="utf-8", newline="\n")
+    if name != "challenge":                          # its policies are the ones of the GST set
+        for k, o in r["outputs"].items():
+            if o.policy:
+                (folder / "policies").mkdir(exist_ok=True)
+                o.policy.save(folder / "policies" / f"{name}_{k}.json")
     text = report.dataset_report(config.TITLES[name], r)
     (folder / f"{name}.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     figures.risk_coverage(f, r["outputs"], r["trust"], folder / f"{name}_risk_coverage.png")

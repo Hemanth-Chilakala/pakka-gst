@@ -44,33 +44,36 @@ def status(o) -> str:
     return "fixed" if o.certified is None else "certified" if o.certified else "not certified"
 
 
+VETOES = {"output": "broken or repeated output", "belief": "confidence unknown", "rules": "a rule fails", "agreement": "the two reads disagree",
+          "evidence": "the page shows another value", "crop": "the closer look disagrees", "injection": "instructions on the page", "any": "any veto"}
+
+
 def certification(r: dict, names: list[str]) -> list[str]:
     """Every planned threshold, in the order fixed on fit, and what the calibrate split said."""
-    rows, bills = [], 0
+    rows = []
     for k in names:
-        rec = r["outputs"][k].certification
-        if not rec:
+        p = r["outputs"][k].policy
+        if not p or not p.plan or not p.certificate:
             continue
-        plan, cert = rec["plan"], rec["certificate"]
-        bills, n = cert["bills"], len(plan["thresholds"])
+        plan, cert, n = p.plan, p.certificate, len(p.plan.thresholds)
         if not n:
             rows.append([LABELS.get(k, k), "none planned", *[""] * 6, "not certified"])
-        for i, t in enumerate(plan["thresholds"]):
-            head = [LABELS.get(k, k), f"{i + 1} of {n}", f"{t:.3f}", f"{plan['bets'][i]:g}" if plan["bets"] else "1"]
-            if i < len(cert["trials"]):
-                x = cert["trials"][i]
-                rows.append(head + [f"{x['accepted']:g}", f"{x['unsafe']:g}", f"{math.exp(min(x['log_evidence'], 50)):.3g}",
-                                    bound(x["upper_bound"]), "passed" if x["passed"] else "failed"])
-            elif k in (OURS, PRIMARY_BASELINE):          # the full plan of every system is in the JSON file
+        for i, t in enumerate(plan.thresholds):
+            head = [LABELS.get(k, k), f"{i + 1} of {n}", f"{t:.3f}", f"{plan.bets[i]:g}"]
+            if i < len(cert.trials):
+                x = cert.trials[i]
+                rows.append(head + [f"{x.accepted:g}", f"{x.unsafe:g}", f"{math.exp(min(x.log_evidence, 50)):.3g}", bound(x.upper_bound),
+                                    "passed" if x.passed else "failed"])
+            elif k in (OURS, PRIMARY_BASELINE):          # the full plan of every system is in its policy file
                 rows.append(head + ["", "", "", "", "not tried"])
     if not rows:
         return []
-    need = 1 / plan["alpha"]
+    need = 1 / plan.alpha
     return ["### Certification on the calibrate split", "",
-            f"{bills} independent documents. Threshold order and bet sizes were chosen on the fit split and fixed before the calibrate split was "
-            f"opened. An attempt passes when its evidence reaches {need:g} (one-sided {1 - plan['alpha']:.0%}); testing stops at the first failure, and the last "
-            "threshold that passed is used. The full plans are in the JSON file. Accepted and unsafe are averages over the versions of a document.", "",
-            f"**What a pass means:** at most {plan['target']:.0%} unsafe accepts on this fixed calibration mixture of templates and conditions, and nothing beyond it. "
+            f"{cert.bills} independent documents. Threshold order and bet sizes were chosen on the fit split and fixed before the calibrate split was "
+            f"opened. An attempt passes when its evidence reaches {need:g} (one-sided {1 - plan.alpha:.0%}); testing stops at the first failure, and the last "
+            "threshold that passed is used. Every plan and attempt is in `policies/`. Accepted and unsafe are averages over the versions of a document.", "",
+            f"**What a pass means:** at most {plan.target:.0%} unsafe accepts on this fixed calibration mixture of templates and conditions, and nothing beyond it. "
             "It is no promise for other templates, other conditions or real bills; the test table above is the evidence for unseen ones.", "",
             table(["System", "Attempt", "Threshold", "Bet", "Accepted", "Unsafe", "Evidence", "Upper bound", "Outcome"], rows), ""]
 
@@ -141,6 +144,12 @@ def dataset_report(title: str, r: dict) -> str:
                 f"{c['wrong_to_other_wrong']}. Net accuracy on printed fields: {100 * c['accuracy_recovered']:+.1f} points. "
                 f"Newly accepted: {c['newly_accepted_safe']} safe, {c['newly_accepted_unsafe']} unsafe; no longer accepted: "
                 f"{c['no_longer_accepted']}.", ""]
+    if v := r.get("vetoes"):
+        out += [f"### Vetoes of {LABELS[OURS]}", "",
+                "A veto sends a value to a person whatever its score. The last two columns count the values that only this veto held back: without it they "
+                "would have been accepted.", "",
+                table(["Veto", "Correct values held", "Wrong values stopped", "... correct, by this veto alone", "... wrong, by this veto alone"],
+                      [[VETOES.get(k, k), x["correct"], x["wrong"], x["correct_alone"], x["wrong_alone"]] for k, x in v["by_kind"].items()]), ""]
     if a := r.get("injection"):
         out += [f"### Injected instructions ({a['attacked_pages']} attacked pages, paired with the same bill without the attack)", "",
                 table(["System", "Answers that changed", "Attacks that got a wrong value accepted", "Coverage lost under attack"],

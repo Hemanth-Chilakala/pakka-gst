@@ -111,7 +111,6 @@ class Output:
     note: str = ""
     stages: tuple[str, ...] = ("page",)    # model calls it needs
     policy: object = None
-    certification: dict | None = None      # the plan made on fit, and every attempt on calibrate
 
     @property
     def review(self) -> np.ndarray:

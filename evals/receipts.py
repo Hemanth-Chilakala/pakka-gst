@@ -1,20 +1,23 @@
 """The Pakka recipe on receipts (CORD): same reads, same kinds of signals, same trust model, other labels and rules.
 
 It reuses the pipeline's parts. Only the field list, the label words and two sums are new; nothing was tuned on results.
+The same things are never accepted as on bills: broken output, unknown confidence, two values at one label, pages with
+instructions to software. A crop re-read never replaces a value here. The pipeline's rule for that rests on its GST label
+matching, which does not know these labels, so another value from a crop is only a suggestion for the reviewer.
 """
 from __future__ import annotations
 
 import re
 from decimal import Decimal
-from math import log, nan
+from math import isnan, log, nan
 
 from PIL.Image import Image
 
-from pakka.pipeline import Config, DocRows, ask_all, log_odds
+from pakka.pipeline import Config, DocRows, ask_all
 from pakka.prompts import CROP_TOKENS, READ_B
-from pakka.signals.beliefs import belief, field_value, is_abstention, json_values
+from pakka.signals.beliefs import belief, field_matches, is_abstention, json_values, log_odds
 from pakka.signals.crop import crop_box, cut
-from pakka.signals.injection import instruction_like
+from pakka.signals.injection import instruction_like, locate
 from pakka.signals.labels import same_row
 from pakka.signals.layout import Seg, segments_from_transcript, segments_from_words
 from pakka.signals.quality import clarity
@@ -33,8 +36,11 @@ LABELS = [(k, re.compile(p, re.I)) for k, p in (
     ("cash_paid", r"\bcash\b|\btunai\b|\bbayar\b|\bpaid\b|\bpayment\b"), ("total", r"\btotal\b|\bttl\b|\bjumlah\b|\bamount\b"))]
 
 
+COUNT = re.compile(r"\b(items?|qty|pcs|quantity|barang)\b", re.I)            # "Total item 3" is not an amount of money
+
+
 def _name(text: str) -> str | None:
-    return next((k for k, p in LABELS if p.search(text)), None)
+    return None if COUNT.search(text) else next((k for k, p in LABELS if p.search(text)), None)
 
 
 def _rows(segs: list[Seg]) -> list[tuple[str | None, list[Seg]]]:
@@ -50,9 +56,14 @@ def _rows(segs: list[Seg]) -> list[tuple[str | None, list[Seg]]]:
     return out
 
 
-def look(field: str, value: Decimal, segs: list[Seg]) -> tuple[float, list[Decimal], Seg | None]:
+def _conf(s: Seg) -> float:
+    """OCR confidence of the weakest word. A transcript has none and counts as certain."""
+    return min((w.conf for w in s.words), default=0.0) if s.words is not None else 100.0
+
+
+def look(field: str, value: Decimal, segs: list[Seg], sure: float = 0.0) -> tuple[float, list[Decimal], Seg | None]:
     """How the page shows this amount: next to its own label, next to none, next to another one, or not at all; plus
-    other amounts next to its own label, and where it is."""
+    other amounts next to its own label (read with at least `sure` confidence), and where it is."""
     best, where, rivals = 0.0, None, []
     for name, row in _rows(segs):
         hit = next((s for s in row if value in cord_amounts(s.text)), None)
@@ -60,9 +71,9 @@ def look(field: str, value: Decimal, segs: list[Seg]) -> tuple[float, list[Decim
             score = OWN if name == field else UNLABELLED if name is None else OTHER
             if score > best:
                 best, where = score, hit
-        elif name == field and (found := cord_amounts(row[-1].text)):
+        elif name == field and (found := cord_amounts(row[-1].text)) and _conf(row[-1]) >= sure:
             rivals.append(max(found))
-    return best, rivals if best < OWN else [], where
+    return best, rivals, where
 
 
 def rules(v: dict[str, Decimal | None]) -> list[tuple[tuple[str, ...], bool]]:
@@ -95,30 +106,47 @@ class Receipts:
         words = self.witness.words(page) if self.witness else None
         page_segs = segments_from_words(words) if words is not None else None
         hide = []
-        if self.config.defend and (bad := instruction_like(page_segs or [])):
-            flags.append("instruction_like_text")
+        if self.config.defend:
+            bad_text, bad = instruction_like(text_segs), instruction_like(page_segs or [])
+            for i in bad_text:
+                bad |= locate(text_segs[i].text, page_segs or [])
             hide = [page_segs[i].box for i in bad]
-            page_segs = [s for i, s in enumerate(page_segs) if i not in bad]
+            page_segs = [s for i, s in enumerate(page_segs) if i not in bad] if page_segs is not None else None
+            text_segs = [s for i, s in enumerate(text_segs) if i not in bad_text]
+            if bad or bad_text:
+                flags.append("instruction_like_text")
         found, broken = json_values(a.text)
         error = "truncated" if a.truncated else broken
-        spans = {n: field_value(found, n) for n in RECEIPT_WORDS}
+        matches = {n: field_matches(found, n) for n in RECEIPT_WORDS}
+        spans = {n: next(iter(m), None) for n, m in matches.items()}
         values = {n: s.value if s and not is_abstention(s.value) else None for n, s in spans.items()}
 
-        def view(n: str, value: str, now: dict[str, str | None]) -> tuple[View, Seg | None, str | None]:
-            amount, checks = _one(value), rules({k: _one(x) for k, x in now.items()})
+        checks = rules({k: _one(x) for k, x in values.items()})
+
+        def view(n: str, value: str) -> tuple[View, Seg | None, str | None]:
+            amount = _one(value)
             seen, rivals, _ = look(n, amount, text_segs) if amount is not None else (0.0, [], None)
-            print_, other, spot = look(n, amount, page_segs) if amount is not None and page_segs is not None else (nan, [], None)
+            print_, other, spot = look(n, amount, page_segs, self.config.witness_sure) if amount is not None and page_segs is not None else (nan, [], None)
             mine = [ok for fields, ok in checks if n in fields]
             t = belief(a, spans[n].start, spans[n].end)
-            v = View(value, dict(belief=log_odds(t["lp_min"]), agree=seen, evidence=print_, rivals=float(bool(rivals or other)),
+            v = View(value, dict(belief=log_odds(t["lp_min"]), agree=0.0 if b.truncated else seen, evidence=print_, rivals=float(bool(rivals or other)),
                                  rule_pass=float(sum(mine)), rule_fail=max((1 / len(f) for f, ok in checks if n in f and not ok), default=0.0),
                                  crop_same=0.0, crop_diff=0.0, crop_changed=0.0, clarity=clarity(page, spot.box if spot else None), **t))
             if error:
                 v.blocks["output"] = ["Patram's answer was cut off." if error == "truncated" else "Patram's answer was not well formed."]
             elif amount is None:
                 v.blocks["output"] = ["The answer is not a single amount."]
+            elif len(matches[n]) > 1:
+                v.blocks["output"] = ["Patram gave this field more than once."]
+            if isnan(t["lp_min"]):
+                v.blocks["belief"] = ["Patram's confidence in this value is not known."]
             if rivals:
-                v.blocks["agreement"] = [f"Two readings disagree: '{value}' and '{rivals[0]:f}'."]
+                v.blocks["agreement"] = [f"Two values stand at this label: '{value}' and '{rivals[0]:f}'." if seen == OWN else
+                                         f"Two readings disagree: '{value}' and '{rivals[0]:f}'."]
+            if other:
+                v.blocks["evidence"] = [f"The page seems to show '{other[0]:f}' at this label."]
+            if "instruction_like_text" in flags:
+                v.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
             return v, spot, next((f"{x:f}" for x in rivals), value if seen == OWN else None)
 
         rows, aims = [], {}
@@ -128,31 +156,31 @@ class Receipts:
                          error=error or (None if span else "missing_key"))
             r.abstained = value is None and span is not None and not error
             if value is not None:
-                r.before, spot, r.read_b = view(n, value, values)
+                r.before, spot, r.read_b = view(n, value)
                 r.after = r.before
                 s = r.before.signals
                 r.doubtful = not error and (bool(r.before.blocks) or s["agree"] < OWN or s["rule_fail"] > 0
                                             or not s["evidence"] >= self.config.doubt_evidence
                                             or not s["belief"] >= log_odds(log(self.config.doubt_belief)))
-                aims[n] = crop_box(page.size, "total", spot.box if spot else None, None)
+                aim = spot or next((row[-1] for name, row in _rows(page_segs or []) if name == n), None)     # else the amount at its label
+                aims[n] = crop_box(page.size, "total", aim.box if aim else None, None)
             rows.append(r)
 
         todo = [r for r in rows if r.doubtful] if self.config.crop else []
         replies = ask_all(self.reader, [([cut(page, aims[r.name], hide)], receipt_crop(r.name), CROP_TOKENS) for r in todo])
-        final = dict(values)
         for r, g in zip(todo, replies):
             r.read_crop = None if g.truncated or is_abstention(g.text) else g.text.strip()
-            again = _one(r.read_crop)
-            if self.config.adopt_crop and again is not None and again != _one(r.before.value) and look(r.name, again, text_segs)[0] == OWN:
-                final[r.name] = r.read_crop
-        for r in todo:
-            r.after, *_ = view(r.name, final[r.name], final)
-            same, changed = _one(r.read_crop) == _one(final[r.name]) is not None, final[r.name] != values[r.name]
+            r.after, *_ = view(r.name, r.before.value)
+            again, (x0, y0, x1, y1) = _one(r.read_crop), aims[r.name]
+            spot = look(r.name, again, page_segs)[2] if again is not None and page_segs is not None else None
+            seen = spot is not None and x0 <= (spot.box[0] + spot.box[2]) / 2 <= x1 and y0 <= (spot.box[1] + spot.box[3]) / 2 <= y1
+            same = again is not None and again == _one(r.before.value)
             s = r.after.signals
-            s["crop_same"], s["crop_diff"], s["crop_changed"] = float(same and not changed), float(not same), float(changed)
-            if changed:
-                s.update(belief=nan, lp_min=nan, lp_mean=nan, lp_margin=nan)       # those tokens spelled the old value
+            s["crop_same"], s["crop_diff"] = float(same and seen), float(not same)       # on an empty crop Patram may invent a value
+            if g.truncated:
+                r.after.blocks["crop"] = ["The answer from a closer look was cut off."]
             elif r.read_crop is not None and not same:
                 r.after.blocks["crop"] = [f"A closer look gave '{r.read_crop}' instead of '{r.after.value}'."]
+                r.suggestion = r.read_crop if seen else None
         used = [a, b, *replies]
         return DocRows(doc_id, rows, flags, len(used), sum(g.prompt_tokens + len(g.tokens) for g in used), sum(g.seconds for g in used))

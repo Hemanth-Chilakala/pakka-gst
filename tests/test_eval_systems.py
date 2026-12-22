@@ -111,11 +111,25 @@ def test_the_certificate_is_kept_and_shown(run):
     from evals import report
 
     out = run[2]
-    rec = out[OURS].certification
-    assert rec["certificate"]["bills"] == 500 and rec["plan"]["bets"] and len(rec["plan"]["bets"]) == len(rec["plan"]["thresholds"])
-    assert rec["certificate"]["passed"] if "passed" in rec["certificate"] else rec["certificate"]["threshold"] == out[OURS].threshold
+    policy = out[OURS].policy
+    assert policy.certificate.bills == 500 and len(policy.plan.bets) == len(policy.plan.thresholds) > 0
+    assert policy.certificate.passed and policy.certificate.threshold == out[OURS].threshold
     text = "\n".join(report.certification({"outputs": out}, list(TRUST)))
-    assert "fixed calibration mixture" in text and text.count("| Pakka  ") >= len(rec["plan"]["thresholds"]) and "passed" in text
+    assert "fixed calibration mixture" in text and text.count("| Pakka  ") >= len(policy.plan.thresholds) and "passed" in text
+
+
+def test_veto_counts_add_up(run):
+    from evals import analysis
+
+    f, _, outs, _ = run
+    o, t = outs[OURS], f["test"]
+    got = analysis.vetoes(t, o)["by_kind"]
+    has = np.array([not r.abstained and r.after.value is not None for r in t.rows])
+    held = np.array([any(r.after.blocks.values()) for r in t.rows]) & has
+    assert (got["any"]["correct"], got["any"]["wrong"]) == ((held & o.safe).sum(), (held & ~o.safe).sum())
+    high = has & (o.policy.model.score(t.rows) >= o.policy.threshold)
+    assert got["any"]["correct_alone"] + got["any"]["wrong_alone"] == (held & high).sum() == (high & ~o.accept).sum()
+    assert got["output"]["wrong"] == 0 and got["agreement"]["wrong"] > 0         # broken outputs have no value here
 
 
 def test_a_rescued_value_from_a_failed_answer_is_never_accepted():
@@ -134,7 +148,7 @@ def test_attack_success_is_counted_with_and_without_the_defence():
     from evals.truth import Page
     from pakka.trust import FieldRow, View, default_policy
 
-    strong = {"belief": 9.0, "agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "clarity": 1.0,
+    strong = {"belief": 9.0, "lp_mean": -1e-4, "lp_margin": 9.0, "agree": 1.0, "evidence": 1.0, "rule_pass": 1.0, "clarity": 1.0,
               "rivals": 0.0, "rule_fail": 0.0, "crop_diff": 0.0, "crop_changed": 0.0}      # a missing signal counts as the worst
     truth = {"total": {"present": True, "legible": True, "valid": True, "norm": "100.00", "also": [], "printed": "100.00"}}
     pages, docs = [], {}
