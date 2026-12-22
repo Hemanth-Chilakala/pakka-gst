@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -128,11 +129,41 @@ def requests(model: Path, pages: int = 15) -> list[Request]:
     return out + [Request.of([bill_page(seed)[0]], FIELDS_PROMPT, 512) for seed in range(pages)]
 
 
+def parse_json(text: str):
+    """The outermost JSON object in an answer, or None."""
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(m[0]) if m else None
+    except json.JSONDecodeError:
+        return None
+
+
+def leaves(value, path: str = "") -> dict[str, str]:
+    """Every value in nested JSON, by path."""
+    if isinstance(value, dict):
+        return {k: v for name, x in value.items() for k, v in leaves(x, f"{path}/{name}").items()}
+    if isinstance(value, list):
+        return {k: v for i, x in enumerate(value) for k, v in leaves(x, f"{path}/{i}").items()}
+    return {path: str(value)}
+
+
 def compare(ref: Cache, other: Cache) -> dict:
     same, diffs, first, rows = 0, [], [], []
+    fields, field_diffs, prompt_diffs = 0, [], 0
     keys = sorted(ref.lines.keys() & other.lines.keys())
     for key in keys:
         a, b = ref.get(key), other.get(key)
+        prompt_diffs += a.prompt_tokens != b.prompt_tokens
+        x, y = parse_json(a.text), parse_json(b.text)
+        if isinstance(x, dict):  # short plain answers are one field each; longer plain text is left to "exact"
+            x, y = leaves(x), leaves(y) if isinstance(y, dict) else {}
+        elif len(a.tokens) <= 40:
+            x, y = {"answer": a.text.strip()}, {"answer": b.text.strip()}
+        else:
+            x = y = {}
+        fields += len(x.keys() | y.keys())
+        field_diffs += [{"key": key[:12], "field": f, "reference": x.get(f), "other": y.get(f)}
+                        for f in sorted(x.keys() | y.keys()) if x.get(f) != y.get(f)]
         if a.text == b.text:
             same += 1
         else:
@@ -150,10 +181,12 @@ def compare(ref: Cache, other: Cache) -> dict:
     diffs.sort()
     q = lambda p: round(diffs[min(len(diffs) - 1, int(p * len(diffs)))], 4) if diffs else None
     return {"compared": len(keys), "exact": same, "exact_rate": round(same / len(keys), 4) if keys else None,
-            "tokens_compared": len(diffs),
+            "fields": fields, "fields_different": len(field_diffs),
+            "field_difference_rate": round(len(field_diffs) / fields, 4) if fields else None,
+            "prompt_length_differs": prompt_diffs, "tokens_compared": len(diffs),
             "abs_logprob_diff": {"mean": round(statistics.fmean(diffs), 4) if diffs else None, "p50": q(.5),
                                  "p95": q(.95), "p99": q(.99), "max": q(1)},
-            "reference": ref.sources(), "other": other.sources(), "differences": rows}
+            "reference": ref.sources(), "other": other.sources(), "field_differences": field_diffs, "differences": rows}
 
 
 def main(argv: list[str] | None = None) -> int:

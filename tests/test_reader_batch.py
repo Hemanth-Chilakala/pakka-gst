@@ -112,3 +112,13 @@ def test_compare_reports_the_first_difference(tmp_path):
     assert (got["exact"], got["compared"], got["tokens_compared"]) == (0, 1, 1)
     assert got["differences"][0]["token"] == 1 and got["differences"][0]["reference_margin"] == 0.25
     json.dumps(got)
+
+
+def test_compare_counts_fields_that_differ(tmp_path):
+    req = Request.of([], "p")
+    for name, text in (("a", '{"x": "1,000", "y": {"z": null}}'), ("b", '```json\n{"x": "1,008", "y": {"z": null}}\n```')):
+        (tmp_path / f"{name}.jsonl").write_text(
+            dumps(encode(req, [Token(text, -0.1, [(text, -0.1)])], 1, 0, name, "bf16")) + "\n", encoding="utf-8")
+    got = compare(Cache(tmp_path / "a.jsonl"), Cache(tmp_path / "b.jsonl"))
+    assert (got["fields"], got["fields_different"]) == (2, 1)
+    assert got["field_differences"][0] | {"key": ""} == {"key": "", "field": "/x", "reference": "1,000", "other": "1,008"}

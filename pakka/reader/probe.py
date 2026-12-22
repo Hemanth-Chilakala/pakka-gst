@@ -1,7 +1,10 @@
-"""Which prompts work? Asks several wordings about rendered bills with known content and scores the answers.
+"""Which prompts work? Asks several wordings about bills with known content and scores the answers.
 
-    python -m pakka.reader.probe queue JOBS           queue the calls
-    python -m pakka.reader.probe report CACHE         markdown: scores per prompt, then every raw answer
+    python -m pakka.reader.probe queue JOBS [smoke]       queue the calls
+    python -m pakka.reader.probe report CACHE [smoke]     markdown: scores per prompt, then every raw answer
+
+Without `smoke`: six plain rendered bills. With it: the 12 bills of bench/gst/smoke, compared with the prompts the
+pipeline uses. No bill of the calibrate or test split is ever read here.
 """
 from __future__ import annotations
 
@@ -9,15 +12,18 @@ import json
 import re
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 from PIL import Image, ImageFilter
 
+from pakka import prompts as pipeline
+from pakka.signals.crop import crop_box, cut
 from pakka.types import GST_FIELDS, MissingGeneration
 
 from .jobs import JobQueue
 from .keys import Request
 from .replay import ReplayReader
-from .validate import FIELDS_PROMPT, bill_page
+from .validate import FIELDS_PROMPT, bill_page, parse_json
 from .views import letterbox
 
 SKELETON = json.dumps(dict.fromkeys(GST_FIELDS))
@@ -78,12 +84,36 @@ def calls():
                         Request.of([view], prompt.format(label=LABEL[field]), 96)
 
 
-def parse_json(text: str):
-    m = re.search(r"\{.*\}", text, re.S)
-    try:
-        return json.loads(m[0]) if m else None
-    except json.JSONDecodeError:
-        return None
+def smoke_calls():
+    """Same shape as `calls`, on the smoke bills. Text that is not legible is not counted as printed."""
+    root = Path(__file__).resolve().parents[2] / "bench/gst/smoke"
+    reads = {"read A": {"A0 pipeline": (pipeline.READ_A, pipeline.READ_A_TOKENS), **{k: (v, 768) for k, v in READ_A.items()}},
+             "read B": {"B0 pipeline": (pipeline.READ_B, pipeline.READ_B_TOKENS), "B1 OCR of the page": (READ_B["B1 OCR of the page"], 3072),
+                        "B2 labels and values as printed": (READ_B["B2 labels and values as printed"], 1024),
+                        "B3 totals block as HTML": (READ_B["B3 totals block as HTML"], 1024)}}
+    for line in (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines():
+        d = json.loads(line)
+        with Image.open(root / d["image"]) as im:
+            im = im.convert("RGB")
+        page = f"{d['condition']} {d['id']}"
+        fields = d["fields"]
+        truth = {k: f["printed"] if f["present"] else None for k, f in fields.items() if not f["present"] or f["legible"]}
+        for group, variants in reads.items():
+            for label, (prompt, limit) in variants.items():
+                yield group, label, page, None, truth, Request.of([im], prompt, limit)
+        for field, f in fields.items():
+            if not f["present"]:
+                for label, prompt in ABSENT.items():
+                    yield "absent", label, page, field, truth, Request.of([im], prompt.format(label=pipeline.FIELD_WORDS[field]), 96)
+            if field not in truth:
+                continue
+            # where the value is, or, for an absent field, the band of the page the pipeline would look at
+            crop = cut(im, crop_box(im.size, field, tuple(f["box"]) if f["present"] else None, None))
+            for how, view in (("crop as is", crop), ("letterboxed", letterbox(crop, 1.0, 6))):
+                yield "crop", f"C0 pipeline, {how}", page, field, truth, \
+                    Request.of([view], pipeline.crop_question(field), pipeline.CROP_TOKENS)
+                yield "crop", f"C1 null rule, {how}", page, field, truth, \
+                    Request.of([view], CROP["C1 ask for the field"].format(label=pipeline.FIELD_WORDS[field]), 96)
 
 
 def norm(v) -> str:
@@ -104,7 +134,7 @@ def grade(group, field, truth, text) -> dict[str, tuple[int, int]]:
             return {"valid JSON": (0, 1), "present right": (0, sum(v is not None for v in truth.values()))}
         right = sum(norm(got.get(k)) == norm(v) for k, v in truth.items() if v is not None)
         absent = [k for k, v in truth.items() if v is None]
-        return {"valid JSON": (1, 1), "exact keys": (int(set(got) == set(GST_FIELDS)), 1),
+        return {"valid JSON": (1, 1), "exact keys": (int(list(got) == list(GST_FIELDS)), 1),
                 "present right": (right, len(truth) - len(absent)),
                 "absent left empty": (sum(got.get(k) in (None, "", "null") for k in absent), len(absent))}
     if group == "read B":
@@ -118,12 +148,12 @@ def grade(group, field, truth, text) -> dict[str, tuple[int, int]]:
             "value only": (int(norm(text).strip(".") == norm(truth[field])), 1)}
 
 
-def report(cache: str) -> str:
+def report(cache: str, source=calls) -> str:
     reader = ReplayReader(cache)
     scores: dict = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     cost: dict = defaultdict(list)
     raw, missing = [], 0
-    for group, label, page, field, truth, req in calls():
+    for group, label, page, field, truth, req in source():
         try:
             g = reader.generate(req.images, req.prompt, max_new_tokens=req.max_new_tokens)
         except MissingGeneration:
@@ -146,12 +176,13 @@ def report(cache: str) -> str:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("queue", "report"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("queue", "report"):
         sys.exit(__doc__)
+    chosen = smoke_calls if sys.argv[3:] == ["smoke"] else calls
     if sys.argv[1] == "queue":
         queue = JobQueue(sys.argv[2])
-        for *_, request in calls():
+        for *_, request in chosen():
             queue.add(request)
         print(len(queue.pending()), "requests queued")
     else:
-        print(report(sys.argv[2]))
+        print(report(sys.argv[2], chosen))
