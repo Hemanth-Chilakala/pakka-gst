@@ -69,12 +69,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--threads", type=int, help="CPU threads")
     ap.add_argument("--hours", type=float, help="start nothing new after this long")
     ap.add_argument("--limit", type=int, help="answer at most this many requests")
+    ap.add_argument("--only", type=Path, help="file with one request key per line; the rest of the queue is left alone")
     ap.add_argument("--worker", default="0/1", help="i/n: take the i-th of n parts of the queue")
     a = ap.parse_args(argv)
 
     index, count = map(int, a.worker.split("/"))
     jobs = JobQueue(a.jobs)
-    requests = shard(todo(jobs, a.out), index, count)[: a.limit]
+    requests = shard(todo(jobs, a.out), index, count)
+    if a.only:
+        only = set(a.only.read_text().split())
+        requests = [r for r in requests if r.key in only]
+    requests = requests[: a.limit]
     print(f"worker {a.worker}: {len(requests)} requests to answer", flush=True)
     if not requests:
         return 0

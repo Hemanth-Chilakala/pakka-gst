@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sys
 from collections import defaultdict
+from functools import lru_cache
 
 from .cache import Cache
 from .probe import calls, grade, smoke_calls
@@ -20,6 +21,12 @@ MARGIN, POINTS, BILLS = 0.5, 2.0, 12
 READS = ("A0 pipeline", "B0 pipeline")
 # what counts as accuracy; the other marks are about format
 COUNTED = ("present right", "absent left empty", "printed values found in the text", "declines", "absent: declines", "value found")
+
+
+@lru_cache(None)
+def cases() -> list[tuple]:
+    """(set, group, prompt name, page, field, what is right, request). Drawn once; it takes some seconds."""
+    return [(name, *c) for name, source in (("rendered", calls), ("smoke", smoke_calls)) for c in source()]
 
 
 def parting(a, b) -> tuple[float, float] | None:
@@ -42,23 +49,22 @@ def gate(ref: Cache, other: Cache) -> dict:
     score: dict = defaultdict(lambda: [0, 0, 0])  # reference right, other right, cases
     bills: dict = defaultdict(set)
     flips = []
-    for name, source in (("rendered", calls), ("smoke", smoke_calls)):
-        for group, label, page, field, truth, req in source():
-            if req.key not in pairs:
-                continue
-            a, b = (grade(group, field, truth, g.text) for g in pairs[req.key])
-            if name == "smoke":
-                bills[label].add(page)
-            for mark in COUNTED:
-                if mark in a or mark in b:
-                    (x, n), (y, m) = a.get(mark, (0, 0)), b.get(mark, (0, 0))
-                    for row in ((name, group), (name, "all"), (name, label) if label in READS else None):
-                        if row:
-                            score[row][0] += x
-                            score[row][1] += y
-                            score[row][2] += max(n, m)
-                    if x != y:
-                        flips.append({"set": name, "prompt": label, "page": page, "field": field, "reference": x, "other": y})
+    for name, group, label, page, field, truth, req in cases():
+        if req.key not in pairs:
+            continue
+        a, b = (grade(group, field, truth, g.text) for g in pairs[req.key])
+        if name == "smoke":
+            bills[label].add(page)
+        for mark in COUNTED:
+            if mark in a or mark in b:
+                (x, n), (y, m) = a.get(mark, (0, 0)), b.get(mark, (0, 0))
+                for row in ((name, group), (name, "all"), (name, label) if label in READS else None):
+                    if row:
+                        score[row][0] += x
+                        score[row][1] += y
+                        score[row][2] += max(n, m)
+                if x != y:
+                    flips.append({"set": name, "prompt": label, "page": page, "field": field, "reference": x, "other": y})
     points = lambda s: round(100 * (s[1] - s[0]) / s[2], 2) if s[2] else None
     table = {" / ".join(k): {"reference": s[0], "other": s[1], "cases": s[2], "points": points(s)} for k, s in score.items()}
     covered = {r: len(bills[r]) for r in READS}

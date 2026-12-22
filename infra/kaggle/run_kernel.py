@@ -1,5 +1,9 @@
 """Runs inside a private Kaggle kernel: checks the GPU, then starts pakka.reader.run on the attached jobs.
 
+With a check set (jobs/check.txt) each engine in SETTINGS first answers that set and is judged by pakka.reader.gate
+against the attached CPU answers. The first engine that passes without a crash answers jobs/main.txt. If none passes, the
+session ends there. An engine that dies is started again and goes on where it stopped, as long as it makes progress.
+
 It needs no internet. Everything comes from attached datasets, found by content because Kaggle may or may not unpack
 an uploaded archive: the weights (config.json + safetensors), the transformers wheels, and code + jobs.
 """
@@ -36,7 +40,7 @@ print("PAKKA_GPU", gpus, sys.version.split()[0], flush=True)
 
 WORK.mkdir(parents=True, exist_ok=True)
 for archive in INPUT.rglob("*.zip"):
-    if archive.stem in ("code", "jobs", "vllm"):
+    if archive.stem in ("code", "jobs", "ref"):
         with zipfile.ZipFile(archive) as z:
             z.extractall(WORK / archive.stem)
 
@@ -82,7 +86,7 @@ LOGS.mkdir(parents=True, exist_ok=True)
 env = {**os.environ, "HF_HUB_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false", "HF_MODULES_CACHE": "/tmp/hf_modules",
        "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "VLLM_WORKER_MULTIPROC_METHOD": "spawn",
        "VLLM_NO_USAGE_STATS": "1"}
-steps, vllm_setup = SETTINGS["steps"], None
+steps, vllm_setup = SETTINGS["engines"], None
 if any(s["engine"] == "vllm" for s in steps):  # its own environment, built while an earlier step may already run
     wheels = fetch(find("vllm-0.30.0*.whl").parent, Path("/tmp/wheels"))
     pip = f"{sys.executable} -m pip --python /tmp/vllm/bin/python install -q --no-index --find-links '{wheels}'"
@@ -99,8 +103,18 @@ def hours_used() -> float:
     return (time.time() - START) / 3600
 
 
-def run_step(step: dict) -> dict:
-    name = f"{step['engine']}-{step['dtype']}"
+def label(step: dict) -> str:
+    return f"{step['engine']}-{step['dtype']}"
+
+
+def answers(folder: Path) -> int:
+    return sum(len(p.read_bytes().splitlines()) for p in folder.rglob("*.jsonl"))
+
+
+def run_step(step: dict, what: str) -> dict:
+    """Let one engine answer the keys in jobs/<what>.txt into out/<what>/<engine>."""
+    name, out = f"{label(step)}-{what}", OUT / what / label(step)
+    out.mkdir(parents=True, exist_ok=True)
     python, path = sys.executable, f"{code}:/tmp/site"
     if step["engine"] == "vllm":
         if vllm_setup.wait() != 0:
@@ -110,7 +124,7 @@ def run_step(step: dict) -> dict:
     if left <= 0:
         return {"step": name, "exit": "no time left"}
     cmd = [python, "-u", "-m", "pakka.reader.run", "--jobs", str(jobs), "--model", str(weights), "--out",
-           str(OUT / name), "--engine", step["engine"], "--device", "cuda", "--dtype", step["dtype"], "--batch",
+           str(out), "--only", str(jobs / f"{what}.txt"), "--engine", step["engine"], "--device", "cuda", "--dtype", step["dtype"], "--batch",
            str(step.get("batch", 16)), "--hours", str(left)]
     if step.get("kv_gb"):
         cmd += ["--kv-gb", str(step["kv_gb"])]
@@ -118,7 +132,7 @@ def run_step(step: dict) -> dict:
         cmd += ["--limit", str(step["limit"])]
     began = time.time()
     print("PAKKA_STEP", name, f"starts at {hours_used() * 60:.1f} min", flush=True)
-    with open(LOGS / f"{name}.log", "w") as log:
+    with open(LOGS / f"{name}.log", "a") as log:
         child = subprocess.Popen(cmd, env={**env, "PYTHONPATH": path}, cwd=WORK, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True, errors="replace",
                                  start_new_session=True)
@@ -140,14 +154,18 @@ def run_step(step: dict) -> dict:
                     threading.Timer(20, stop, [signal.SIGKILL]).start()
 
         threading.Thread(target=relay, daemon=True).start()
-        try:  # the runner stops by itself; this is the net under it
-            exit_code = child.wait(timeout=left * 3600 + step.get("grace", 900))
-        except subprocess.TimeoutExpired:
-            child.terminate()
+        # the runner stops by itself; these are the nets under it: too late, or no new answer for a long time
+        limit, seen, since = began + left * 3600 + step.get("grace", 900), answers(out), time.time()
+        exit_code = None
+        while exit_code is None:
             try:
-                exit_code = child.wait(timeout=120)
+                exit_code = child.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                exit_code = "killed"
+                n = answers(out)
+                if n != seen:
+                    seen, since = n, time.time()
+                if time.time() > limit or time.time() - since > SETTINGS.get("stalled", 1200):
+                    exit_code = "too late" if time.time() > limit else "stalled"
         stop(signal.SIGKILL)
     subprocess.run(["pkill", "-9", "-f", "VLLM::"])
     for _ in range(30):  # the next step needs the memory back
@@ -161,11 +179,53 @@ def run_step(step: dict) -> dict:
     return {"step": name, "exit": exit_code, "minutes": round((time.time() - began) / 60, 1)}
 
 
+def judge(step: dict) -> bool:
+    python = "/tmp/vllm/bin/python" if step["engine"] == "vllm" else sys.executable
+    r = subprocess.run([python, "-m", "pakka.reader.gate", str(find("reference.jsonl.gz")), str(OUT / "check" / label(step))],
+                       env={**env, "PYTHONPATH": str(code)}, cwd=WORK, capture_output=True, text=True)
+    (LOGS / f"gate-{label(step)}.json").write_text(r.stdout + r.stderr)
+    print(f"PAKKA_GATE {label(step)}", "passed" if r.returncode == 0 else "NOT passed",
+          " ".join((r.stdout or r.stderr[-600:]).split())[:900], flush=True)
+    return r.returncode == 0
+
+
 results = []
-for step in steps:
-    results.append(run_step(step))
-    print("PAKKA_STEP", json.dumps(results[-1]), flush=True)
-    if SETTINGS.get("first_success") and results[-1]["exit"] == 0:
+
+
+def step_and_note(step: dict, what: str) -> dict:
+    try:
+        r = run_step(step, what)
+    except Exception as e:  # nothing may stop the session from ending cleanly
+        r = {"step": f"{label(step)}-{what}", "exit": f"{type(e).__name__}: {e}"}
+    r["answers"] = answers(OUT / what / label(step))
+    results.append(r)
+    print("PAKKA_STEP", json.dumps(r), flush=True)
+    return r
+
+
+def to_the_end(step: dict, what: str) -> None:
+    wanted, before = len((jobs / f"{what}.txt").read_text().split()), -1
+    while (n := answers(OUT / what / label(step))) < wanted and n > before and hours_used() < SETTINGS["hours"]:
+        before = n
+        if step_and_note(step, what)["exit"] == 0:
+            break
+
+
+chosen = steps[0] if not SETTINGS["check"] else None
+tried = []
+for step in steps if SETTINGS["check"] else []:
+    tried.append(step)
+    clean = step_and_note(step, "check")["exit"] == 0
+    if judge(step) and clean:
+        chosen = step
         break
-print("PAKKA_DONE", json.dumps({"steps": results, "session_hours": round(hours_used(), 3)}), flush=True)
+print("PAKKA_CHOICE", label(chosen) if chosen else "none", flush=True)
+if chosen:
+    to_the_end(chosen, "main")
+    for step, what in [(chosen, "extra")] * (jobs / "extra.txt").exists() + [(s, "check") for s in steps if SETTINGS["check"] and s not in tried]:
+        if hours_used() < SETTINGS["hours"] - 0.3:  # for information only
+            step_and_note(step, what)
+            judge(step) if what == "check" else None
+print("PAKKA_DONE", json.dumps({"chosen": label(chosen) if chosen else None, "steps": results,
+                                "session_hours": round(hours_used(), 3)}), flush=True)
 # Always end cleanly, so that Kaggle keeps the answers written so far.

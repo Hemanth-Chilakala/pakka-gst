@@ -2,7 +2,7 @@
 
     python -m pakka.reader.batch JOBS --backend cpu    --model WEIGHTS
     python -m pakka.reader.batch JOBS --backend cuda   --model WEIGHTS
-    python -m pakka.reader.batch JOBS --backend kaggle
+    python -m pakka.reader.batch JOBS --backend kaggle --engine vllm      (or --check CPU_ANSWERS)
 
 Safe to interrupt and to repeat. Answers land in CACHE/<backend>-<dtype>.partial.jsonl one by one; at the end of a run
 they are folded into CACHE/<backend>-<dtype>.jsonl.gz and the answered requests leave the queue.
@@ -39,18 +39,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--backend", required=True, choices=["cpu", "cuda", "kaggle"])
     ap.add_argument("--cache", type=Path, default=Path("cache"))
     ap.add_argument("--model", type=Path, help="weights folder (cpu and cuda)")
-    ap.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], help="default: bf16, on kaggle fp16")
+    ap.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], help="default: bf16; kaggle always uses fp16")
     ap.add_argument("--threads", type=int, default=4, help="CPU threads; one per physical core is fastest")
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--kv-gb", type=float)
     ap.add_argument("--hours", type=float, help="start nothing new after this long")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--engine", choices=["vllm", "local"], help="kaggle: the engine that passed pakka.reader.gate")
+    ap.add_argument("--check", type=Path, help="kaggle: CPU answers to the smoke bills; the session validates first")
     a = ap.parse_args(argv)
 
-    jobs, dtype = JobQueue(a.jobs), a.dtype or ("fp16" if a.backend == "kaggle" else "bf16")
+    jobs, dtype = JobQueue(a.jobs), a.dtype or "bf16"
     if a.backend == "kaggle":
         from . import kaggle
-        return kaggle.main_for_batch(jobs, a.cache, dtype, a.hours or 8.0, settle)
+        return kaggle.main_for_batch(jobs, a.cache, a.engine, a.check, a.hours or 8.0, settle)
 
     name = f"transformers-{a.backend}-{dtype}"
     part = a.cache / f"{name}.partial.jsonl"

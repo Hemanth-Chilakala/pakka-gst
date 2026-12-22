@@ -51,3 +51,13 @@ Merge or verify shards: `python -m pakka.reader.merge OUT.jsonl.gz IN...` and `p
 
 Check a backend against the CPU: `python -m pakka.reader.validate queue JOBS --model W`, answer the queue on both, then
 `python -m pakka.reader.validate compare CPU_CACHE OTHER_CACHE`. Prompt experiments: `python -m pakka.reader.probe`.
+
+## Which GPU engine may answer a released set
+`python -m pakka.reader.gate CPU_ANSWERS GPU_ANSWERS` applies the rule in `gate.py`. On Kaggle one session does it all:
+
+    python -m pakka.reader.batch JOBS --backend kaggle --check CPU_ANSWERS --cache RELEASE    # validate, choose, answer the queue
+    python -m pakka.reader.batch JOBS --backend kaggle --engine vllm --cache RELEASE          # later queues: the engine chosen above
+
+Run the same command again after any interruption. It picks up the running session, or queues what is still open. Raw output
+and logs stay next to the jobs folder in `kaggle-<run>/`. Kaggle keeps the answers of a session that fails, is killed or
+times out (tried on 22 December 2026), and an engine that crashes inside a session is started again where it stopped.
