@@ -64,8 +64,9 @@ def test_whole_sequence_rarely_certifies_a_bad_threshold():
     plan = plan_thresholds(model, fit_rows, target=.05, steps=6)
     big = make(3, 4000, error=.15, tag="pop")
     s = model.score(big)
-    from pakka.trust.model import _counts
-    table = {t: _counts(big, s, t, model.system) for t in plan.thresholds}
+    from pakka.trust.model import _Counter
+    count = _Counter(big, s, model.system)
+    table = {t: count(t) for t in plan.thresholds}
     true_rate = {t: w.sum() / a.sum() for t, (a, w) in table.items()}
     rng, bad, runs = np.random.default_rng(4), 0, 1500
     for _ in range(runs):

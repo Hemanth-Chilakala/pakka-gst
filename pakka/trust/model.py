@@ -231,17 +231,24 @@ class Plan:
     candidates: tuple[float, ...] = ()       # wider list, strict to loose, for the uncertified fallback only
 
 
-def _counts(rows, scores, threshold, system) -> tuple[np.ndarray, np.ndarray]:
-    """Accepted and unsafe accepted fields per bill, averaged over the documents of a cluster."""
-    docs: dict[str, dict[str, list[float]]] = {}
-    for r, s in zip(rows, scores):
-        c = docs.setdefault(cluster_of(r), {}).setdefault(r.doc_id, [0.0, 0.0])
-        if s >= threshold and np.isfinite(s) and not vetoes(r, system):
-            c[0] += 1
-            c[1] += not _safe(r, system)
-    means = [np.mean(list(d.values()), axis=0) for d in docs.values()]
-    a = np.array(means).reshape(-1, 2)
-    return a[:, 0], a[:, 1]
+class _Counter:
+    """Accepted and unsafe accepted fields per bill at any threshold, averaged over the documents of a cluster."""
+
+    def __init__(self, rows: Sequence[FieldRow], scores: np.ndarray, system: System):
+        docs = {k: i for i, k in enumerate(dict.fromkeys((cluster_of(r), r.doc_id) for r in rows))}
+        bills = {k: i for i, k in enumerate(dict.fromkeys(c for c, _ in docs))}
+        self.bill_of_doc = np.array([bills[c] for c, _ in docs], int)
+        self.versions = np.bincount(self.bill_of_doc, minlength=len(bills)).astype(float)
+        usable = np.isfinite(scores) & np.array([not vetoes(r, system) for r in rows], bool)
+        self.score = scores[usable]
+        self.bill = self.bill_of_doc[np.array([docs[cluster_of(r), r.doc_id] for r in rows], int)[usable]]
+        self.unsafe = np.array([not _safe(r, system) for r, u in zip(rows, usable) if u], float)
+
+    def __call__(self, threshold: float) -> tuple[np.ndarray, np.ndarray]:
+        on = self.score >= threshold
+        a = np.bincount(self.bill[on], minlength=len(self.versions))
+        w = np.bincount(self.bill[on], self.unsafe[on], minlength=len(self.versions))
+        return a / self.versions, w / self.versions
 
 
 def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, target: float, k: int, bet: float = 1.0) -> float:
@@ -261,13 +268,13 @@ def plan_thresholds(model: TrustModel, fit_rows: Iterable[FieldRow], target: flo
     fit split itself shows more unsafe accepts than the target allows."""
     rows = [r for r in fit_rows if answered(r, model.system)]
     scores = out_of_fold(model.system, rows, model.ridge)
-    free = np.array([not vetoes(r, model.system) for r in rows], bool)
+    free, count = np.array([not vetoes(r, model.system) for r in rows], bool), _Counter(rows, scores, model.system)
     levels = np.unique(np.round(scores[free], 6))
     if len(levels) == 0:
         return Plan(target, alpha, k, ())
     if len(levels) > 200:
         levels = np.unique(np.quantile(levels, np.linspace(0, 1, 200), method="lower"))
-    counts = [_counts(rows, scores, t, model.system) for t in levels]
+    counts = [count(t) for t in levels]
     growth = np.array([[log_evidence(a, w, target, k, b) for b in BETS] for a, w in counts])
     start = int(np.argmax(growth.max(axis=1)))
     accepted = np.array([a.sum() for a, _ in counts])
@@ -327,12 +334,12 @@ def certify(model: TrustModel, plan: Plan, rows: Iterable[FieldRow]) -> Certific
     seen = model.clusters & {cluster_of(r) for r in rows}
     if seen:
         raise ValueError(f"{len(seen)} calibration bills were also used for fitting, e.g. {sorted(seen)[0]!r}")
-    scores = model.score(rows)
+    count = _Counter(rows, model.score(rows), model.system)
     cert = Certificate(plan.target, plan.alpha, len({cluster_of(r) for r in rows}))
     if list(plan.thresholds) != sorted(plan.thresholds, reverse=True):
         raise ValueError("thresholds must go from strict to loose")
     for t, bet in zip(plan.thresholds, plan.bets or [1.0] * len(plan.thresholds)):
-        a, w = _counts(rows, scores, t, model.system)
+        a, w = count(t)
         e, need = log_evidence(a, w, plan.target, plan.k, bet), log(1 / plan.alpha)
         cert.trials.append(Trial(t, bet, float(a.sum()), float(w.sum()), e, need, e >= need, upper_bound(a, w, plan.k, plan.alpha, bet)))
         if e < need:
@@ -402,9 +409,9 @@ def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[Fiel
     if threshold is None:
         note = "nothing accepted: not certified"
         if uncertified == "empirical" and rows:
-            scores = model.score(rows)
+            count = _Counter(rows, model.score(rows), model.system)
             for t in sorted(set(plan.candidates + plan.thresholds)):
-                a, w = _counts(rows, scores, t, model.system)
+                a, w = count(t)
                 if a.sum() and w.sum() <= plan.target * a.sum() + 1e-9:
                     threshold, note = t, "empirical, not certified"
                     break

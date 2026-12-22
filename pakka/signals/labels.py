@@ -109,6 +109,9 @@ def left_label(segs: Sequence[Seg], seg: Seg, start: int, box: Box, keys: frozen
     return None
 
 
+_FIGURE = re.compile(r"(?<![\d.,])\d[\d,]*(\.\d+)?(?![\d.,]|\s?%)")
+
+
 def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *, reach: float | None = None):
     """Column header above the value: skips figures, stops at the first other text. (key, box) or None."""
     column = [s for s in segs if s is not seg and s.box[3] <= box[1] + 0.3 * (box[3] - box[1])
@@ -118,6 +121,8 @@ def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *
         if reach is not None and box[1] - s.box[3] > reach:
             break
         hits = [h for h in classify(s.text, keys)]
+        if hits and _FIGURE.search(s.text[hits[0][2]:]):
+            continue                                   # "Freight 50.00" labels its own figure, not the ones below
         if hits:
             # In an OCR row several headers can sit in one segment: take the one over the value.
             k, a, b = max(hits, key=lambda h: _overlap(s.span_box(h[1], h[2]), box))
