@@ -38,6 +38,9 @@ Patram does all the reading. Every other component only decides whether to trust
    - *GSTINs:* valid checksum, and exactly one way to assign the GSTINs on the page to supplier and buyer;
    - *invoice number, date, place of supply:* the whole value sits at its own label, and no other value sits at a label of the same kind;
    - *supplier name:* the whole name is seen by the OCR engine in the seller's block, not in a title, buyer or third-party block.
+   - *closed evidence:* proof counts only if everything printed around the value is understood: the rest of its line, every amount line down to the final total, and the party block a GSTIN stands in. Anything left over (a sign, `Cr`, a currency, a unit, an unknown line) means no proof.
+   - *on the page:* the value itself must be located on the page. A rule that compares it with another field can add to that, never replace it.
+   - *document type:* a page that says it is not a purchase bill (credit or debit note, proforma, quotation, challan, purchase order) gets no accepted field and one page notice.
    The score then ranks fields that have proof. It cannot replace proof.
 9. **Decision:** accept if the score passes a threshold chosen on held-out calibration documents for a target error rate; abstain if Patram abstains or the field is absent; otherwise review. Hard rule failures, conflicting reads, two different values at the same label, unresolved supplier/buyer roles, missing confidence data and malformed output can never be accepted, whatever the score.
 
