@@ -134,9 +134,12 @@ def test_misread_is_replaced_only_when_the_page_itself_shows_the_crop_value():
     for witness in (None, Page([(t.replace("AT/26/001", "AT/26/007"), y) for t, y in LINES])):
         _, f = run(Script(slip), witness)
         assert f["invoice_no"].value == "AT/26/007" and f["invoice_no"].status is Status.REVIEW
-    # a broken rule is never cleared by a crop
+    # a first reading that is no GSTIN, while the crop's one is and stands on the page
     slip = S.replace("1234", "1284")
     _, f = run(Script({"supplier_gstin": slip}))
+    assert f["supplier_gstin"].value == S and f["supplier_gstin"].read_a == slip
+    # but the page decides: a number that is printed wrong stays
+    _, f = run(Script({"supplier_gstin": slip}), Page([(t.replace(S, slip), y) for t, y in LINES]))
     assert f["supplier_gstin"].value == slip and f["supplier_gstin"].status is Status.REVIEW and f["supplier_gstin"].suggestion == S
     _, f = run(Script({"supplier_gstin": slip}, crops={"supplier_gstin": slip}))
     assert f["supplier_gstin"].value == slip and f["supplier_gstin"].status is Status.REVIEW      # rules still fail

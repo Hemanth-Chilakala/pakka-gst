@@ -11,7 +11,7 @@ _DEVANAGARI = str.maketrans("०१२३४५६७८९", "0123456789")
 _DASHES = str.maketrans({c: "-" for c in "‐‑‒–—−"})
 
 # --------------------------------------------------------------------------- amounts
-_CURRENCY = re.compile(r"(₹|\bRs\b\.?|\bINR\b|\bRupees\b|रु\.?|रुपये)", re.I)
+_CURRENCY = re.compile(r"(₹|\bRs\s\.(?=\d{1,3},|\d+\.)|\bRs\b\.?|\bINR\b|\bRupees\b|रु\.?|रुपये)", re.I)
 _WESTERN = re.compile(r"\d{1,3}(,\d{3})*$")
 _INDIAN = re.compile(r"\d{1,2}(,\d{2})*,\d{3}$")
 _PLAIN = re.compile(r"\d+$")

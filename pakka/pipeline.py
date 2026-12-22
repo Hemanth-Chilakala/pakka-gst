@@ -35,7 +35,7 @@ from PIL.Image import Image
 
 from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
 
-from .rules import blame, blocked, parse_amount, parse_amount_words, passes, run_rules, state_in
+from .rules import blame, blocked, clean_gstin, format_ok, gstin_ok, parse_amount, parse_amount_words, passes, run_rules, state_in
 from .rules.parse import ascii_digits
 from .signals.closed import SURE, around, page_says, without_time
 from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile
@@ -46,7 +46,7 @@ from .signals.document import other_document, second_document, squeezed, strange
 from .signals.evidence import OTHER, OWN, UNLABELLED, Evidence, Spot, evidence, find_spots, in_address, label_box
 from .signals.injection import instruction_like, locate, touched
 from .signals.layout import Page, Seg, finished_part, segments_from_transcript, segments_from_words
-from .signals.party import link, other_firm, seller_name
+from .signals.party import edits, link, other_firm, seller_name
 from .signals.normalise import FIELD_TYPE, look_alike, normalise, same
 from .signals.quality import clarity
 from .signals.suggest import suggest
@@ -424,7 +424,11 @@ class _Sheet:
             first = on_page if len(self.pages) < 2 else evidence(name, value, self.pages[0], name in self.touched)      # a second engine moves no crop
             spot = first and (first.spot or first.near)
             label = label_box(name, self.pages[0]) if self.pages else None
-            self.aims[name] = crop_box(self.page.size, name, spot.box if spot else None, label)
+            place = spot.box if spot else None
+            if place and kind == "words" and value and _fragment(name, value, spot.text):
+                line = place[3] - place[1]              # one line of a wrapped amount in words: the others are above and below
+                place = (place[0], place[1] - 2 * line, place[2], place[3] + 2 * line)
+            self.aims[name] = crop_box(self.page.size, name, place, label)
         shown = self.closer(name, value, on_page) if readable and in_text.score == OWN and not in_text.rivals else on_page
         if name == "place_of_supply" and shown and shown.spot and shown.score < OWN and all(in_address(s, self.segs_of(name, shown.spots)) for s in shown.spots):
             shown = replace(shown, score=0.0, spot=None, spots=())
@@ -561,19 +565,55 @@ class _Sheet:
     def may_adopt(self, name: str, crop: str) -> bool:
         """The page itself must show the crop value at the right label and nothing else there, and no rule may object.
 
-        One objection to the first reading does not count: a GSTIN of the wrong length, when Read B shows the crop value too.
-        Then the page is fine and only that reading is wrong. Any other broken rule may be printed that way."""
+        A broken rule of the first reading may be printed that way, so it forbids the change. Two cases are settled: a GSTIN that
+        cannot exist (`mended`), and a place of supply without a state, a city from an address, when both sources show the crop's state
+        at the label."""
         if not self.cfg.adopt_crop or not self.pages or not self.seen(name, crop):
             return False
-        broken = {r.rule for r in run_rules(self.first, self.context, self.cfg.today) if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
-        text = evidence(name, crop, self.text_segs)
-        if broken and not (broken == {f"{name}:format"} and text.score == OWN and not text.rivals and self.complete):
+        if name in blocked(run_rules({**self.values, name: crop}, self.context, self.cfg.today)):
             return False
-        page = self.find(name, crop)[1]
+        if FIELD_TYPE[name] == "gstin" and self.mended(name, crop) is not None:
+            return True
+        broken = {r.rule for r in run_rules(self.first, self.context, self.cfg.today) if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
+        text, page = self.find(name, crop)
+        if name == "place_of_supply" and not any(state_in(self.first[name])) and broken <= {"place_consistent"}:
+            return self.complete and all(e.score == OWN and not e.rivals for e in (text, page))
+        if broken:
+            return False
         if not any(_printed(name, crop, p) for p in self.pages) or any(_printed(name, self.first[name], p) for p in self.pages):
             return False
-        return (page.score == OWN and not page.rivals and page.slip is None
-                and name not in blocked(run_rules({**self.values, name: crop}, self.context, self.cfg.today)))
+        return page.score == OWN and not page.rivals and page.slip is None
+
+    def mended(self, name: str, crop: str) -> list[Spot] | None:
+        """The first reading is no GSTIN at all: wrong pattern or wrong check digit. The crop gives one that is, and the OCR engine shows
+        exactly these characters at this label and never the first ones. Only a misread can look like that: for a bill printed wrong the
+        OCR engine would have to make the one mistake that satisfies the check digit. The exception is a doubled character, which every
+        reader likes to drop, so there Read B must show the crop's number too.
+
+        Returns the places where Read B has the same number misread, which is then no other value; None when this is not settled."""
+        first, (text, page) = self.first[name], self.find(name, crop)
+        if gstin_ok(first) or not gstin_ok(crop) or not self.complete or page.score < UNLABELLED or page.rivals:
+            return None
+        if not any(_printed(name, crop, p) for p in self.pages) or any(_printed(name, first, p) for p in self.pages):
+            return None
+        if text.score == OWN and not text.rivals:
+            return []
+        def single(t): return re.sub(r"(.)\1+", r"\1", clean_gstin(t))
+        if single(first) == single(crop):
+            return None
+        near = [t for t in (first, *(s.text for s in text.rivals)) if gstin_ok(t) or edits(clean_gstin(t), clean_gstin(crop)) > 3]
+        return None if near or text.spot or not text.rivals else list(text.rivals)
+
+    def mend(self, spots: Sequence[Spot], value: str) -> None:
+        """Read B with a misread GSTIN put right. Everything found in it so far is looked up again."""
+        fixed = list(self.text_segs)
+        for s in spots:
+            fixed = [replace(g, text=g.text.replace(s.text, value), src=[0] * len(g.text.replace(s.text, value))) if s.text in g.text else g for g in fixed]
+        self.text_segs = Page(fixed)
+        self.found.clear()
+        self.blocks.clear()
+        for name in ("text_flat", "numbers"):
+            self.__dict__.pop(name, None)
 
     def seen(self, name: str, crop: str) -> bool:
         """The OCR engine finds this value inside the part of the page that was shown. On an empty crop Patram may invent one."""
@@ -594,7 +634,11 @@ class _Sheet:
             r.read_crop = None if g.truncated else clean_reply(r.name, g.text)
             if r.read_crop and FIELD_TYPE[r.name] == "date":
                 r.read_crop = without_time(r.read_crop)
+            if r.read_crop and FIELD_TYPE[r.name] == "gstin" and gstin_ok(r.before.value) and not format_ok(r.read_crop):
+                r.read_crop = None                      # no GSTIN at all: this look found nothing, for or against
             if r.read_crop and not same(r.name, r.read_crop, r.before.value) and self.may_adopt(r.name, r.read_crop):
+                if FIELD_TYPE[r.name] == "gstin" and (spots := self.mended(r.name, r.read_crop)):
+                    self.mend(spots, r.read_crop)
                 final[r.name], at = r.read_crop, g.text.find(r.read_crop)
                 tokens[r.name] = belief(g, at, at + len(r.read_crop)) if at >= 0 else belief(g, 0, 0)
         rules = self.rules if final == self.values else run_rules(final, self.context, self.cfg.today)

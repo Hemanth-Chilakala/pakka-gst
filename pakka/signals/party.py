@@ -228,7 +228,7 @@ def seller_name(value: str, spots: Sequence[Spot], segs: Sequence[Seg]) -> str |
     return spots[0].seg.text if spots else value
 
 
-def _edits(a: str, b: str) -> int:
+def edits(a: str, b: str) -> int:
     """Characters changed, lost or added between two short texts."""
     row = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
@@ -247,7 +247,7 @@ def other_firm(name: str, gstin: str | None, buyer: str | None, segs: Sequence[S
     for s in find_spots("supplier_gstin", segs):
         if buyer and s.norm == normalise("buyer_gstin", buyer) or not format_ok(s.norm):       # "5 Battery 12V 35Ah" has 15 characters too
             continue
-        if any(s.norm != k and _edits(s.norm, k) <= 2 for k in known):
+        if any(s.norm != k and edits(s.norm, k) <= 2 for k in known):
             continue
         role = "seller" if s.norm in sellers else owner(s, name, segs)[0]
         sellers |= {s.norm} if role == "seller" else set()

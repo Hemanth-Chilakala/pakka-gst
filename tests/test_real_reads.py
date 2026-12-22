@@ -1,4 +1,5 @@
 """Classes of faults that the first real reads of the fit split showed. All bills here are invented."""
+import re
 from decimal import Decimal
 
 import pytest
@@ -6,8 +7,8 @@ from PIL import Image
 
 from evals import receipts
 from evals.judge import cord_amounts
-from pakka.pipeline import _Sheet
-from pakka.rules import run_rules
+from pakka.pipeline import Config, _Sheet
+from pakka.rules import gstin_ok, parse_amount, run_rules
 from pakka.signals.closed import without_time
 from pakka.signals.context import rule_context
 from pakka.signals.block import label_rest, no_figure, reconcile
@@ -357,3 +358,39 @@ def test_rounding_and_a_discount_above_the_subtotal_belong_to_the_sum():
 def test_the_same_gstin_misread_is_no_second_firm(printed, found):
     segs = segments_from_transcript(f"Asha Traders\nGSTIN: {printed}\nBill To\nKumar Stores\nGSTIN: {B}")
     assert bool(other_firm("Asha Traders", S, B, segs)) == found
+
+
+# ------------------------------------------------------------------------------------- what a closer look may change
+def _swap(g, i):
+    return g[:i] + g[i + 1] + g[i] + g[i + 2:]
+
+
+def test_two_misreads_of_a_gstin_yield_to_the_crop_when_the_page_shows_it():
+    page = f"Asha Traders\nGSTIN: {S}\nBill To\nKumar Stores\nGSTIN: {B}"
+    bad = next(x for i in range(2, 12) if not gstin_ok(x := _swap(B, i)) and x != B and re.sub(r"(.)\1+", r"\1", x) != re.sub(r"(.)\1+", r"\1", B))
+    a = dict(supplier_name="Asha Traders", supplier_gstin=S, buyer_gstin=bad)
+    got = look(a, page.replace(B, bad), page, dict(buyer_gstin=B))["buyer_gstin"]
+    assert got.value == B and got.read_a == got.read_b == bad and got.status is Status.ACCEPT
+    held = look(a, page.replace(B, bad), page.replace(B, bad), dict(buyer_gstin=B))["buyer_gstin"]        # printed wrong
+    assert held.value == bad and held.status is Status.REVIEW
+    blind = look(a, page.replace(B, bad), page.replace(B, "27 AB?"), dict(buyer_gstin=B))["buyer_gstin"]  # the page is not readable there
+    assert blind.value == bad and blind.status is Status.REVIEW
+
+
+def test_a_reply_that_is_no_gstin_says_nothing():
+    page = f"Asha Traders\nGSTIN: {S}\nBill To\nKumar Stores\nGSTIN: {B}"
+    a = dict(supplier_name="Asha Traders", supplier_gstin=S, buyer_gstin=B)
+    for reply, held in ((B[:5] + B[6:], False), ("GST/25-26/3276", False), (B, False), (S, True)):
+        got = look(a, page, page, dict(buyer_gstin=reply), config=Config(doubt_belief=1.0))["buyer_gstin"]
+        assert got.value == B and (got.status is Status.REVIEW) == held, (reply, got.reasons)
+
+
+@pytest.mark.parametrize("on_page, value", [("Kerala", "Kerala"), ("Goa", "Kochi")])
+def test_a_city_from_an_address_yields_to_the_state_at_the_label(on_page, value):
+    text = "Asha Traders\nMarket Road, Kochi\nPlace of Supply: {}\nInvoice No: A-17"
+    got = look(dict(place_of_supply="Kochi", invoice_no="A-17"), text.format("Kerala"), text.format(on_page), dict(place_of_supply="Kerala"))["place_of_supply"]
+    assert got.value == value
+
+
+def test_a_dot_after_a_space_belongs_to_the_rupee_sign_only_when_the_figure_has_its_own():
+    assert parse_amount("Rs .54,328.00") == parse_amount("54328") and parse_amount("Rs .50") is None

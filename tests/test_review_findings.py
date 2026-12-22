@@ -192,9 +192,10 @@ def test_a_gstin_of_the_wrong_length_is_replaced_only_with_every_other_reader_ag
     for args in ((a, f"Buyer GSTIN: {LONG}", b, fix), (a, b, f"Buyer GSTIN: {LONG}", fix), (a, b, "", fix)):
         g = look(*args)["buyer_gstin"]
         assert g.value == LONG and g.status is Status.REVIEW, args
-    wrong = B[:-1] + ("A" if B[-1] != "A" else "C")                  # a printed check digit is never repaired this way
-    g = look(dict(buyer_gstin=wrong), b, None, fix)["buyer_gstin"]
-    assert g.value == wrong and g.status is Status.REVIEW and g.suggestion == B
+    wrong = B[:-1] + ("A" if B[-1] != "A" else "C")                  # a check digit printed wrong stays, whatever the crop says
+    for args in ((b, f"Buyer GSTIN: {wrong}"), (f"Buyer GSTIN: {wrong}", f"Buyer GSTIN: {wrong}"), (b, "")):
+        g = look(dict(buyer_gstin=wrong), *args, fix)["buyer_gstin"]
+        assert g.value == wrong and g.status is Status.REVIEW
     assert clean_reply("buyer_gstin", LONG) == LONG and clean_reply("buyer_gstin", f"The GSTIN is {LONG}.") == LONG      # never trimmed
 
 
