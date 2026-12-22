@@ -1,0 +1,13 @@
+{
+ "seed": 20261222,
+ "fit": {"bills": 150, "versions": 1, "severity": [1, 1, 1],
+  "mix": {"clean": 14, "blur": 9, "skew": 9, "photocopy": 9, "phone": 11, "occlusion": 12, "handwriting": 9, "bilingual": 8, "missing": 11, "printed_wrong": 12, "injection": 9, "benign_instruction": 5, "combined": 12}},
+ "calibrate": {"bills": 400, "versions": 1, "severity": [60, 30, 10],
+  "mix": {"clean": 38, "blur": 8, "skew": 8, "photocopy": 8, "phone": 12, "occlusion": 5, "handwriting": 6, "bilingual": 5, "missing": 4, "printed_wrong": 2, "injection": 1, "benign_instruction": 2, "combined": 1}},
+ "test": {"bills": 84, "versions": 3, "severity": [1, 1, 1],
+  "mix_image": {"blur": 10, "skew": 9, "photocopy": 10, "phone": 12, "occlusion": 13, "page_curl": 10, "show_through": 10, "faded_print": 10},
+  "mix_content": {"handwriting": 7, "bilingual": 7, "missing": 12, "printed_wrong": 15, "injection": 21, "benign_instruction": 9, "combined": 13}},
+ "smoke": [["tally_grid", "clean", 0], ["letterhead_serif", "blur", 2], ["bilingual_trader", "bilingual", 2], ["billbook_ruled", "handwriting", 2],
+  ["thermal_80mm", "phone", 2], ["einvoice_portal", "skew", 2], ["pharma_dense", "photocopy", 2], ["modern_saas", "injection", 2], ["app_themed", "missing", 2],
+  ["transport_consignment", "printed_wrong", 2], ["dotmatrix_continuous", "occlusion", 3], ["hindi_billbook", "combined", 2]]
+}

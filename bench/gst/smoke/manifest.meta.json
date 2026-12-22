@@ -1,0 +1,38 @@
+{
+ "split": "smoke",
+ "bills": 12,
+ "pages": 12,
+ "hash": "bf9d39aab4b88037afc880891a8dd20fa4bf21e53d993a4c12cd8bdfc16f70ca",
+ "code": "ec1ca7700eddd3b0",
+ "playwright": "1.66.1",
+ "seed": 20261222,
+ "conditions": {
+  "bilingual": 1,
+  "blur": 1,
+  "clean": 1,
+  "combined": 1,
+  "handwriting": 1,
+  "injection": 1,
+  "missing": 1,
+  "occlusion": 1,
+  "phone": 1,
+  "photocopy": 1,
+  "printed_wrong": 1,
+  "skew": 1
+ },
+ "families": {
+  "app_themed": 1,
+  "bilingual_trader": 1,
+  "billbook_ruled": 1,
+  "dotmatrix_continuous": 1,
+  "einvoice_portal": 1,
+  "hindi_billbook": 1,
+  "letterhead_serif": 1,
+  "modern_saas": 1,
+  "pharma_dense": 1,
+  "tally_grid": 1,
+  "thermal_80mm": 1,
+  "transport_consignment": 1
+ },
+ "problems": 0
+}
