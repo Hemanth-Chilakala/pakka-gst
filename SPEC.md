@@ -59,11 +59,13 @@ Cost control: steps 5 and 6 run only for doubtful fields. Report Patram calls an
 
 **Threshold and claim**
 - The primary target is **2%** unsafe accepts. The 1% point is reported descriptively only.
-- Fit the trust model and choose candidates on `fit`. Freeze. Certify on `calibrate` with a document-level test that allows any dependence inside a bill: with A_i accepted and W_i unsafe accepted fields on bill i, K = 12 and target r, certify when the product over bills of 1 + (r*A_i - W_i) / ((1-r)*K) reaches 20 (95%, one-sided). Try several thresholds only in a fixed order set in advance, strictest first, stopping at the first failure.
+- Fit the trust model and choose candidates on `fit`. Freeze. Certify on `calibrate` with a document-level test that allows any dependence inside a bill: with A_i accepted and W_i unsafe accepted fields on bill i, K = 12 and target r, certify when the product over bills of 1 + (r*A_i - W_i) / ((1-r)*K) reaches 20 (95%, one-sided). Try several thresholds only in an order fixed on `fit`: start at the one with the largest expected evidence, then only loosen, stopping at the first failure. (Strictest first cannot work: it accepts too few fields to gather evidence.)
+- Bills needed at 2% with zero unsafe accepts: 149 at 100% coverage, 185 at 80%, 247 at 60%, 369 at 40%. Every unsafe accept adds more. Plan 400 independent calibration bills.
+- If nothing certifies, every system alike uses the loosest candidate with at most 2% unsafe accepts on `calibrate`, labelled "empirical, not certified".
 - We may say: "the frozen policy passed a one-sided 95% test at 2% on our stated calibration population; on unseen templates it accepted X% with Y of Z wrong". We may **not** say that it guarantees any error rate on new or real bills. If certification fails, we report that.
 
 **Data**
-- *DUDE* (CC BY 4.0): development from train, test from a fixed document-grouped sample of validation, with natural unanswerable questions. Never choose pages using answer locations. The primary public reliability benchmark.
+- *DUDE* (CC BY 4.0): development from train, test from a fixed document-grouped sample of validation, with natural unanswerable questions. Never choose pages using answer locations. The licence covers the questions and answers, not most source pages, so reads stay short and question-specific and no page transcript is released. The primary public reliability benchmark.
 - *CORD-v2* (CC BY 4.0): the 100 test receipts, monetary fields. Evidence of transfer to another layout and language, not of GST accuracy. SROIE is dropped: redistribution rights are unconfirmed.
 - *GST stress set* (synthetic): conditions are clean, blur, skew, photocopy, phone photo, stamp or fold, handwriting-style, bilingual, missing field, printed-wrong, injection. Variants of one base bill stay in one split; merchants do not cross splits. Includes unusual but valid bills (discounts, freight, several rates, swapped parties, repeated amounts) so the rules cannot win by construction.
 - *Challenge set*: written by a different author, who has not seen the main generator or the rules.
