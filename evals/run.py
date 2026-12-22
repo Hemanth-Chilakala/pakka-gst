@@ -11,7 +11,7 @@ import numpy as np
 from . import analysis, config, evidence, figures, judge, metrics as M, protocol, report, truth
 from .frame import Frame, Output, build, split
 from .summary import Scorer, difference, plain
-from .systems import (END_TO_END, LABELS, OURS, PRIMARY_BASELINE, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, strict_verdict, wanted)
+from .systems import (END_TO_END, LABELS, OTHER, OURS, PRIMARY_BASELINE, SHOWN, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, strict_verdict, wanted)
 
 
 def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
@@ -37,12 +37,16 @@ def plan(pool: Executor, fits: dict[str, Frame], ablations: bool = True) -> dict
     for f in fits.values():
         protocol.gate_active(f)
     picks = {n: j.result() for n, j in {n: pool.submit(choose_version, f) for n, f in fits.items()}.items()}
-    jobs = {n: {s.name: pool.submit(propose, s, as_chosen(f, picks[n])) for s in wanted(TRUST, ablations, gate_of(picks[n]))} for n, f in fits.items()}
+    jobs = {n: {s.name: pool.submit(propose, s, as_chosen(f, picks[n])) for s in wanted(TRUST, ablations, gate_of(picks[n]), other_gate(picks[n]))} for n, f in fits.items()}
     return {n: {"version": picks[n], "systems": {k: j.result() for k, j in js.items()}} for n, js in jobs.items()}
 
 
 def gate_of(pick: dict | None) -> str:
     return pick["gate"] if pick else "proof"
+
+
+def other_gate(pick: dict | None) -> str | None:
+    return pick.get("other") if pick else None
 
 
 def submit(pool: Executor, frames: dict[str, Frame], tests: list[Frame], frozen: dict, ablations: bool = True) -> dict:
@@ -52,7 +56,7 @@ def submit(pool: Executor, frames: dict[str, Frame], tests: list[Frame], frozen:
     pick = frozen["version"]
     protocol.compare(f"{frames['fit'].dataset}, the version", pick, choose_version(frames["fit"]))
     f_fit, f_cal, *tests = (as_chosen(f, pick) for f in (frames["fit"], frames["calibrate"], *tests))
-    return {s.name: pool.submit(run_one, s, f_fit, f_cal, tests, frozen["systems"]) for s in wanted(TRUST, ablations, gate_of(pick))}
+    return {s.name: pool.submit(run_one, s, f_fit, f_cal, tests, frozen["systems"]) for s in wanted(TRUST, ablations, gate_of(pick), other_gate(pick))}
 
 
 def reading_quality(f: Frame, scorer: Scorer) -> dict:
@@ -93,7 +97,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
     full = {k: scorer.score(o) for k, o in outs.items()}
     stats = {k: v[0] for k, v in full.items()}
     minus = lambda a, b: {m: difference(full[a], full[b], m) for m in ("coverage", "wrong_rate", "strict_rate", "review_share", "aurc")}
-    main = [n for n in TRUST if n in outs]
+    main = [n for n in SHOWN if n in outs]
     pages = np.array([p.condition for p in f.pages])[f.page_of]
     ours, base = outs[OURS], outs.get(PRIMARY_BASELINE)
     names = np.array(f.names)
@@ -103,6 +107,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
         "end_to_end": [n for n in END_TO_END if n in outs],
         "sizes": sizes | {"test_pages": len(f.pages), "test_groups": scorer.n, "test_fields": len(f), "exportable": int(f.exportable.sum())},
         "primary": minus(OURS, PRIMARY_BASELINE) if base else None,
+        "primary_other": {k: minus(k, PRIMARY_BASELINE) for k in OTHER.values() if base and k in outs},
         "same_answers": minus("ours_no_crop", PRIMARY_BASELINE) if base and "ours_no_crop" in outs else None,
         "ablations": {k: minus(k, OURS) for k in outs if k.startswith("ours_without_")},
         "crop": analysis.crop_changes(f, ours), "injection": analysis.injection(f, outs, scorer),

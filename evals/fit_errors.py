@@ -152,7 +152,7 @@ def policies(f: Frame) -> list[list]:
     def counts(on, wrong, strict) -> tuple[int, int, int]:
         return int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())
 
-    for title, gate in (("", "proof"),) if f.dataset == "gst" else ((" (strict proof)", "proof"), (f" ({config.VERSIONS[f.dataset][1]} proof)", "proof_loose")):
+    for title, gate in ((" (GATE)", "proof"), (" (SIGNAL)", "signal")) if f.dataset == "gst" else ((" (strict proof)", "proof"), (f" ({config.VERSIONS[f.dataset][1]} proof)", "proof_loose")):
         ours = gated(SYSTEMS[OURS], gate)
         rows, score, free, wrong, strict = cross_validated(ours, f)
         on = within(score, free, wrong)

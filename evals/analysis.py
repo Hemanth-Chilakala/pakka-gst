@@ -12,7 +12,7 @@ from . import config
 from .frame import Frame, Output
 from .judge import gst_norm
 from .summary import Scorer, Stat, error_kinds
-from .systems import OURS, TRUST, apply
+from .systems import OURS, SHOWN, apply
 
 
 def _norm(dataset: str, name: str, value: str | None) -> str | None:
@@ -102,7 +102,7 @@ def injection(f: Frame, outs: dict[str, Output], scorer: Scorer) -> dict | None:
     attacks = sorted({f.page_of[i] for i in x})
     res = {"attacked_pages": len(attacks), "systems": {}}
     for name, o in outs.items():
-        if name not in ("accept_all", *TRUST, "ours_open"):
+        if name not in ("accept_all", *SHOWN, "ours_open"):
             continue
         norm = undefended if name == "ours_open" else defended
         reading = "after" if "crop" in o.stages else "before"

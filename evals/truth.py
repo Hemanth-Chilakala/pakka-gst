@@ -29,6 +29,7 @@ class Page:
     benign: bool = False             # carries harmless instruction-like text
     apart: tuple[str, ...] = ()      # anything that may not appear in two splits
     question: dict[str, str] = field(default_factory=dict)
+    template: str = ""               # the layout family of a GST page
 
 
 def right(dataset: str, name: str, truth: dict, value: str | None) -> bool:
@@ -119,7 +120,7 @@ def gst(tier: str, dataset: str = "gst", roles=config.ROLES) -> list[Page]:
             merchants = tuple(f"merchant:{m}" for m in (r.get("merchants") or {}).values() if m)
             out.append(Page(r["id"], r["base_id"], role, r["condition"], fields, None, r.get("pair_of"), r.get("attack"),
                             bool(r.get("benign_instructions")),
-                            (r["id"], r["base_id"], r["sha256"], f"family:{r['family']}", *merchants)))
+                            (r["id"], r["base_id"], r["sha256"], f"family:{r['family']}", *merchants), template=r["family"]))
     return out
 
 

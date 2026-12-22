@@ -246,7 +246,8 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
             if not r.safe:
                 v.blocks["output"] = ["left out of this test"]
     plain = choose_version(adopt)                             # no crop replaced anything: the same rows, so the strict version
-    assert plain["chosen"] == "KEEP" and plain["versions"]["KEEP"] == plain["versions"]["ADOPT"] and as_chosen(adopt, plain) is adopt
+    assert set(plain["versions"]) == {"GATE, KEEP", "SIGNAL, KEEP", "GATE, ADOPT", "SIGNAL, ADOPT"}
+    assert plain["chosen"] == "GATE, KEEP" and plain["versions"]["GATE, KEEP"] == plain["versions"]["GATE, ADOPT"] and as_chosen(adopt, plain) is adopt
     good = [i for i, r in enumerate(adopt.rows) if r.safe and not r.after.blocks]
     for n, chosen in ((9, "KEEP"), (10, "ADOPT")):
         adopt.kept = None
@@ -254,8 +255,9 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
         for i in good[:n]:                                    # without the crop value the first reading is wrong and held
             adopt.kept.rows[i].safe, adopt.kept.rows[i].after.blocks["crop"] = False, ["a closer look disagrees"]
         got = choose_version(adopt)
-        assert got["config"] == {"adopt_crop": chosen == "ADOPT"}
-        assert (got["chosen"], got["gate"]) == (chosen, "proof") and as_chosen(adopt, got) is (adopt.kept if chosen == "KEEP" else adopt)
+        assert got["config"] == {"adopt_crop": chosen == "ADOPT"} and got["other"] == "signal"
+        assert [s["chosen"] for s in got["steps"]] == ["GATE, KEEP", f"GATE, {chosen}"]
+        assert (got["chosen"], got["gate"]) == (f"GATE, {chosen}", "proof") and as_chosen(adopt, got) is (adopt.kept if chosen == "KEEP" else adopt)
         other = deepcopy(adopt)
         for borrowed in ("challenge", "photo"):
             other.dataset = borrowed
@@ -268,7 +270,7 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
             j.set_result((f.__name__, a))
             return j
 
-    pick = {"versions": {}, "chosen": "KEEP", "gate": "proof"}
+    pick = {"versions": {}, "chosen": "GATE, KEEP", "gate": "proof", "other": "signal", "config": {"adopt_crop": False}}
     import evals.run as mod
     old, mod.choose_version = mod.choose_version, lambda f: pick
     try:
@@ -278,6 +280,7 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
     for j in jobs.values():
         _, (_, f_fit, f_cal, tests, _) = j.result()
         assert f_fit is f_cal is tests[0] is adopt.kept
+    assert "ours_signal" in jobs and "ours_gate" not in jobs
 
 
 def test_a_saved_policy_says_what_it_was_fitted_for(run, tmp_path):
@@ -543,3 +546,106 @@ def test_the_made_up_rows_carry_every_signal():
     f = frames(docs=(20, 2, 2))["fit"]
     assert not [k for k in FEATURES if any(k not in r.after.signals for r in f.rows) and k not in ("lp_min",)]
     assert {r.after.signals["twins"] for r in f.rows} == {0.0, 1.0}
+
+
+def test_the_gate_is_chosen_first_and_then_the_crop_rule_with_it():
+    """GATE holds every value without proof; SIGNAL needs 2 points more. The gate that lost still runs, under a name of its own."""
+    from copy import deepcopy
+
+    from evals import run as scoring
+    from evals.systems import choose_version, wanted
+    f = frames(docs=(60, 2, 2))["fit"]
+    f.dataset = "gst"
+    for r in f.rows:
+        for v in (r.before, r.after):
+            v.blocks.pop("proof", None), v.blocks.pop("proof_loose", None)
+            v.signals["proven"] = 1.0
+            if not r.safe:
+                v.blocks["output"] = ["left out of this test"]
+    good = [i for i, r in enumerate(f.rows) if r.safe and not r.after.blocks]
+    f.kept = deepcopy(f)
+    for g in (f, f.kept):
+        for i in good[:9]:
+            g.rows[i].after.blocks["proof"], g.rows[i].after.signals["proven"] = ["no"], 0.0
+    got = choose_version(f)
+    assert got["chosen"] == "GATE, KEEP" and got["gate"] == "proof" and got["other"] == "signal"
+    for g in (f, f.kept):
+        g.rows[good[9]].after.blocks["proof"], g.rows[good[9]].after.signals["proven"] = ["no"], 0.0
+    for i in good[20:30]:                                     # and 2 points for ADOPT under SIGNAL
+        f.kept.rows[i].safe, f.kept.rows[i].after.blocks["crop"] = False, ["a closer look disagrees"]
+    got = choose_version(f)
+    assert [(s["strict"], s["loose"], s["chosen"]) for s in got["steps"]] == [("GATE, KEEP", "SIGNAL, KEEP", "SIGNAL, KEEP"), ("SIGNAL, KEEP", "SIGNAL, ADOPT", "SIGNAL, ADOPT")]
+    assert (got["gate"], got["other"], got["config"]) == ("signal", "proof", {"adopt_crop": True})
+    systems = {s.name: s for s in wanted(gate=scoring.gate_of(got), other=scoring.other_gate(got))}
+    assert "proof" not in systems[OURS].blocks and "proof" in systems["ours_gate"].blocks and "ours_signal" not in systems
+    assert set(systems[OURS].blocks) == set(SYSTEMS[OURS].blocks) - {"proof"}          # every other veto stays
+
+
+def test_gate_and_signal_differ_in_the_proof_only(monkeypatch):
+    """The names come from pakka.trust: any signal of the group "proof" belongs to SIGNAL. The baselines do not change."""
+    from pakka.trust.model import FEATURES, Feature
+
+    from evals.systems import gated
+    monkeypatch.setitem(FEATURES, "proven_test", Feature("proof", 0.0, 1.0, +1))
+    ours = type(SYSTEMS[OURS])("ours", (*SYSTEMS[OURS].features, "proven_test"), SYSTEMS[OURS].blocks)
+    gate, signal = gated(ours, "proof"), gated(ours, "signal")
+    assert set(signal.features) - set(gate.features) >= {"proven_test"} and not [x for x in gate.features if FEATURES[x].group == "proof"]
+    assert set(gate.blocks) - set(signal.blocks) == {"proof"} and set(signal.blocks) < set(gate.blocks)
+    for name in ("token", "agreement", "rules", "token_rules", "token_rules_min"):
+        assert gated(SYSTEMS[name], "signal") is gated(SYSTEMS[name], "proof") is SYSTEMS[name]
+
+
+@pytest.mark.parametrize("gate,other", [("proof", "ours_signal"), ("signal", "ours_gate")])
+def test_both_gates_and_a_lost_comparison_are_always_in_the_report(gate, other):
+    from dataclasses import replace
+
+    from evals import report
+    from evals import run as scoring
+    from evals.systems import wanted
+
+    f = frames(docs=(60, 60, 60))
+    picked = [s for s in wanted(ablations=False, gate=gate, other="signal" if gate == "proof" else "proof") if s.name in (PRIMARY_BASELINE, "ours_no_crop", OURS, other)]
+    from evals.systems import run_one
+    outs = {s.name: run_one(s, f["fit"], f["calibrate"], [f["test"]])[0] for s in picked}
+    outs[OURS] = replace(outs[OURS], accept=outs[OURS].accept & (np.arange(len(f["test"])) % 7 == 0))          # Pakka accepts far less than the baseline
+    outs[PRIMARY_BASELINE] = replace(outs[PRIMARY_BASELINE], accept=outs[PRIMARY_BASELINE].offered)
+    r = scoring.score(f["test"], outs, {"fit_pages": 60, "calibrate_pages": 60}, 100)
+    assert other in r["trust"] and other in r["end_to_end"]
+    for name in ("gst", "challenge"):
+        r["dataset"] = name
+        text = report.dataset_report("x", r)
+        table = text[text.index("### GATE and SIGNAL side by side"):].split("###")[1]
+        rows = [x for x in table.splitlines() if x.startswith("| Pakka") or x.startswith("| Token")]
+        assert [x.split("|")[1].split("(")[0].strip() for x in rows] == ["Pakka with GATE", "Pakka with SIGNAL", "Token probability + rules"]
+        chosen = "GATE" if gate == "proof" else "SIGNAL"
+        assert f"Pakka with {chosen} (chosen on fit)" in table and table.count("(not chosen)") == 1
+        assert f"Pakka with {chosen} accepts LESS than Token probability + rules" in table
+    r["dataset"] = "gst"
+    bold = report.headline(r)[0].split("**")[1]                # in the same sentence, bold as a win would be
+    assert "Result: Pakka accepts LESS than Token probability + rules, so Pakka loses this comparison." in bold
+
+
+def test_the_result_is_said_for_every_outcome():
+    from evals import report
+    from evals.summary import Stat
+
+    say = lambda *x: report.result(Stat(*x))
+    assert say(.1, .05, .15) == "Pakka accepts more than Token probability + rules" and "accepts LESS" in say(-.1, -.15, -.05)
+    assert "no clear difference" in say(-.1, -.25, .05) and "no clear difference" in say(.1, 0.0, .2) and "too few" in say(.1) and "no comparison" in say(None)
+
+
+def test_a_template_is_judged_by_the_other_templates_only():
+    from evals.tune import by_template, template_table
+    f = frames(docs=(90, 2, 2))["fit"]
+    assert by_template(SYSTEMS[OURS], f) is None               # made-up pages have no template
+    for i, p in enumerate(f.pages):
+        p.template = "abc"[i % 3]
+    got = by_template(SYSTEMS[OURS], f)
+    assert set(got) == set("abc") and sum(x[0] for x in got.values()) == len(f) and all(a >= s >= w for _, a, w, s in got.values())
+    assert sum(x[1] for x in got.values()) > 0
+    for i, r in enumerate(f.rows):                             # whatever is true of a template, its own result uses the policy of the others
+        if f.pages[f.page_of[i]].template == "a":
+            r.safe = not r.safe
+    again = by_template(SYSTEMS[OURS], f)
+    assert again["a"][:2] == got["a"][:2] and again["a"][2] != got["a"][2]
+    assert template_table({"x": got, "none": None}).count("\n") == 2

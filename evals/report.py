@@ -5,7 +5,7 @@ import math
 
 from . import config
 from .summary import Stat
-from .systems import LABELS, OURS, PRIMARY_BASELINE, strict_verdict
+from .systems import LABELS, OTHER, OURS, PRIMARY_BASELINE, strict_verdict
 
 
 def pct(s: Stat, digits: int = 1, counts: bool = False) -> str:
@@ -132,6 +132,37 @@ def bound(x: float | None) -> str:
     return "undefined" if x is None else "no bound" if x > .9999 else pct(Stat(x))
 
 
+def result(d: Stat, who: str = LABELS[OURS]) -> str:
+    """The outcome of the comparison in one plain sentence, whichever way it went."""
+    base = LABELS[PRIMARY_BASELINE]
+    if d.value is None:
+        return f"no comparison is possible between {who} and {base}"
+    if d.lo is None:
+        return f"too few documents to say whether {who} or {base} accepts more"
+    if d.lo > 0:
+        return f"{who} accepts more than {base}"
+    if d.hi < 0:
+        return f"{who} accepts LESS than {base}, so {who} loses this comparison"
+    return f"no clear difference between {who} and {base}; the 95% interval includes zero"
+
+
+def both_gates(r: dict) -> list[str]:
+    """GATE and SIGNAL next to the baseline, whichever was chosen."""
+    other = next((k for k in OTHER.values() if k in r["outputs"]), None)
+    if not other or PRIMARY_BASELINE not in r["outputs"]:
+        return []
+    chosen = LABELS[next(k for k in OTHER.values() if k != other)]
+    st, outs = r["stats"], r["outputs"]
+    line = lambda label, k, d: [label, pct(st[k]["coverage"]), pts(d["coverage"]) if d else "-", pct(st[k]["review_share"]), *errors(st[k]), status(outs[k]), strict_verdict(outs[k])]
+    rows = {OURS: line(f"{chosen} (chosen on fit)", OURS, r["primary"]), other: line(f"{LABELS[other]} (not chosen)", other, r["primary_other"][other])}
+    return ["### GATE and SIGNAL side by side", "",
+            f"GATE accepts a value only with positive proof. SIGNAL lets a missing proof lower the trust; contradictions still stop a value. Both went through the same recipe, "
+            f"each with its own frozen thresholds and certificate. Everywhere else \"{LABELS[OURS]}\" is the chosen one, {chosen.split()[-1]}. "
+            f"Against the baseline: {result(r['primary']['coverage'], chosen)}; {result(r['primary_other'][other]['coverage'], LABELS[other])}.", "",
+            table(["System", "Accepted automatically", "Against the baseline", "Sent to a person", *ERR, "Certificate", "Strict test"],
+                  [rows[k] for k in sorted(rows, key=lambda k: rows[k][0])] + [line(LABELS[PRIMARY_BASELINE], PRIMARY_BASELINE, None)]), ""]
+
+
 def headline(r: dict) -> list[str]:
     """The one comparison fixed in advance (SPEC section 4), on the GST test set only."""
     if r["dataset"] != "gst" or not r.get("primary"):
@@ -139,7 +170,7 @@ def headline(r: dict) -> list[str]:
     a, b = (r["stats"][k] for k in (OURS, PRIMARY_BASELINE))
     say = lambda k, s: f"{LABELS[k]} accepted {pct(s['coverage'])} of the requested values; {spoken(s)}. {person(s)[0].upper() + person(s)[1:]}"
     return [f"**Headline, fixed in advance: coverage at the threshold frozen for the {config.TARGET:.0%} target, against {LABELS[PRIMARY_BASELINE]}, on unseen templates "
-            f"({r['sizes']['test_groups']} bills).** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", "",
+            f"({r['sizes']['test_groups']} bills). Result: {result(r['primary']['coverage'])}.** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", "",
             *same_answers(r)]
 
 
@@ -165,7 +196,7 @@ def dataset_report(title: str, r: dict) -> str:
            f"({n['exportable']} present, legible and valid). Fit {n['fit_pages']}, calibrate {n['calibrate_pages']} pages.", ""]
     if r.get("engine"):
         out[-2] += f" Patram's answers: {r['engine']}."
-    out += headline(r)
+    out += headline(r) + both_gates(r)
     if n.get("policy_from"):
         out += [f"The policy was frozen on {n['policy_from']}; nothing was fitted here.", ""]
 
@@ -189,17 +220,17 @@ def dataset_report(title: str, r: dict) -> str:
             "value held by a veto or by the proof gate raises AURC. It is a secondary number: the comparison that was fixed in advance is coverage at the frozen threshold.", ""]
     if r.get("primary") and r["dataset"] != "gst":
         d = r["primary"]
-        out += [f"The headline comparison on this benchmark: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target): "
-                f"{pts(d['coverage'])}; wrong among accepted: {pts(d['wrong_rate'])}; by the strict count: {pts(d['strict_rate'])}.", "", *same_answers(r)]
+        out += [f"The headline comparison on this benchmark: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target). **Result: {result(d['coverage'])}.** "
+                f"Coverage {pts(d['coverage'])}; wrong among accepted: {pts(d['wrong_rate'])}; by the strict count: {pts(d['strict_rate'])}.", "", *same_answers(r)]
     if not n.get("policy_from"):
         out += certification(r, r["trust"])
     else:
         out += [f"Certificates and their limits: see {n['policy_from']}. They do not extend to this set.", ""]
     if p := r.get("version"):
-        out += ["### May a closer look replace a value? Chosen on fit" if r["dataset"] == "gst" else "### Version of the proof gate, chosen on fit", "",
-                f"The rule was fixed before the model had answered any page (docs/DATA.md): cross-validation by document on the fit split, coverage with at most "
+        out += ["### Two choices made on fit: the gate, and whether a closer look may replace a value" if r["dataset"] == "gst" else "### Version of the proof gate, chosen on fit", "",
+                f"The rule (docs/DATA.md): cross-validation by document on the fit split, coverage with at most "
                 f"{config.TARGET:.0%} wrong there, and the looser version only if it accepts at least {100 * config.VERSION_MARGIN:g} points more. "
-                f"**Chosen: {p['chosen']}.** These are fit numbers, not a result.", "",
+                + " ".join(f"{s['strict']} or {s['loose']}: {s['chosen']}." for s in p["steps"]) + f" **Chosen: {p['chosen']}.** These are fit numbers, not a result.", "",
                 table(["Version", "Accepted on fit", "Wrong among them", "Strict count"],
                       [[k, f"{x['coverage']:.1%} ({x['accepted']}/{x['requested']})", x["wrong"], x["strict"]] for k, x in p["versions"].items()]), ""]
     if r["end_to_end"]:

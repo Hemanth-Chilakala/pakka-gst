@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from pakka.trust import SYSTEMS, System
-from pakka.trust.model import _folds
+from pakka.trust.model import _folds, answered, fit, out_of_fold, vetoes
 
 from . import collect, config, protocol, run, truth
 from .frame import Frame
@@ -41,6 +41,33 @@ def held_out(rows: list, score: np.ndarray, free: np.ndarray, wrong: np.ndarray,
         if t is not None:
             on |= (fold == k) & free & (score >= t)
     return int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())
+
+
+def by_template(system: System, f: Frame, target: float = config.TARGET) -> dict[str, tuple[int, int, int, int]] | None:
+    """Template -> requested, accepted, wrong, strictly unsafe, when weights, penalty and threshold all come from the other templates.
+
+    Documents of one template look alike, so folds over documents flatter a policy. The test split has templates of its own."""
+    template = np.array([f.pages[i].template for i in f.page_of])
+    if len(set(template)) < 3 or not has_signals(system, f):
+        return None
+    safe = "safe" if system.stage == "after" else "safe_before"
+    use, out = np.array([answered(r, system) for r in f.rows], bool), {}
+    of = lambda at: ([f.rows[i] for i in at], np.array([not vetoes(f.rows[i], system) for i in at], bool), np.array([not getattr(f.rows[i], safe) for i in at], bool))
+    for t in sorted(set(template)):
+        (rest, free, wrong), here = of(np.flatnonzero(use & (template != t))), np.flatnonzero(use & (template == t))
+        model = fit(rest, system)
+        limit = loosest(np.round(out_of_fold(system, rest, model.ridge), 6), free, wrong, target)
+        rows, free, wrong = of(here)
+        on = free & (model.score(rows) >= limit) if limit is not None else np.zeros(len(rows), bool)
+        out[t] = (int((template == t).sum()), int(on.sum()), int(wrong[on].sum()), int((wrong | ~f.legible[here])[on].sum()))
+    return out
+
+
+def template_table(got: dict[str, dict | None]) -> str:
+    got = {k: v for k, v in got.items() if v}
+    names = sorted({t for v in got.values() for t in v})
+    cell = lambda x: f"{x[1] / x[0]:.1%} ({x[2]} / {x[3]})"
+    return table(["System", "All templates", *names], [[k, cell([sum(c) for c in zip(*v.values())]), *(cell(v[t]) for t in names)] for k, v in got.items()])
 
 
 def look(system: System, f: Frame, target: float = config.TARGET) -> dict | None:
@@ -71,11 +98,17 @@ def dataset(pool, f: Frame) -> str:
             for name, (g, gate) in versions(f).items()]
     g = as_chosen(f, pick)
     jobs += [(LABELS[n] + (" (baseline)" if n == PRIMARY_BASELINE else ""), pool.submit(look, gated(SYSTEMS[n], run.gate_of(pick)), g)) for n in TRUST if n != OURS]
+    apart = {f"{LABELS[OURS]}, {name}": pool.submit(by_template, gated(SYSTEMS[OURS], gate), rows) for name, (rows, gate) in versions(f).items()}
+    apart |= {LABELS[n]: pool.submit(by_template, SYSTEMS[n], g) for n in (PRIMARY_BASELINE,)}
     rows = [[name, of(x["chosen"], x["requested"]), *x["chosen"][1:], of(x["held_out"], x["requested"]), *x["held_out"][1:], x["vetoed_right"], x["vetoed_wrong"]]
             for name, j in jobs if (x := j.result())]
-    a, b = pick["versions"].values()
     out += [table(["System", "Accepted", "Wrong", "Strict", "Accepted, threshold from other documents", "Wrong", "Strict", "Correct values held by a veto", "Wrong values held by a veto"], rows), "",
-            f"Version: **{pick['chosen']}**. {' against '.join(pick['versions'])}: {a['coverage']:.1%} against {b['coverage']:.1%}; the looser one needs {100 * config.VERSION_MARGIN:g} points more.", ""]
+            f"Version: **{pick['chosen']}**. " + " ".join(f"{s['strict']} against {s['loose']}: {pick['versions'][s['strict']]['coverage']:.1%} against "
+                                                          f"{pick['versions'][s['loose']]['coverage']:.1%}, so {s['chosen']}." for s in pick["steps"])
+            + f" The looser one needs {100 * config.VERSION_MARGIN:g} points more.", ""]
+    got = {k: j.result() for k, j in apart.items()}
+    if any(got.values()):
+        out += ["Each template with weights and threshold from the other templates: accepted (wrong / strict).", "", template_table(got), ""]
     return "\n".join(out)
 
 

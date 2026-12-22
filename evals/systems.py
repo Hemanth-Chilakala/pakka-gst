@@ -18,14 +18,17 @@ from . import config, protocol
 from .frame import Frame, Output
 
 PRIMARY_BASELINE, OURS = "token_rules", "ours"
+OTHER = {"proof": "ours_gate", "signal": "ours_signal"}        # the gate that was not chosen on fit runs as a system of its own, so both are always shown
 TRUST = ("token", "agreement", "rules", "token_rules", "token_rules_min", "ours_no_crop", "ours")
-END_TO_END = ("accept_all", "native", "token", "token_rules", "ours_no_crop", "ours")
+SHOWN = (*TRUST[:-1], *OTHER.values(), "ours")
+END_TO_END = ("accept_all", "native", "token", "token_rules", "ours_no_crop", *OTHER.values(), "ours")
 ABLATIONS = ("belief", "agreement", "evidence", "rules", "crop", "quality", "proof")
 LABELS = {
     "accept_all": "Accept everything", "native": "Patram's own abstention", "token": "Token probability",
     "agreement": "Agreement of two reads", "rules": "Rules only", "token_rules": "Token probability + rules",
     "token_rules_min": "... with the weakest token only",
     "ours_no_crop": "Pakka without crop re-read", "ours": "Pakka", "ours_open": "Pakka without its defence", "tesseract": "Tesseract + field rules (not Patram)",
+    "ours_gate": "Pakka with GATE", "ours_signal": "Pakka with SIGNAL",
     **{f"ours_without_{g}": f"Pakka without {t}" for g, t in
        (("belief", "token beliefs"), ("agreement", "second read"), ("evidence", "label evidence"), ("rules", "rules"),
         ("crop", "crop re-read (refitted)"), ("quality", "image quality"), ("proof", "the proof gate"))},
@@ -53,8 +56,14 @@ def has_signals(system: System, f: Frame) -> bool:
 
 
 def gated(system: System, gate: str) -> System:
-    """The same system with the chosen version of the proof gate. Systems without a proof gate stay as they are."""
-    return replace(system, blocks=tuple(gate if b == "proof" else b for b in system.blocks))
+    """The same system with the chosen version of the proof gate. Systems without a proof gate stay as they are.
+
+    "proof" and "proof_loose": a veto, and no proof signal in the score. "signal": no veto, and the signals of the group "proof" are in the score."""
+    if "proof" not in system.blocks:
+        return system
+    if gate == "signal":
+        return replace(system, blocks=tuple(b for b in system.blocks if b != "proof"))
+    return replace(system, blocks=tuple(gate if b == "proof" else b for b in system.blocks), features=tuple(x for x in system.features if FEATURES[x].group != "proof"))
 
 
 TASKS = {"gst": "gst", "dude": "qa", "cord": "receipts"}      # what a policy is for. Names do not tell: here the answers of DUDE carry the id of their question
@@ -65,14 +74,15 @@ def versions(f: Frame) -> dict[str, tuple[Frame, str]]:
     if f.dataset not in config.VERSIONS:
         return {}
     strict, loose = config.VERSIONS[f.dataset]
-    if f.dataset == "gst":                           # one proof; the versions differ in whether a crop re-read may replace a value
-        return {strict: (f.kept if f.kept is not None else f, "proof"), loose: (f, "proof")}
+    if f.dataset == "gst":                           # four: what a missing proof does, and whether a crop re-read may replace a value
+        kept = f.kept if f.kept is not None else f
+        return {f"{g}, {crop}": (rows, gate) for crop, rows in ((strict, kept), (loose, f)) for g, gate in zip(config.GATES["gst"], ("proof", "signal"))}
     return {strict: (f, "proof"), loose: (f, "proof_loose")}
 
 
 def as_chosen(f: Frame, pick: dict | None) -> Frame:
     """The rows of the chosen version. The challenge set follows the choice made on the GST set."""
-    return f.kept if pick and pick["chosen"] == "KEEP" and f.kept is not None else f
+    return f.kept if pick and pick.get("config", {}).get("adopt_crop") is False and f.kept is not None else f
 
 
 def loosest(score: np.ndarray, free: np.ndarray, wrong: np.ndarray, target: float) -> float | None:
@@ -95,20 +105,36 @@ def cross_validated(system: System, f: Frame) -> tuple[list, np.ndarray, np.ndar
 
 
 def choose_version(f_fit: Frame, target: float = config.TARGET) -> dict | None:
-    """Which version this set uses, by the rule in docs/DATA.md. None where there is no choice."""
-    out = {}
+    """Which version this set uses, by the rule in docs/DATA.md. None where there is no choice. On GST: the gate first, with KEEP, then the crop
+    rule with the chosen gate."""
+    out, done = {}, {}
     for name, (f, gate) in versions(f_fit).items():
+        if (id(f), gate) in done:                    # no crop replaced a value: KEEP and ADOPT are the same rows
+            out[name] = dict(out[done[id(f), gate]])
+            continue
+        done[id(f), gate] = name
         _, score, free, wrong, strict = cross_validated(gated(SYSTEMS[OURS], gate), f)
         t = loosest(score, free, wrong, target)
         on = free & (score >= t) if t is not None else np.zeros(len(score), bool)
         out[name] = {"gate": gate, "accepted": int(on.sum()), "wrong": int(wrong[on].sum()), "strict": int(strict[on].sum()), "requested": len(f), "coverage": float(on.sum() / len(f))}
     if not out:
         return None
-    strict, loose = out
-    better = out[loose]["coverage"] - out[strict]["coverage"] >= config.VERSION_MARGIN - 1e-9
-    chosen = loose if better else strict
-    pick = {"versions": out, "chosen": chosen, "gate": out[chosen]["gate"]}
-    return pick | ({"config": {"adopt_crop": chosen == "ADOPT"}} if f_fit.dataset == "gst" else {})       # what the app has to run with
+    steps = []
+
+    def step(strict: str, loose: str) -> str:
+        better = out[loose]["coverage"] - out[strict]["coverage"] >= config.VERSION_MARGIN - 1e-9
+        steps.append({"strict": strict, "loose": loose, "chosen": loose if better else strict})
+        return steps[-1]["chosen"]
+
+    if f_fit.dataset != "gst":
+        chosen = step(*out)
+        return {"versions": out, "steps": steps, "chosen": chosen, "gate": out[chosen]["gate"]}
+    keep, adopt = config.VERSIONS["gst"]
+    first = step(*(f"{g}, {keep}" for g in config.GATES["gst"]))
+    chosen = step(first, first.replace(keep, adopt))
+    gate = out[chosen]["gate"]
+    return {"versions": out, "steps": steps, "chosen": chosen, "gate": gate, "other": "proof" if gate == "signal" else "signal",
+            "config": {"adopt_crop": chosen.endswith(adopt)}}                                             # what the app has to run with
 
 
 def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict | None:
@@ -163,8 +189,10 @@ def apply(policy: Policy, f: Frame, strict: Certificate | None = None) -> Output
                   policy.certified, policy.note, reads(system, f.dataset), policy, right & f.exportable, strict)
 
 
-def wanted(names=TRUST, ablations: bool = True, gate: str = "proof") -> list[System]:
-    return [gated(s, gate) for s in [SYSTEMS[n] for n in names] + ([without(g) for g in ABLATIONS] if ablations else [])]
+def wanted(names=TRUST, ablations: bool = True, gate: str = "proof", other: str | None = None) -> list[System]:
+    """`other`: the gate that was not chosen; Pakka runs with it too, through the same recipe, under a name of its own."""
+    return ([gated(s, gate) for s in [SYSTEMS[n] for n in names] + ([without(g) for g in ABLATIONS] if ablations else [])]
+            + ([replace(gated(SYSTEMS[OURS], other), name=OTHER[other])] if other else []))
 
 
 def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame], frozen: dict[str, dict | None] | None = None) -> list[Output] | None:

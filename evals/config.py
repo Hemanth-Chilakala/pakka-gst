@@ -42,6 +42,8 @@ K = {"gst": 12, "challenge": 12, "photo": 12, "cord": 8, "synthetic": 8}      # 
 
 # Two versions per set, the strict one first; the choice is made on fit by the rule in docs/DATA.md. On GST: may a crop re-read replace a value?
 VERSIONS = {"gst": ("KEEP", "ADOPT"), "cord": ("STRICT", "LABEL"), "dude": ("STRICT", "AGREE"), "synthetic": ("STRICT", "LOOSE")}
+# On GST a second choice comes first, with KEEP: GATE accepts proven values only; SIGNAL lets a missing proof lower the trust instead of deciding alone.
+GATES = {"gst": ("GATE", "SIGNAL")}
 VERSION_MARGIN = 0.02                  # the looser one must accept this much more on fit
 
 
