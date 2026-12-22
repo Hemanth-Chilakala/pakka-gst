@@ -29,7 +29,7 @@ from .truth import IntegrityError
 
 # Not part of the decision. The engines only answer requests, and every answer is stored under the hash of its request.
 # The planner makes no result. Tables and figures may be reworded after the freeze; that is reported, not refused.
-ENGINES = {f"pakka/reader/{n}.py" for n in ("batch", "http", "jobs", "kaggle", "local", "merge", "probe", "run", "validate", "vllm_engine")}
+ENGINES = {f"pakka/reader/{n}.py" for n in ("batch", "gate", "http", "jobs", "kaggle", "local", "merge", "probe", "run", "validate", "vllm_engine")}
 OUTSIDE = ENGINES | {"evals/plan.py"}
 DISPLAY = {"evals/report.py", "evals/figures.py"}
 TOLERANCE = 1e-6                 # the same fit data gives the same plan to about 1e-12 on Linux and Windows
