@@ -21,6 +21,7 @@ from .keys import Request
 from .tokens import EOS_IDS, TokenDecoder
 
 VERSION = "0.30.0"
+LARGEST_IMAGE = 3680  # tokens, for a 1 x 24 tile grid; an upright page has about 2,840
 NAMES = {"bf16": "bfloat16", "fp16": "float16"}
 
 
@@ -41,8 +42,9 @@ class VllmEngine:
                        # Never split by layers (pipeline_parallel_size). In vLLM 0.30 only the first GPU then knows which
                        # tokens are image tokens, and the other layers use causal attention for them without an error.
                        tensor_parallel_size=gpus,
-                       # one page at a time in prefill: a larger batch only takes memory away from key/values
-                       max_num_batched_tokens=max(3072, 2850 * images + 200),
+                       # The smallest batch vLLM accepts: one image of the most tokens the processor can make. A larger
+                       # one only takes memory away from key/values.
+                       max_num_batched_tokens=LARGEST_IMAGE + 32,
                        max_model_len=context, max_num_seqs=rows, max_logprobs=20, gpu_memory_utilization=memory,
                        limit_mm_per_prompt={"image": images, "video": 0}, enforce_eager=True, seed=0)
         self.tokenizer = self.llm.get_tokenizer()

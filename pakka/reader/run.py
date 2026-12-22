@@ -81,10 +81,10 @@ def main(argv: list[str] | None = None) -> int:
     import torch
 
     if a.engine == "vllm":
-        from .vllm_engine import VllmEngine
+        from .vllm_engine import LARGEST_IMAGE, VllmEngine
         # vLLM forks or spawns its own processes, so CUDA is only counted here, not started
         engine = VllmEngine(a.model, a.dtype, torch.cuda.device_count() if a.device in ("auto", "cuda") else 1,
-                            context=max(2850 * len(r.image_shas) + 700 + r.max_new_tokens for r in requests),
+                            context=max(LARGEST_IMAGE * len(r.image_shas) + 700 + r.max_new_tokens for r in requests),
                             images=max(1, max(len(r.image_shas) for r in requests)), rows=a.batch)
         stats = drive(engine, jobs, requests, a.out / f"worker{index}of{count}.jsonl", a.hours)
         print(json.dumps(stats), flush=True)

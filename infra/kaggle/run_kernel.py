@@ -112,6 +112,8 @@ def run_step(step: dict) -> dict:
     cmd = [python, "-u", "-m", "pakka.reader.run", "--jobs", str(jobs), "--model", str(weights), "--out",
            str(OUT / name), "--engine", step["engine"], "--device", "cuda", "--dtype", step["dtype"], "--batch",
            str(step.get("batch", 16)), "--hours", str(left)]
+    if step.get("kv_gb"):
+        cmd += ["--kv-gb", str(step["kv_gb"])]
     if step.get("limit"):
         cmd += ["--limit", str(step["limit"])]
     began = time.time()
