@@ -4,18 +4,20 @@
     doc  = pipe.run(image, "bill-1")            # DocResult: accept / review / abstain per field
     raw  = pipe.examine(image, "bill-1")        # raw readings and signals (FieldRow), no decision: for fitting
 
-Patram does all the reading. Nothing here changes a reading except one measured step: a crop re-read replaces a value
-when the independent OCR engine shows exactly the new value at the right label, does not show the old one there, and no
-rule finds the bill inconsistent (`Config.adopt_crop`). Otherwise the crop value is only a suggestion.
+Patram does all the reading. Nothing here changes a reading except one measured step: another reading of Patram
+(the second one or the crop) replaces a value when a check digit, a sum or the amount in words confirms it, an OCR engine
+shows exactly it at the right label, and neither holds for the first (`Config.adopt_crop`). Otherwise it is a suggestion.
 `read_a`, `read_b`, `read_crop` and `status_before_crop` keep every step visible.
 
 Safety does not rest on the weights of the trust model. Each `View.blocks` entry is a veto that no score can outvote:
     output      cut off, not valid JSON, the field given twice, or marked unclear
     belief      no usable token probabilities
-    rules       a rule failed, or a sum has an unexplained difference
-    agreement   the second read shows another value, or two values at this label, or cannot tell whose GSTIN it is
-    evidence    the same, seen by the OCR engine
-    crop        the closer look gave another value
+    checks      a rule failed, after looking for the one amount that was misread
+    against     another value is shown at the label, or the page shows this one with a sign, currency or unit, or not at all
+    document    the page is no purchase bill, or several
+    crop        a closer look was needed and is missing, or gave another value
+    proof       no positive proof, see pakka/trust/proof.py. Only the GATE version goes by it; for SIGNAL it is a signal
+    rules, agreement    the plain forms of `checks` and `against`. Only the baselines go by them
     injection   the page talks to software, and masking plus fresh evidence did not settle this field
 
 Command line:  python -m pakka.pipeline bill.png --model ~/models/Patram1.5-7B
@@ -32,10 +34,10 @@ from typing import Sequence
 
 from PIL.Image import Image
 
-from .prompts import CROP_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
-
+from .prompts import CROP_TOKENS, LOWER_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
+from .reader.views import lower_part
 from .rules import RuleResult, blame, blocked, clean_gstin, format_ok, gstin_ok, parse_amount, parse_amount_words, parse_state, passes, run_rules, state_in
-from .signals.closed import SURE, around, page_says, without_time
+from .signals.closed import SURE, around, marked, page_says, without_time
 from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.compare import close, covered, fragment, garbled, overlaps, printed, real_rivals, rupee, visible
@@ -66,6 +68,7 @@ class Config:
     """Fixed choices. `doubt_*` decide which fields get a crop re-read, so changing them changes which calls are made."""
     crop: bool = True               # look again at doubtful fields
     turn: bool = True               # turn a page upright first when it clearly lies on its side or upside down
+    lower_share: float = 0.35       # when Read B was cut off, read this lower part of the page once more (docs/notes/prompts.md); 0: never
     adopt_crop: bool = True         # let a crop re-read that matches Read B replace Read A
     defend: bool = True             # act on instruction-like text (switch off only to measure the defence)
     doubt_belief: float = 0.95      # weakest token below this probability
@@ -141,17 +144,19 @@ class Pipeline:
         a, b = ask_all(self.reader, [([page], READ_A, READ_A_TOKENS), ([page], READ_B, READ_B_TOKENS)])
         sheet = _Sheet(self, page, a, b)
         rows = [sheet.first_look(name, doc_id, cluster) for name in GST_FIELDS]
-        replies = {}
+        replies, below = {}, []
         if self.config.crop:
             todo = [r for r in rows if r.doubtful]
-            crops = ask_all(self.reader, [([sheet.crop(r.name)], crop_question(r.name), CROP_TOKENS) for r in todo])
-            replies = {r.name: g for r, g in zip(todo, crops)}
+            lower = [([lower_part(page, self.config.lower_share)], READ_B, LOWER_TOKENS)] if b.truncated and self.config.lower_share else []
+            answers = ask_all(self.reader, [([sheet.crop(r.name)], crop_question(r.name), CROP_TOKENS) for r in todo] + lower)
+            replies, below = {r.name: g for r, g in zip(todo, answers)}, answers[len(todo):]
+            sheet.read_below(*below)
         sheet.second_look(rows, replies)
         if turn:                                        # the person sees the page as it came in, so the boxes go back there
             sheet.flags.append(f"page_turned_{turn}")
             for r in rows:
                 r.box = turn_back(r.box, turn, image.size) if r.box else None
-        used = [a, b, *replies.values()]
+        used = [a, b, *replies.values(), *below]
         return DocRows(doc_id, rows, sheet.flags, len(used), sum(g.prompt_tokens + len(g.tokens) for g in used),
                        sum(g.seconds for g in used))
 
@@ -236,6 +241,7 @@ class _Sheet:
         self.blocks: dict[tuple, str | None] = {}
         self.cuts: dict[tuple, Image] = {}
         self.looks: dict[str, list[Page]] = {}                    # what each OCR engine sees in that enlarged part
+        self.below: Page | None = None                            # the lower part of the page, read once more because Read B was cut off
         self.crops: dict[str, str] = {}                           # what a closer look gave, where it says something about this field
         self.work_out(self.first)
 
@@ -300,6 +306,11 @@ class _Sheet:
     def check(self, values) -> list[RuleResult]:
         """The rules of the bill. When Read B was cut off, nobody looked for the printed rates; then a tax without a rate is no question if the sum works."""
         rules = run_rules(values, self.context, self.cfg.today)
+        if self.context and any(r.rule == "parts_sum" and r.outcome is not RuleOutcome.PASS for r in rules):
+            # The round-off line may be misread, or a transcript that lists the labels first gives it the figure of another row. The sum is
+            # right without it when the total is the sum rounded to the rupee.
+            other = run_rules(values, replace(self.context, adjustments=tuple(a for a in self.context.adjustments if a.kind != "round_off")), self.cfg.today)
+            rules = other if any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in other) else rules
         works = self.context is None and any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in rules)
         return [replace(r, unresolved=False) if works and r.rule == "taxable_x_rate" else r for r in rules]
 
@@ -397,6 +408,29 @@ class _Sheet:
         if FIELD_TYPE[name] == "gstin" and not any(e.score == OWN for e in (in_text, *seen)) and any(e.score == OTHER and e.spot for e in (in_text, *seen)):
             why = why or "This GSTIN stands under the other party's heading."
         return why, float(len({w for who in said.values() for w in who}))
+
+    def denied(self, name: str, value: str) -> str | None:
+        """What the page prints that this value leaves out or changes. Unlike text that is merely not understood, this speaks against the value:
+        a minus, "Cr" or another currency at the figure, a page in another currency, unit or date order, a longer value of which this is a part,
+        a place under another field's label in every source that shows it, or no place at all: Read B is complete and neither it nor any OCR
+        engine has this value. On the fit pages 14 of 15 such values were wrong."""
+        kind, in_text = FIELD_TYPE[name], self.find(name, value)[0]
+        seen = [evidence(name, value, p, name in self.touched) for p in self.pages]
+        if kind == "amount" or kind == "date" and not re.search(r"[^\W\d]", value):
+            says = [page_says(kind, p) for p in self.pages]
+            if rest := page_says(kind, self.text_segs) or (says[0] if says and all(says) else None):
+                return f"The page says '{rest}'."
+        if kind == "amount":
+            signs = [marked(s, self.text_segs) for s in in_text.spots if s.score == OWN]
+            there = [marked(e.spot, p) for e, p in zip(seen, self.pages) if e.spot is not None]      # OCR sees specks as dashes, so every engine that has the figure must show it
+            if rest := next(filter(None, signs), None) or (there[0] if there and all(there) else None) or self.other_sign(name, value):
+                return f"This amount is printed with '{rest}'."
+        if in_text.partial and any(e.partial for e in seen):
+            return f"The page shows more than this: '{in_text.near.text}'."
+        shown = [e for e in (in_text, *seen) if e.spot is not None]
+        if len(shown) > 1 and all(e.score == OTHER for e in shown):
+            return f"This value is printed next to another label ({str(shown[0].spot.label).replace('_', ' ')})."
+        return "Neither a second reading nor the OCR shows this value on the page." if self.complete and seen and not shown else None
 
     @cached_property
     def left_out(self) -> tuple[str, ...]:
@@ -517,9 +551,12 @@ class _Sheet:
         tokens = tokens or (belief(self.a, span.start, span.end) if span else belief(self.a, 0, 0))
         where = next((self.on_paper(s.value_box) for s in (on_page and on_page.spot, on_page and on_page.near) if s), None)
         rival = bool(in_text.rivals) or bool(on_page and real_rivals(name, value, on_page))
-        readable, checks = self.readable(name, in_text), self.checks
+        readable, checks, block = self.readable(name, in_text), self.checks, self.block
+        if not readable and self.below is not None and name in SUM_FIELDS and (again := evidence(name, value, self.below)).score == OWN:
+            in_text, readable, block = replace(again, rivals=in_text.rivals), True, reconcile(self.values, self.below)
         misread = name in self.odd and value == self.first[name]
         contradiction, against = self.against(name, value) if value is not None else (None, 0.0)
+        contradiction = contradiction or (self.denied(name, value) if value is not None else None)
         engines = [evidence(name, value, p, name in self.touched) for p in self.pages]
         signals = dict(
             belief=log_odds(tokens["lp_min"]), agree=in_text.score if readable else 0.0,
@@ -568,7 +605,7 @@ class _Sheet:
             shown = replace(shown, score=0.0, spot=None, spots=())
         sums = kind in ("amount", "words")
         facts = Facts(readable, in_text, shown, checks, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown), self.link(name, value, in_text),
-                      self.words_shown, self.other_words if sums else None, self.block if sums else None, self.located if sums else frozenset(), notice=self.notice)
+                      self.words_shown, self.other_words if sums else None, block if sums else None, self.located if sums else frozenset(), notice=self.notice)
         proof = prove(name, facts)
         if proof.proven and not self.printed(name, value, shown):       # the last question, because the answer may need a second look at the page
             proof = prove(name, replace(facts, printed=False))
@@ -709,6 +746,12 @@ class _Sheet:
         return suggest(self.a, span.start, span.end, fits)
 
     # ------------------------------------------------------------------------------------------ second look
+    def read_below(self, g: Generation | None = None) -> None:
+        """The lower part of a page whose transcript was cut off. It can only confirm: its first line may be cut through and Patram can invent
+        text for an empty part, so what is missing or different there is no evidence. An answer that was cut off as well says nothing."""
+        if g is not None and not g.truncated and (segs := segments_from_transcript(g.text)) and not (self.cfg.defend and instruction_like(segs)):
+            self.below = Page(segs)
+
     def corrected(self, name: str) -> str | None:
         """Another reading of Patram that may replace the first one: Read B at this label, or the closer look. None when there is not exactly one."""
         if self.spans[name] is None:                    # Patram did not even answer: that stays a failure of the model

@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from pakka.pipeline import Config, Pipeline
-from pakka.prompts import CROP_TOKENS, READ_A, crop_question
+from pakka.prompts import CROP_TOKENS, LOWER_TOKENS, READ_A, crop_question
 from pakka.qa import QA
 from pakka.reader import MissingGeneration, ReplayReader
 from pakka.signals.beliefs import json_values
@@ -52,14 +52,15 @@ MARK = "<!-- everything below is made by evals.fit_errors; notes above this line
 class Asked:
     """Passes answers through and counts the ones that broke."""
 
-    def __init__(self, reader):
-        self.reader, self.seen, self.waiting = reader, Counter(), set()
+    def __init__(self, reader, later: tuple[int, ...] = (CROP_TOKENS,)):
+        """`later`: the token limits of calls that a page can be looked at without."""
+        self.reader, self.seen, self.waiting, self.later = reader, Counter(), set(), later
 
     def generate(self, images, prompt, **kw):
         try:
             g = self.reader.generate(images, prompt, **kw)
         except MissingGeneration:
-            if kw.get("max_new_tokens") != CROP_TOKENS:
+            if kw.get("max_new_tokens") not in self.later:
                 raise                                # a first read of a page: there is nothing to look at without it
             self.waiting.add(prompt)
             return Generation("", [], 0, 0.0, "", backend="none")
@@ -72,7 +73,8 @@ class Asked:
 
 
 def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
-    reader, witness = Asked(ReplayReader(cache)), ocr.witnesses(dataset, Path(cache) / "witness")
+    later = (CROP_TOKENS, LOWER_TOKENS) if dataset == "gst" else (CROP_TOKENS,)      # the transcript of a receipt has the limit of the lower part of a bill
+    reader, witness = Asked(ReplayReader(cache), later), ocr.witnesses(dataset, Path(cache) / "witness")
     first, witness = witness[0], witness if len(witness) > 1 else witness[0]
     image, cfg = collect.image_of(dataset, p).convert("RGB"), Config(crop=crops)
     rows, flags, kept = [], [], None
@@ -92,7 +94,7 @@ def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
         late = {r.name for r in rows if reader.waiting and ask(r.name) in reader.waiting}
         _hold(rows, late)
         if dataset == "gst" and any(r.after.value != r.before.value for r in rows):          # the same page with KEEP, as in collect.py
-            kept = Pipeline(Asked(reader.reader), witness, config=replace(cfg, adopt_crop=False)).examine(image, p.doc_id, p.group).rows
+            kept = Pipeline(Asked(reader.reader, later), witness, config=replace(cfg, adopt_crop=False)).examine(image, p.doc_id, p.group).rows
             _hold(kept, late)
         reader.seen["crop", "not answered yet"] += len(late)
     out = {"doc_id": p.doc_id, "rows": [r.to_json() for r in rows], "flags": sorted(set(flags))}

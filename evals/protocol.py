@@ -64,7 +64,7 @@ def settings(tier: str) -> dict:
     out = {"target": config.TARGET, "errors": config.ERRORS, "sizes": {n: t[tier] for n, t in config.TIERS.items()}, "bootstrap_samples": config.SAMPLES,
            "most_fields_per_page": {n: config.k_of(n, tier) for n in ("gst", *config.BORROWED, "dude", "cord")},
            "pipeline": asdict(Config()), "ocr": ocr.settings(), "top_tokens": TOPK,
-           "token_limits": {"read_a": P.READ_A_TOKENS, "read_b": P.READ_B_TOKENS, "crop": P.CROP_TOKENS, "qa": P.QA_TOKENS,
+           "token_limits": {"read_a": P.READ_A_TOKENS, "read_b": P.READ_B_TOKENS, "crop": P.CROP_TOKENS, "lower": P.LOWER_TOKENS, "qa": P.QA_TOKENS,
                             "qa_grounded": P.QA_GROUNDED_TOKENS, "receipt_a": E.RECEIPT_TOKENS, "receipt_b": E.RECEIPT_B_TOKENS}}
     return json.loads(json.dumps(out, default=str))
 

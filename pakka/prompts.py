@@ -31,6 +31,7 @@ READ_A_TOKENS = 768
 READ_B = ("Extract all text from this page in reading order. Write tables as HTML and leave out empty rows. Copy every character exactly "
           "as it is printed. If a part cannot be read, skip it.")
 READ_B_TOKENS = 3072
+LOWER_TOKENS = 1536         # Read B once more, for the lower part of a page whose transcript was cut off
 
 UNKNOWN = "I don't know"
 
