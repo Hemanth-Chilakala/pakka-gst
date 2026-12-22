@@ -116,3 +116,24 @@ def test_normalise_keeps_identifier_errors():
     assert same("supplier_name", "M/s. ASHA & Co. Pvt. Ltd.", "Asha and Company Private Limited")
     assert not same("supplier_name", "Asha Traders", "Asha Trader") and not same("total", None, None)
     assert same("amount_in_words", "Rupees Ten Only", "INR ten only")
+
+
+def test_ocr_quirks_of_the_witness():
+    zero = gstin("09", "QACXL1552M1Z")
+    segs = page([(50, 50, "GSTIN: O" + zero[1:]), (50, 80, "Tel: 4611356187 SALES")])
+    e = evidence("supplier_gstin", zero, segs)
+    assert e.score == OWN and not e.rivals
+    text = segments_from_transcript("GSTIN: O" + zero[1:])                 # the same slip by Patram is not forgiven
+    assert evidence("supplier_gstin", zero, text).score < OTHER
+    segs = page([(50, 50, "In Words"), (50, 74, "Rupees Forty Thousand Two"), (50, 98, "Hundred Ninety Nine Only"), (700, 74, "Total 40,299.00")])
+    e = evidence("amount_in_words", "Rupees Forty Thousand Two Hundred Ninety Nine Only", segs)
+    assert e.score == OWN and not e.rivals
+
+
+def test_several_bare_dates_and_numbers():
+    segs = segments_from_transcript("| Invoice No. | Dated |\n|---|---|\n| WHI/16 | 5-Nov-26 |\n| Buyer's Order No. | Dated |\n| PO/9 | 1-Nov-26 |")
+    e = evidence("invoice_date", "05/11/2026", segs)
+    assert e.score == OWN and not e.rivals
+    assert evidence("invoice_date", "01/11/2026", segs).conflict and evidence("invoice_no", "PO/9", segs).conflict
+    segs = segments_from_transcript("Invoice No: A-17 Page 4 of 200\nPOS : Odisha")
+    assert not evidence("invoice_no", "A-17", segs).rivals and evidence("place_of_supply", "21", segs).score == OWN

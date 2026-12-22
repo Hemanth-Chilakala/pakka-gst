@@ -47,6 +47,7 @@ class Evidence:
     line_rates: tuple[Decimal, ...] = ()       # per line, same order as line_amounts, or empty
     printed_rates: tuple[Decimal, ...] = ()    # distinct total GST rates printed on the bill
     adjustments: tuple[Decimal, ...] = ()      # signed: freight +, discount -, round off +/-
+    lines_taxable: bool = True                 # their column says "taxable", not just "amount"
     other_charges: bool = False                # such a line is printed, whether or not we could read it
     tax_inclusive: bool = False
 
@@ -152,25 +153,18 @@ def rate_times_taxable(v, ev: Evidence | None) -> RuleResult:
     lines = ev.line_amounts if ev else ()
     tight = max(PAISE, Decimal("0.01") * max(1, len(lines)))
     if ev and ev.line_rates and len(ev.line_rates) == len(lines) and abs(sum(lines) - base) <= tight:
+        # Every line has a rate and the lines add up to the taxable value, so the tax can be worked out for certain.
         want = sum(a * r / 100 for a, r in zip(lines, ev.line_rates))
-        if abs(want - amount) <= tight:
-            return RuleResult(name, Outcome.PASS, fields, informative=True)
-    # Try the bill's own rates first. A tax that fits no legal rate at all is suspicious; a tax that fits
-    # another legal rate than the printed one is a real contradiction.
-    rates = [r for r in (ev.printed_rates if ev else ()) if r in GST_RATES and r > 0]
-    if len(rates) == 1:
-        want = base * rates[0] / 100
-        return _compare(name, fields, amount, want, tight, f"{rates[0]}% of {_money(base)} is {_money(want)}, "
-                        f"but the tax shown is {_money(amount)}.", hard=not ev.other_charges)
+        return _compare(name, fields, amount, want, tight, f"The rates printed on the lines give a tax of {_money(want)}, "
+                        f"but the tax shown is {_money(amount)}.")
     near = min(abs(amount - base * r / 100) for r in GST_RATES if r)
     if near <= tight:
         return RuleResult(name, Outcome.PASS, fields, informative=True)
-    if len(rates) > 1 or near < RUPEE:
-        return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "Several tax rates may be mixed on this bill.")
-    if ev is None:
-        return RuleResult(name, Outcome.UNAVAILABLE, fields)
-    return RuleResult(name, Outcome.FAIL, fields, f"The tax is {amount / base * 100:.2f}% of the taxable value, which "
-                      "is not a GST rate. The bill may mix rates, or a figure is wrong.", False, True)
+    if amount > base * max(GST_RATES) / 100 + RUPEE:
+        return RuleResult(name, Outcome.FAIL, fields, f"The tax is {amount / base * 100:.0f}% of the taxable value. No GST rate "
+                          "is that high.", True, True)
+    # Any other share of the taxable value can come from a mix of rates, and one missed rate is easy to overlook.
+    return RuleResult(name, Outcome.NOT_APPLICABLE, fields, "Several tax rates may be mixed on this bill.")
 
 
 def lines_sum(v, ev: Evidence | None) -> RuleResult:
@@ -182,7 +176,7 @@ def lines_sum(v, ev: Evidence | None) -> RuleResult:
     if abs(got - base) <= tight or (ev.adjustments and _explained(base - got, ev.adjustments, tight)):
         return RuleResult(name, Outcome.PASS, f, informative=True, hard=False)
     total = parse_amount(v.get("total"))
-    if ev.tax_inclusive or ev.other_charges or (total is not None and abs(got - total) < RUPEE):
+    if ev.tax_inclusive or ev.other_charges or not ev.lines_taxable or (total is not None and abs(got - total) < RUPEE):
         return RuleResult(name, Outcome.NOT_APPLICABLE, f, "The line amounts include tax, discount or charges.")
     # The lines come from the second read only, so a mismatch may be that read's own mistake: soft.
     return _compare(name, f, got, base, tight, f"The item lines add up to {_money(got)}, not the taxable value of "

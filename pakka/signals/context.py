@@ -70,13 +70,14 @@ def rule_context(segs: Sequence[Seg]) -> RuleContext:
             r = _rate(segs, seg)
             if r is not None:
                 rates.add(r)
-    amounts, line_rates = (), ()
+    amounts, line_rates, named = (), (), True
     if lines:                                           # the first item table; prefer a "taxable" column
-        items = lines[min(lines, key=lambda k: (k[0], k[1][1]))]
+        first = min(lines, key=lambda k: (k[0], k[1][1]))
+        items, named = lines[first], not first[0]
         amounts = tuple(v for v, _ in items)
         found = [_rate(segs, s) for _, s in items]
         if all(r is not None for r in found):
             line_rates = tuple(found)
             rates |= set(found)
-    return RuleContext(amounts, line_rates, tuple(sorted(rates)), tuple(adjustments), charges,
+    return RuleContext(amounts, line_rates, tuple(sorted(rates)), tuple(adjustments), named, charges,
                        any(_INCLUSIVE.search(s.text) for s in segs))

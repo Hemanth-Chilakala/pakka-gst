@@ -15,7 +15,7 @@ from .layout import Box, Seg
 _PATTERNS = {
     # amounts
     "taxable": r"(total\s*)?taxable(\s*(value|amount|amt))?|assessable\s*value|(amount|total|value)\s*before\s*tax|कर\s*योग्य(\s*(मूल्य|राशि))?",
-    "subtotal": r"sub[\s\-]*total",
+    "subtotal": r"sub[\s\-]*total|gross\s*(total|amount|amt|value)",
     "cgst": r"(add\s*:?\s*)?c\.?\s?gst(\s*(amount|amt))?|central\s*(gst|tax)(\s*amount)?|सीजीएसटी",
     "sgst": r"(add\s*:?\s*)?(s|ut)\.?\s?gst(\s*/\s*utgst)?(\s*(amount|amt))?|state\s*(gst|tax)(\s*amount)?|एसजीएसटी",
     "igst": r"(add\s*:?\s*)?i\.?\s?gst(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी",
@@ -24,7 +24,7 @@ _PATTERNS = {
     "charge": r"freight|packing|forwarding|transport(ation)?\s*charges?|loading|insurance|handling|courier|delivery\s*charges?"
               r"|other\s*charges|\btcs\b|\btds\b|भाड़ा",
     "discount": r"(less\s*:?\s*)?(trade\s*|cash\s*)?discount|rebate|छूट",
-    "round_off": r"round(ed|ing)?[\s\-]*off|rounding",
+    "round_off": r"round(ed|ing)?[\s\-]*off|rounding|\br\s*/\s*off",
     "total": r"grand\s*total|total\s*(invoice\s*)?(amount|amt|value|payable|due)?(\s*(after|incl\w*|with)\s*(of\s*)?(tax|gst))?"
              r"|(invoice|bill)\s*(total|value|amount|amt)|(amount|amt)\s*(payable|due)|net\s*(amount|amt|payable|total)"
              r"|amount\s*after\s*tax|कुल(\s*(राशि|योग))?",
@@ -38,12 +38,12 @@ _PATTERNS = {
     "other_no": r"(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
                 r"|reference|ref|vehicle|truck|a/?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
-                r"|\bpan\b|\birn\b|\bpin(\s*code)?\b|buyer'?s?\s*order\s*(no\.?)?",
+                r"|\bpan\b|\birn\b|\bpin(\s*code)?\b|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
     "invoice_date": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
     "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
                   r"|valid\w*|expiry|exp|mfg|print\w*|lr)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|due\s*by",
-    "place_of_supply": r"place\s*of\s*supply|(state\s*of\s*supply)|आपूर्ति\s*(का\s*)?स्थान",
+    "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|\bp\.?o\.?s\.?(?=\s*[:\-])|आपूर्ति\s*(का\s*)?स्थान",
     "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",
     "tax_words": r"tax\s*(amount)?\s*\(?\s*in\s*words\s*\)?",
     # parties

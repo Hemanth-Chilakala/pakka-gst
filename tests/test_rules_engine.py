@@ -57,13 +57,17 @@ def test_cgst_equals_sgst():
 
 
 def test_rates():
-    assert outcomes(bill())["taxable_x_rate"] is P
-    r = [r for r in run_rules(bill(cgst="8,000", sgst="8,000"), E) if r.rule == "taxable_x_rate"][0]
-    assert r.outcome is F and not r.hard                    # could be a mixed-rate bill
-    r = [r for r in run_rules(bill(cgst="8,000", sgst="8,000"), Evidence(printed_rates=(D(18),))) if r.rule == "taxable_x_rate"][0]
-    assert r.outcome is F and r.hard
+    def rate(ev=None, **kw):
+        return [r for r in run_rules(bill(**kw), ev) if r.rule == "taxable_x_rate"][0]
+    assert rate().outcome is P
+    odd = dict(cgst="8,000", sgst="8,000")
+    assert rate(E, **odd).outcome is NA                                      # 16% can be a mix of 5, 12, 18 and 28
+    assert rate(Evidence(printed_rates=(D(18),)), **odd).outcome is NA       # one rate seen does not prove it is the only one
+    known = Evidence((D(60000), D(40000)), (D(18), D(18)), (D(18),))
+    assert rate(known, **odd).outcome is F and rate(known, **odd).hard       # every line has its rate: no doubt left
     mixed = Evidence((D(60000), D(40000)), (D(18), D(5)), (D(18), D(5)))
-    assert outcomes(bill(cgst="6,400", sgst="6,400"), mixed)["taxable_x_rate"] is P
+    assert rate(mixed, cgst="6,400", sgst="6,400").outcome is P
+    assert rate(E, cgst="90,000", sgst="90,000").outcome is F
 
 
 def test_parts_and_round_off():
@@ -86,6 +90,7 @@ def test_words():
 def test_lines_sum_is_soft():
     r = [r for r in run_rules(bill(), Evidence((D(1), D(2)))) if r.rule == "lines_sum"][0]
     assert r.outcome is F and not r.hard
+    assert outcomes(bill(), Evidence((D(1), D(2)), lines_taxable=False))["lines_sum"] is NA
 
 
 @pytest.mark.parametrize("text,want", [("05/11/2026", P), ("31/02/2026", F), ("01/01/2010", F), ("??", F), (None, UN)])
@@ -124,7 +129,7 @@ def test_unusual_but_valid_bills_do_not_fail():
     assert outcomes(bill(total="1,18,500.00"), freight)["parts_sum"] is P
     unread = Evidence(other_charges=True)
     assert outcomes(bill(total="1,18,500.00"), unread)["parts_sum"] is NA
-    discount = Evidence((D(110000),), (), (D(18),), (D(-10000),), True)
+    discount = Evidence((D(110000),), (), (D(18),), (D(-10000),), other_charges=True)
     assert outcomes(bill(), discount)["lines_sum"] is P and not fails(bill(), discount)
     inclusive = Evidence((D(118000),), tax_inclusive=True)
     assert not fails(bill(), inclusive)

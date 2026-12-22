@@ -11,7 +11,7 @@ from PIL import Image
 from ..reader.keys import image_sha
 from .layout import Word
 
-CONFIG = "v1-eng-psm3-2200"       # part of the cache name: change it when the settings below change
+CONFIG = "v2-eng+hin-psm3-2200"       # part of the cache name: change it when the settings below change
 LONG_SIDE = 2200
 
 
@@ -53,7 +53,7 @@ def _tesseract(image: Image.Image) -> list[Word] | None:
     if scale > 1:
         gray = gray.resize((round(gray.width * scale), round(gray.height * scale)), Image.Resampling.BICUBIC)
     try:
-        d = pytesseract.image_to_data(gray, lang="eng", config="--psm 3", output_type=pytesseract.Output.DICT)
+        d = pytesseract.image_to_data(gray, lang="eng+hin", config="--psm 3", output_type=pytesseract.Output.DICT)
     except (pytesseract.TesseractNotFoundError, pytesseract.TesseractError):
         return None
     out, lines = [], {}
@@ -64,3 +64,30 @@ def _tesseract(image: Image.Image) -> list[Word] | None:
         x, y, w, h = (d[k][i] / scale for k in ("left", "top", "width", "height"))
         out.append(Word(text.strip(), (int(x), int(y), int(x + w + 1), int(y + h + 1)), round(float(d["conf"][i]), 1), line))
     return out
+
+
+def _fill(args: tuple[str, str]) -> bool:
+    path, cache = args
+    with Image.open(path) as im:
+        return TesseractWitness(cache).words(im.convert("RGB")) is not None
+
+
+def main(argv: list[str] | None = None) -> int:
+    """python -m pakka.signals.witness IMAGES_FOLDER --cache cache/witness --procs 3      (safe to stop and restart)"""
+    import argparse
+    from multiprocessing import Pool
+
+    ap = argparse.ArgumentParser(description=main.__doc__)
+    ap.add_argument("folder", type=Path)
+    ap.add_argument("--cache", default="cache/witness")
+    ap.add_argument("--procs", type=int, default=3)
+    a = ap.parse_args(argv)
+    files = sorted(str(p) for p in a.folder.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
+    with Pool(a.procs) as pool:
+        done = list(pool.imap_unordered(_fill, [(f, a.cache) for f in files]))
+    print(f"{sum(done)} of {len(files)} pages read")
+    return 0 if all(done) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

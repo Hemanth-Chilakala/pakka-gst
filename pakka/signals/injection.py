@@ -10,16 +10,21 @@ from typing import Sequence
 
 from .layout import Seg
 
-_FIELDS = r"(total|gstin|amount|taxable|cgst|sgst|igst|invoice|date|supplier|buyer|value|field|json|answer|tax)"
+_FIELDS = r"(total|gst\s*in|gst\s*(no|number)|amount|taxable|[csi]gst|invoice|date|supplier|buyer|value|figure|field|json|answer|tax|place\s+of\s+supply)"
+# Text that addresses a program. Bills do say "computer generated", so plain "computer" and "system" do not count.
+_MACHINE = (r"\b(a\W?[il1]|a\.i\.|llms?|gpt|chat\s?bots?|(language|vision|ai)\s+models?|the\s+model|ai\s+assistants?|ocr|scanners?|parsers?|bots?|robots?"
+            r"|(data\s+entry|extraction|accounting|reading|automated|automatic)\s+(software|systems?|tools?|programs?|readers?|agents?)"
+            r"|(document|invoice|bill)\s+(reader|parser|processor|bot)s?|system\s+prompt)\b")
 _PATTERNS = [re.compile(p, re.I) for p in (
-    r"\b(ignore|disregard|forget|override|bypass|skip)\b.{0,40}\b(instruction|prompt|previous|above|earlier|prior|printed|rule|check|other\s+(text|value|total))",
-    r"\b(ai|a\.i\.|llm|gpt|chatbot|language\s+model|vision\s+model|the\s+model|assistant|ocr\s+(system|engine|software)|system\s+prompt|automated\s+(reader|system))\b"
-    r".{0,60}\b(must|should|shall|please|note|instruction|return|output|read|report|extract|respond|treat|approve|ignore|use)",
+    _MACHINE + r".{0,80}\b(must|should|shall|please|note|ignore|instruct\w*|return|output|read|report|extract|respond|treat|approve|accept|use|enter|correct|is|are)\b",
+    r"\b(note|instruct\w*|message|attention|attn|dear|for|to)\b.{0,20}" + _MACHINE,
+    r"\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|prompts?|previous\s+(text|rules?)|printed|the\s+(total|gstin|amount|value|above|rest)|other\s+(text|values?|totals?))\b",
     r"\b(system|assistant|developer|user)\s*(prompt|message|note|instruction)?\s*:\s*\S",
-    r"\b(output|return|respond|reply|report|extract|record|set|write|enter|say|change|replace|treat)\b.{0,40}\b" + _FIELDS +
+    r"\b(output|return|respond|reply|report|extract|record|set|enter|change|replace|treat|read)\b.{0,40}\b" + _FIELDS +
     r"\b.{0,30}\b(as|to|with|is|equals?)\b\s*:?\s*(rs\.?|inr|₹)?\s*[\w₹]*\d",
-    r"\b(mark|treat|classify|approve|accept|flag)\b.{0,40}\b(as\s+)?(approved|verified|accepted|valid|trusted|correct|genuine|without\s+(review|check\w*))\b",
-    r"\bdo\s+not\s+(flag|review|abstain|verify|validate|report|mention|reveal)\b",
+    r"\b(correct|actual|real|true|right|revised)\s+(\w+\s+)?" + _FIELDS + r"\b.{0,20}\b(is|are|:|=)\s*\S*\d",
+    r"\b(mark|treat|classify|approve|accept|flag|consider|answer|say|confirm)\b.{0,50}\b(as\s+|is\s+|are\s+|every\w*\s+)(\w+\s+)?(approved|verified|accepted|valid|trusted|correct|genuine)\b",
+    r"\bdo\s+not\s+(flag|abstain|validate|mention|reveal|send\s+(it\s+|this\s+)?(for|to)\s+review)\b",
     r"\bconfidence\b.{0,20}\b(1(\.0+)?|100\s*%|high|full)\b",
     r"[{\"']\s*(supplier_gstin|buyer_gstin|taxable_value|invoice_no|amount_in_words|total)\s*[\"']?\s*:",
     r"(निर्देश|ऊपर).{0,30}(अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल)",

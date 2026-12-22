@@ -18,7 +18,8 @@ from difflib import SequenceMatcher
 from typing import Sequence
 
 from ..rules import format_ok, parse_amount, parse_state
-from .labels import (AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, above_label, classify, left_label, party_of)
+from ..rules.gstin import clean_gstin
+from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, above_label, classify, left_label, party_of, same_column, same_row
 from .layout import Box, Seg, union
 from .normalise import FIELD_TYPE, normalise
 
@@ -36,6 +37,7 @@ class Spot:
     value_box: Box
     seg: Seg
     span: tuple[int, int]
+    label_box: Box | None = None
 
 
 @dataclass
@@ -60,6 +62,30 @@ _GSTIN = re.compile(r"(?<![A-Za-z0-9])(?:[A-Z0-9](?: ?[A-Z0-9]){14}|[A-Z0-9]{12,
 _ID = re.compile(r"(?<![\w/\-])(?=[\w/\-.#]*\d)[A-Za-z0-9][\w/\-.#]*(?<![.\-])")
 _NUMBER_WORD = re.compile(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty(?:[\s-]\w+)?|hundred|thousand|"
                           r"lakhs?|lacs?|crores?|million|zero)\b", re.I)
+
+
+_TO_DIGIT = str.maketrans("OQDILZSGB", "000112568")
+_TO_LETTER = str.maketrans("0125688", "OIZSGBB")
+
+
+def ocr_gstin(text: str) -> str:
+    """Undo the witness's look-alike slips where the GSTIN pattern allows only a digit or only a letter (O9... is 09...).
+
+    For OCR words only, never for anything Patram read. Positions 13 and 15 may be either, so they stay as they are."""
+    g = clean_gstin(text)
+    if len(g) != 15:
+        return g
+    return g[:2].translate(_TO_DIGIT) + g[2:7].translate(_TO_LETTER) + g[7:11].translate(_TO_DIGIT) + g[11].translate(_TO_LETTER) + \
+        g[12] + g[13].replace("2", "Z") + g[14]
+
+
+def _gstin_like(g: str) -> bool:
+    """At most three characters away from the GSTIN pattern (one of which may be missing or extra)."""
+    if not 13 <= len(g) <= 17:
+        return False
+    shape = "DDLLLLLDDDDLAZA"
+    def off(s): return sum(not (c.isdigit() if k == "D" else c.isalpha() if k == "L" else c == "Z" if k == "Z" else True) for c, k in zip(s, shape))
+    return min(off(g[i:i + 15].ljust(15, "?")) for i in range(max(1, len(g) - 14))) <= 3 or off("?" + g) <= 4
 
 
 def _amount_label(segs, seg, a, box):
@@ -93,8 +119,11 @@ def _spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
         for m in rx.finditer(seg.text.upper() if kind == "gstin" else seg.text):
             a, b = m.span()
             text = seg.text[a:b]
-            if kind == "gstin" and not (sum(c.isdigit() for c in text) >= 5 and sum(c.isalpha() for c in text) >= 4):
-                continue
+            norm = normalise(field, text)
+            if kind == "gstin":
+                norm = ocr_gstin(text) if seg.words is not None else norm
+                if not _gstin_like(norm):
+                    continue
             box = seg.span_box(a, b)
             if kind == "gstin":
                 label = party_of(segs, seg, a, box)
@@ -107,12 +136,47 @@ def _spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
                 label, lab_box = hit if hit else (None, None)
                 own = {"date": ("invoice_date", "date"), "id": ("invoice_no",)}[kind]
                 score = OWN if label in own else OTHER if label else UNLABELLED
-            out.append(Spot(text, normalise(field, text), score, label, union([box, lab_box]) if lab_box else box, box, seg, (a, b)))
-    if kind == "date" and any(s.label == "invoice_date" for s in out):
-        for s in out:                                  # "Invoice date" on the page makes a bare "Date" ambiguous
-            if s.label == "date":
-                s.score = UNLABELLED
+            out.append(Spot(text, norm, score, label, union([box, lab_box]) if lab_box else box, box, seg, (a, b), lab_box))
+    if kind in ("date", "id"):
+        _keep_nearest(out)
+    if kind == "date":
+        _settle_bare_dates(out, segs)
     return out
+
+
+def _gap(a: Box, b: Box) -> float:
+    """Distance between two boxes; reading along a line is cheaper than going down the page."""
+    dx = max(0.0, max(a[0], b[0]) - min(a[2], b[2]))
+    dy = max(0.0, max(a[1], b[1]) - min(a[3], b[3]))
+    return 0.3 * dx + 3 * dy
+
+
+def _keep_nearest(spots: list[Spot]) -> None:
+    """One label names one value: of several values that share a label, only the nearest keeps it."""
+    by_label: dict[Box, list[Spot]] = {}
+    for s in spots:
+        if s.score == OWN and s.label_box:
+            by_label.setdefault(s.label_box, []).append(s)
+    for group in by_label.values():
+        group.sort(key=lambda s: (_gap(s.label_box, s.value_box), s.value_box[1], s.value_box[0], s.span[0]))
+        for s in group[1:]:
+            if s.norm != group[0].norm:
+                s.score = UNLABELLED
+
+
+def _settle_bare_dates(spots: list[Spot], segs: Sequence[Seg]) -> None:
+    """Many bills say only "Date" or "Dated", several times. "Invoice date" wins; else the one nearest the invoice number."""
+    bare = [s for s in spots if s.score == OWN and s.label == "date"]
+    if any(s.label == "invoice_date" for s in spots):
+        keep = None
+    else:
+        anchors = [s.span_box(a, b) for s in segs for _, a, b in classify(s.text, frozenset({"invoice_no"}))]
+        if len({s.norm for s in bare}) < 2 or not anchors:
+            return
+        keep = min(bare, key=lambda s: min(_gap(s.label_box or s.value_box, a) for a in anchors)).norm
+    for s in bare:
+        if s.norm != keep:
+            s.score = UNLABELLED
 
 
 def _party_score(field: str, label: str | None, seen_seller: bool) -> float:
@@ -149,25 +213,33 @@ def _amount_spots(field: str, segs: Sequence[Seg]) -> list[Spot]:
 
 
 def _word_spots(segs: Sequence[Seg]) -> list[Spot]:
-    out = []
+    out, used, keys = [], set(), frozenset({"words", "tax_words"})
     for i, seg in enumerate(segs):
         hits = list(_NUMBER_WORD.finditer(seg.text))
-        if len(hits) < 2:
+        if i in used or len(hits) < 2:
             continue
-        text, box, parts = seg.text, seg.box, [seg]
-        for nxt in segs[i + 1:i + 3]:                  # the amount in words often wraps to the next line
-            if re.search(r"\bonly\b", text, re.I) or not _NUMBER_WORD.search(nxt.text):
+        text, box, last = seg.text, seg.box, seg.box
+        for _ in range(2):                             # the amount in words often wraps to the next line
+            line = last[3] - last[1]
+            below = [(s.box[1], j) for j, s in enumerate(segs) if j != i and j not in used and same_column(s.box, last)
+                     and -0.4 * line <= s.box[1] - last[3] <= 1.2 * line]
+            if re.search(r"\bonly\b", text, re.I) or not below:
                 break
-            text, box = text + " " + nxt.text, union([box, nxt.box])
-            parts.append(nxt)
-        labels = [k for k, _, _ in classify(text, frozenset({"words", "tax_words"}))]
-        if not labels and i:
-            labels = [k for k, _, _ in classify(segs[i - 1].text, frozenset({"words", "tax_words"}))]
-        a = max((e for _, _, e in classify(seg.text, frozenset({"words", "tax_words"}))), default=0)
+            j = min(below)[1]
+            if not _NUMBER_WORD.search(segs[j].text) and not re.fullmatch(r"\W*only\W*", segs[j].text, re.I):
+                break
+            used.add(j)
+            last = segs[j].box
+            text, box = text + " " + segs[j].text, union([box, last])
+        inside = classify(text, keys)
+        near = inside or [h for s in segs if s is not seg and (same_row(s.box, seg.box) and s.box[2] <= seg.box[0] + 1 or
+                          same_column(s.box, seg.box) and 0 <= seg.box[1] - s.box[3] + 0.4 * (seg.box[3] - seg.box[1]) < 1.5 * (seg.box[3] - seg.box[1]))
+                          for h in classify(s.text, keys)]
+        a = max((e for _, _, e in classify(seg.text, keys)), default=0)
         a = min(a, hits[0].start())
-        body = text[a:].strip(" :-")
-        out.append(Spot(body, normalise("amount_in_words", body), OTHER if "tax_words" in labels else OWN,
-                        labels[0] if labels else None, box, box, seg, (a, len(seg.text))))
+        body = text[a:].strip(" :-.")
+        out.append(Spot(body, normalise("amount_in_words", body), OTHER if any(k == "tax_words" for k, _, _ in near) else OWN,
+                        near[0][0] if near else None, box, box, seg, (a, len(seg.text))))
     return out
 
 
@@ -300,7 +372,14 @@ def evidence(field: str, value: str | None, segs: Sequence[Seg]) -> Evidence:
 
 
 def _plausible(kind: str, s: Spot) -> bool:
-    return kind != "gstin" or format_ok(s.text) or len(s.norm) in (14, 15, 16)
+    """Could a person take this for the value? Stray OCR marks and lone digits are not rivals."""
+    if kind == "gstin":
+        return s.seg.words is None or format_ok(s.norm)
+    if kind == "id":
+        return len(s.norm) >= 3
+    if kind == "amount":
+        return bool(re.fullmatch(r"\d{1,3}(,\d{2,3})*(\.\d+)?|\d+(\.\d+)?", s.text))
+    return True
 
 
 def label_box(field: str, segs: Sequence[Seg]) -> Box | None:
