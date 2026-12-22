@@ -23,6 +23,7 @@ def main(root: Path) -> int:
     mark = root / "SIMULATION"
     if root.exists() and any(root.iterdir()) and not mark.exists():
         sys.exit(f"{root} holds something else. Made-up answers never go into a folder with real ones.")
+    workers = int(os.environ.get("WORKERS", 3))
     root.mkdir(parents=True, exist_ok=True)
     mark.write_text("Made-up model answers. Nothing here is a result.\n")
     os.environ["PAKKA_CACHE"] = str(root / "cache")          # before evals is loaded
@@ -58,13 +59,13 @@ def main(root: Path) -> int:
 
     collect.Recorder = Recorder
     start, queue = time.time(), JobQueue(root / "jobs")
-    with ProcessPoolExecutor(3) as pool:
+    with ProcessPoolExecutor(workers) as pool:
         todo = [(n, p) for n in SETS for p in made[n]]
         pages = dict(zip(pool.map(_sha, todo, chunksize=4), (p for _, p in todo)))
 
     def answers(roles, cache: Path, change=lambda model, r: model(r)) -> None:
         for turn in range(6):
-            state = collect.collect(list(SETS), "S", roles, cache, queue.root, 3)
+            state = collect.collect(list(SETS), "S", roles, cache, queue.root, workers)
             waiting = queue.pending()
             print(f"{time.time() - start:4.0f} s  {'+'.join(roles)}, pass {turn + 1}: {state}, {len(waiting)} answers to give", flush=True)
             if not waiting:

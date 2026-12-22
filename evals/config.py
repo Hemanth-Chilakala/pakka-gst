@@ -42,7 +42,7 @@ TITLES = {"gst": "GST stress set", "challenge": "Challenge set (other author)", 
 K = {"gst": 12, "challenge": 12, "photo": 12, "cord": 8, "synthetic": 8}      # most fields per document; DUDE: questions per document
 
 
-# Two versions per set, the strict one first; the choice is made on fit by the rule in docs/DATA.md. On GST: may a crop re-read replace a value?
+# Two versions per set, the strict one first; the choice is made on fit by the rule in docs/DATA.md. On GST: may another reading replace the first one?
 VERSIONS = {"gst": ("KEEP", "ADOPT"), "cord": ("STRICT", "LABEL"), "dude": ("STRICT", "AGREE"), "synthetic": ("STRICT", "LOOSE")}
 # On GST a second choice comes first, with KEEP: GATE accepts proven values only; SIGNAL lets a missing proof lower the trust instead of deciding alone.
 GATES = {"gst": ("GATE", "SIGNAL")}

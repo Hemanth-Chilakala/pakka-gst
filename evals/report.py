@@ -228,7 +228,7 @@ def dataset_report(title: str, r: dict) -> str:
     else:
         out += [f"Certificates and their limits: see {n['policy_from']}. They do not extend to this set.", ""]
     if p := r.get("version"):
-        out += ["### Two choices made on fit: the gate, and whether a closer look may replace a value" if r["dataset"] == "gst" else "### Version of the proof gate, chosen on fit", "",
+        out += ["### Two choices made on fit: the gate, and whether another reading may replace the first one" if r["dataset"] == "gst" else "### Version of the proof gate, chosen on fit", "",
                 f"The rule (docs/DATA.md): cross-validation by document on the fit split, coverage with at most "
                 f"{config.TARGET:.0%} wrong there, and the looser version only if it accepts at least {100 * config.VERSION_MARGIN:g} points more. "
                 + " ".join(f"{s['strict']} or {s['loose']}: {s['chosen']}." for s in p["steps"]) + f" **Chosen: {p['chosen']}.** These are fit numbers, not a result.", "",
@@ -260,7 +260,7 @@ def dataset_report(title: str, r: dict) -> str:
                         num(st[k]["aurc"]), num(d["aurc"])] for k, d in r["ablations"].items()]), ""]
     if c := r.get("crop"):
         out += ["### Crop re-read", "",
-                f"{c['doubtful']} of {c['fields']} fields were in doubt; the closer look gave a value for {c['read_again']} of them. "
+                f"{c['doubtful']} of {c['fields']} fields were in doubt; the closer look gave a value for {c['read_again']} of them. Another reading, the closer look or the second read, replaced or filled in {c['value_changed']} values. "
                 f"Wrong to right: {c['wrong_to_right']}. Right to wrong: {c['right_to_wrong']}. Wrong to another wrong value: "
                 f"{c['wrong_to_other_wrong']}. Net accuracy on printed fields: {100 * c['accuracy_recovered']:+.1f} points. "
                 f"Newly accepted: {c['newly_accepted_safe']} right, {c['newly_accepted_wrong']} wrong ({c['newly_accepted_strict']} by the strict count); no longer accepted: "

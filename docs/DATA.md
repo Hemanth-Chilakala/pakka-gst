@@ -143,7 +143,7 @@ Four more checks run before anything is fitted, certified or scored:
   native-abstention baseline included, must have been made on it.
 - **OCR words:** every file of OCR words that was used is there and unchanged, those of enlarged parts of a page included. Making the signals again
   (`python -m evals.collect --check`) stops if one is missing; it never goes on without it. For DUDE only the hashes are released, so that needs the OCR engines and the PDFs.
-  Bills are read by two engines, Tesseract first and then RapidOCR (`docs/notes/witness_rapid.md`); `evals/config.py` lists the engines of every set, and the plan records them.
+  Bills and receipts are read by two engines, Tesseract first and then RapidOCR (`docs/notes/witness_rapid.md`); DUDE by Tesseract only; `evals/config.py` lists the engines of every set, and the plan records them.
   The evidence must name the page words of each of them. Page words can be made ahead: `python -m evals.ocr --tier M --roles calibrate`. Outside fit that waits for the plan too.
 
 `python evaluate.py --other-engine DIR` is an optional extra: it applies the same frozen policy to a second set of answers for the same pages and counts the
@@ -163,6 +163,7 @@ versions of the last condition.
 **CORD.** Always required: the second read is complete, shows the same amount at the field's own label, and shows no other amount there. In addition:
 
 - *STRICT:* a printed sum must explain the amount exactly: subtotal + tax + service charge - discount = total, or line items = subtotal, or cash - change = total.
+  *(Added on 23 December 2026, on fit:)* or the only payment line shows the same amount as the total and no change is printed.
 - *LABEL:* such a sum is needed only if the receipt prints enough to check the amount: some sum of the first or last kind contains it and all its parts are printed.
   Line items can prove a subtotal but do not count as "enough to check", because which lines are items has to be guessed.
 
@@ -173,11 +174,12 @@ In both versions a sum that contradicts the amount blocks it, and an amount that
 - *STRICT:* the OCR engine shows the answer on the page.
 - *AGREE:* the same, but only for an answer that is itself printed (a name, number, date or phrase), not for yes/no, a count or a computed value.
 
-**GST bills: does a closer look replace a value?** *(Added on 22 December 2026, before any answer to the fit pages had arrived.)* The proof has one version here, but the crop
+**GST bills: does another reading replace a value?** *(Added on 22 December 2026, before any answer to the fit pages had arrived.)* The proof has one version here, but the crop
 re-read has two:
 
 - *KEEP:* the first reading always stays. Another value from the crop is only a suggestion for the reviewer.
-- *ADOPT:* the crop value replaces the first reading when the strict rule in SPEC section 3, step 5 allows it.
+- *ADOPT:* the crop value replaces the first reading when a strict rule allows it (`may_adopt` in `pakka/pipeline.py`). Since 23 December 2026 the second read may do
+  the same, and either may fill in a value that the first reading left out. Such a value then counts as an answer, not as an abstention.
 
 ADOPT is the looser version. The same choice is used for the challenge set. On receipts and in DUDE a crop never replaces a value, so there is nothing to choose.
 

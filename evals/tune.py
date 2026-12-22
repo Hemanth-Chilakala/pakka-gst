@@ -85,7 +85,7 @@ def crops(f: Frame) -> str:
     asked = [i for i, r in enumerate(f.rows) if r.read_crop is not None or "crop_diff" in r.after.signals and r.after.signals["crop_diff"]]
     new = [i for i, r in enumerate(f.rows) if r.after.value != r.before.value]
     right = lambda key: int(sum(f.right[key][i] for i in new))
-    return (f"{len(asked)} of {len(f)} values have a crop answer that says something. A crop replaced {len(new)} values: {right('before')} were right before, {right('after')} after.")
+    return (f"{len(asked)} of {len(f)} values have a crop answer that says something. Another reading replaced or filled in {len(new)} values: {right('before')} were right before, {right('after')} after.")
 
 
 def dataset(pool, f: Frame) -> str:

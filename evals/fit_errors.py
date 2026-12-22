@@ -17,6 +17,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -51,14 +52,15 @@ MARK = "<!-- everything below is made by evals.fit_errors; notes above this line
 class Asked:
     """Passes answers through and counts the ones that broke."""
 
-    def __init__(self, reader):
-        self.reader, self.seen, self.waiting = reader, Counter(), set()
+    def __init__(self, reader, later: tuple[int, ...] = (CROP_TOKENS,)):
+        """`later`: the token limits of calls that a page can be looked at without."""
+        self.reader, self.seen, self.waiting, self.later = reader, Counter(), set(), later
 
     def generate(self, images, prompt, **kw):
         try:
             g = self.reader.generate(images, prompt, **kw)
         except MissingGeneration:
-            if kw.get("max_new_tokens") != CROP_TOKENS:
+            if kw.get("max_new_tokens") not in self.later:
                 raise                                # a first read of a page: there is nothing to look at without it
             self.waiting.add(prompt)
             return Generation("", [], 0, 0.0, "", backend="none")
@@ -71,10 +73,11 @@ class Asked:
 
 
 def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
-    reader, witness = Asked(ReplayReader(cache)), ocr.witnesses(dataset, Path(cache) / "witness")
+    later = (CROP_TOKENS, LOWER_TOKENS) if dataset == "gst" else (CROP_TOKENS,)      # the transcript of a receipt has the limit of the lower part of a bill
+    reader, witness = Asked(ReplayReader(cache), later), ocr.witnesses(dataset, Path(cache) / "witness")
     first, witness = witness[0], witness if len(witness) > 1 else witness[0]
     image, cfg = collect.image_of(dataset, p).convert("RGB"), Config(crop=crops)
-    rows, flags = [], []
+    rows, flags, kept = [], [], None
     if dataset == "dude":
         for item, question in p.question.items():
             reader.waiting.clear()
@@ -90,8 +93,13 @@ def one(dataset: str, cache: str, crops: bool, p) -> tuple[dict, Counter]:
         ask = receipt_crop if dataset == "cord" else crop_question
         late = {r.name for r in rows if reader.waiting and ask(r.name) in reader.waiting}
         _hold(rows, late)
+        if dataset == "gst" and any(r.after.value != r.before.value for r in rows):          # the same page with KEEP, as in collect.py
+            kept = Pipeline(Asked(reader.reader), witness, config=replace(cfg, adopt_crop=False)).examine(image, p.doc_id, p.group).rows
+            _hold(kept, late)
         reader.seen["crop", "not answered yet"] += len(late)
     out = {"doc_id": p.doc_id, "rows": [r.to_json() for r in rows], "flags": sorted(set(flags))}
+    if kept is not None:
+        out["kept_rows"] = [r.to_json() for r in kept]
     if dataset == "gst":                             # what the OCR engine has at this field, for the list
         turn = next((int(x.rsplit("_", 1)[1]) for x in flags if x.startswith("page_turned_")), 0)
         segs = Segments(segments_from_words(first.words(turned(image, turn)) or []))
@@ -152,7 +160,8 @@ def policies(f: Frame) -> list[list]:
     def counts(on, wrong, strict) -> tuple[int, int, int]:
         return int(on.sum()), int(wrong[on].sum()), int(strict[on].sum())
 
-    for title, gate in ((" (GATE)", "proof"), (" (SIGNAL)", "signal")) if f.dataset == "gst" else ((" (strict proof)", "proof"), (f" ({config.VERSIONS[f.dataset][1]} proof)", "proof_loose")):
+    for title, gate in ((" (GATE)", "proof"), (" (SIGNAL)", "signal")) if f.dataset == "gst" else ((" (strict proof)", "proof"), (f" ({config.VERSIONS[f.dataset][1]} proof)", "proof_loose"),
+                                                                                   *[(" (SIGNAL, not a version of this set)", "signal")] * (f.dataset == "cord")):
         ours = gated(SYSTEMS[OURS], gate)
         rows, score, free, wrong, strict = cross_validated(ours, f)
         on = within(score, free, wrong)
@@ -330,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     head = ["Printed values read right", "Wrong", "No value given", "Value given though none is printed"]
     out += [table(["Field", *head], readings(g, np.array(g.names))), "", table(["Condition", *head], readings(g, g.condition)), "", "## Policies", "",
             "Shares of all requested values. Wrong (headline): not as printed, nothing printed, or a printed mistake. Strict: also right values of fields labelled not legible. "
-            "The last column is token_rules at the loosest threshold with no larger share of wrong values.", ""]
+            "The last column is token_rules at the loosest threshold with no larger share of wrong values. On GST another reading may replace the first one here (ADOPT).", ""]
     for n, f in frames.items():
         out += [f"### {config.TITLES[n]}", "", f"Read right: {share(int(f.right['before'].sum()), int(f.present.sum()))} of printed values. {said_absent(f)}", "",
                 table(["Policy", "Accepted", "Sent to a person", "Wrong", "Strict", "token_rules at that share"], policies(f)), ""]

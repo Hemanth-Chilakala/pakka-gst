@@ -25,8 +25,8 @@ def _norm(dataset: str, name: str, value: str | None) -> str | None:
 
 # ------------------------------------------------------------------------------------------------ crop re-read
 def crop_changes(f: Frame, ours: Output) -> dict[str, int | float]:
-    """Every field that was read again: did the value go from wrong to right or from right to wrong, and what did that
-    do to the decision (same frozen policy, with and without the crop signals)?"""
+    """Every field that was read again or whose first reading was replaced: did the value go from wrong to right or from right to wrong,
+    and what did that do to the decision (same frozen policy, before and after)?"""
     seen = np.array([r.doubtful and r.read_crop is not None for r in f.rows], bool)
     asked = np.array([r.doubtful for r in f.rows], bool)
     b, a = f.right["before"], f.right["after"]
@@ -34,7 +34,7 @@ def crop_changes(f: Frame, ours: Output) -> dict[str, int | float]:
     before = np.array([ours.policy.status(r, "before") is Status.ACCEPT for r in f.rows], bool)
     new, lost = ours.accept & ~before, before & ~ours.accept
     n = len(f)
-    return {"fields": n, "doubtful": int(asked.sum()), "read_again": int(seen.sum()), "value_changed": int((changed & seen).sum()),
+    return {"fields": n, "doubtful": int(asked.sum()), "read_again": int(seen.sum()), "value_changed": int(changed.sum()),
             "wrong_to_right": int((~b & a).sum()), "right_to_wrong": int((b & ~a).sum()),
             "wrong_to_other_wrong": int((changed & ~b & ~a).sum()),
             "right_before": int(b.sum()), "right_after": int(a.sum()),

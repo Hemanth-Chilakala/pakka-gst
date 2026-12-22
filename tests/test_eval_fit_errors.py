@@ -72,8 +72,35 @@ def test_the_policy_table_has_both_counts_and_shares_that_add_up():
     gone = sum(r.abstained and r.after.value is None for r in f.rows)
     count = lambda cell: int(cell.split("(")[1].split("/")[0])
     rows = E.policies(f)
-    assert len(rows) == 14
+    assert len(rows) == 19                                                       # CORD also shows SIGNAL, which is not one of its versions
     for name, accepted, person, wrong, strict, _ in rows:
         assert count(accepted) + count(person) + gone == len(f), name
         assert accepted.startswith("0.0%") or int(strict.split()[0]) >= int(wrong.split()[0])
     assert f"({gone}/{len(f)})" in E.said_absent(f)
+
+
+def test_keep_and_adopt_are_different_rows_when_another_reading_replaced_a_value(monkeypatch):
+    """Without the KEEP rows both versions would show the numbers of ADOPT."""
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    from pakka.trust import FieldRow, View
+
+    class Bill:
+        def __init__(self, reader, witness, config):
+            self.adopt = config.adopt_crop
+
+        def examine(self, image, doc_id, group):
+            row = FieldRow(doc_id, "total", "amount", View("10"), View("70" if self.adopt and doc_id == "a" else "10"))
+            return SimpleNamespace(rows=[row], flags=[])
+
+    monkeypatch.setattr(E, "Pipeline", Bill)
+    monkeypatch.setattr(E, "ReplayReader", lambda cache: None)
+    monkeypatch.setattr(E, "evidence", lambda *a: SimpleNamespace(spot=None, near=None, rivals=[]))
+    monkeypatch.setattr(E, "segments_from_words", lambda words: [])
+    monkeypatch.setattr(E.ocr, "witnesses", lambda *a: [SimpleNamespace(words=lambda image: [])])
+    monkeypatch.setattr(E.collect, "image_of", lambda *a: Image.new("RGB", (8, 8)))
+    got, _ = E.one("gst", "", True, SimpleNamespace(doc_id="a", group="a"))
+    assert (got["rows"][0]["after"]["value"], got["kept_rows"][0]["after"]["value"]) == ("70", "10")
+    assert "kept_rows" not in E.one("gst", "", True, SimpleNamespace(doc_id="b", group="b"))[0]

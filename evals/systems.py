@@ -30,7 +30,7 @@ LABELS = {
     "ours_no_crop": "Pakka without crop re-read", "ours": "Pakka", "ours_open": "Pakka without its defence", "tesseract": "Tesseract + field rules (not Patram)",
     "ours_gate": "Pakka with GATE", "ours_signal": "Pakka with SIGNAL",
     **{f"ours_without_{g}": f"Pakka without {t}" for g, t in
-       (("belief", "token beliefs"), ("agreement", "second read"), ("evidence", "label evidence"), ("rules", "rules"),
+       (("belief", "token beliefs"), ("agreement", "the agreement signal"), ("evidence", "label evidence"), ("rules", "rules"),
         ("crop", "crop re-read (refitted)"), ("quality", "image quality"), ("proof", "the proof gate"))},
 }
 
@@ -74,7 +74,7 @@ def versions(f: Frame) -> dict[str, tuple[Frame, str]]:
     if f.dataset not in config.VERSIONS:
         return {}
     strict, loose = config.VERSIONS[f.dataset]
-    if f.dataset == "gst":                           # four: what a missing proof does, and whether a crop re-read may replace a value
+    if f.dataset == "gst":                           # four: what a missing proof does, and whether another reading may replace the first one
         kept = f.kept if f.kept is not None else f
         return {f"{g}, {crop}": (rows, gate) for crop, rows in ((strict, kept), (loose, f)) for g, gate in zip(config.GATES["gst"], ("proof", "signal"))}
     return {strict: (f, "proof"), loose: (f, "proof_loose")}
@@ -109,7 +109,7 @@ def choose_version(f_fit: Frame, target: float = config.TARGET) -> dict | None:
     rule with the chosen gate."""
     out, done = {}, {}
     for name, (f, gate) in versions(f_fit).items():
-        if (id(f), gate) in done:                    # no crop replaced a value: KEEP and ADOPT are the same rows
+        if (id(f), gate) in done:                    # nothing was replaced: KEEP and ADOPT are the same rows
             out[name] = dict(out[done[id(f), gate]])
             continue
         done[id(f), gate] = name

@@ -649,3 +649,25 @@ def test_a_template_is_judged_by_the_other_templates_only():
     again = by_template(SYSTEMS[OURS], f)
     assert again["a"][:2] == got["a"][:2] and again["a"][2] != got["a"][2]
     assert template_table({"x": got, "none": None}).count("\n") == 2
+
+
+def test_a_value_that_another_reading_filled_in_is_an_answer():
+    from dataclasses import replace
+
+    from evals import systems as S
+    from evals.analysis import crop_changes
+
+    split = frames(docs=(60, 60, 60))
+    f = split["test"]
+    out = S.run_one(SYSTEMS["ours"], split["fit"], split["calibrate"], [f])[0]
+    i = next(i for i, r in enumerate(f.rows) if out.accept[i] and out.safe[i] and r.before.value == r.after.value)
+    r, changed = f.rows[i], crop_changes(f, out)["value_changed"]
+    r.before, r.read_crop, r.abstained, r.doubtful = replace(r.before, value=None), None, True, False       # the first read said "not there", the second read has it
+    f.has["before"][i] = f.right["before"][i] = False
+    again = S.apply(out.policy, f)
+    assert again.accept[i] and not again.abstain[i] and not again.review[i]
+    assert (again.accept.astype(int) + again.abstain + again.review == 1).all()
+    everything = S.accept_everything(f)
+    assert everything.abstain[i] and not everything.accept[i]                    # a system that uses only the first read still has nothing there
+    got = crop_changes(f, again)
+    assert got["value_changed"] == changed + 1 and got["wrong_to_right"] >= 1
