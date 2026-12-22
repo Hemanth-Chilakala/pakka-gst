@@ -6,6 +6,10 @@
 
 Two short reads: the answer alone, and the printed label together with the answer. The witness then checks that the
 answer is printed near that label. No page transcript is requested.
+
+Proof (docs/DATA.md): both reads give the same whole answer, and the OCR engine shows it on the page. `blocks["proof"]` says what
+is missing under that rule (STRICT). `blocks["proof_loose"]` is the same, except that an answer which need not be printed is
+excused from the OCR check (AGREE). A key is left out when the proof is there. The policy uses one of the two.
 """
 from __future__ import annotations
 
@@ -19,7 +23,7 @@ from .pipeline import Config, DocRows, ask_all
 from .prompts import CROP_TOKENS, QA_GROUNDED_TOKENS, QA_TOKENS, qa_direct, qa_grounded
 from .signals.beliefs import belief, field_value, is_abstention, json_values, log_odds
 from .signals.crop import crop_box, cut
-from .signals.evidence import OTHER, OWN, UNLABELLED, find_text
+from .signals.evidence import OTHER, OWN, PARTIAL, UNLABELLED, find_text
 from .signals.injection import instruction_like
 from .signals.labels import same_column, same_row
 from .signals.layout import Box, Seg, segments_from_words, union
@@ -62,6 +66,42 @@ def _support(answer: str, label: str | None, segs: list[Seg]) -> tuple[float, Bo
     return (OWN, best.box) if best else (UNLABELLED, spots[0].box)
 
 
+_YES_NO = {"yes", "no", "true", "false"}
+_COUNT = re.compile(r"\bhow\s+many\b|\b(number|count)\s+of\b|\bcount\b", re.I)
+_COMPUTED = re.compile(r"\b(sum|difference|average|mean|ratio|combined|altogether|in\s+total)\b|\bhow\s+(much|many)\s+(more|less|fewer|higher|lower|longer|older)\b"
+                       r"|\bpercent(age)?\s+(change|increase|decrease|growth)\b", re.I)
+_FULL_NAME = re.compile(r"\bfull\b.{0,40}\bname\b|\bname\b.{0,40}\bin\s+full\b", re.I)
+GATES = ("proof", "proof_loose")
+
+
+def is_printed(question: str, answer: str) -> bool:
+    """Must this answer stand on the page? Not a yes or no, and not a bare number that the question asks to count or work out.
+
+    Everything else is taken as printed. That is the cautious side: a printed answer has to be found by the OCR engine."""
+    plain = normalise("answer", answer)
+    if plain in _YES_NO:
+        return False
+    number = bool(re.fullmatch(r"[^\w\s]*\s*[\d.,\s]*\d\s*%?", answer.strip()))
+    return not (number and (_COUNT.search(question) or _COMPUTED.search(question)))
+
+
+def _proofs(question: str, value: str, agree: float, several: bool, segs: list[Seg] | None) -> dict[str, list[str]]:
+    """What is missing, per version of the rule."""
+    if several:
+        missing = "The second reading gives more than one answer, so nothing confirms this one."
+    elif agree < OWN:
+        missing = "The second reading does not give the same whole answer."
+    else:
+        spots = find_text("supplier_name" if _FULL_NAME.search(question) else "answer", value, segs or [])
+        if any(s.score > PARTIAL for s in spots):
+            return {}
+        missing = "There was no independent check of the page." if segs is None else \
+            "The page shows this only as part of a longer name." if spots else "The independent check of the page did not find this answer."
+        if not is_printed(question, value):
+            return {"proof": [missing]}
+    return {g: [missing] for g in GATES}
+
+
 class QA:
     def __init__(self, reader: Reader, witness: Witness | None = None, policy: Policy | None = None, config: Config = Config()):
         self.reader, self.witness, self.policy, self.config = reader, witness, policy or default_policy(), config
@@ -82,6 +122,7 @@ class QA:
         found, broken = json_values(b.text)
         second, label = (getattr(field_value(found, k), "value", None) for k in ("answer", "label"))
         second = None if is_abstention(second) else second
+        several = sum(v.path[-1:] == ("answer",) for v in found) > 1
         usable = None if b.truncated or broken else second          # a damaged reply is shown, but supports nothing
 
         words = self.witness.words(page) if self.witness else None
@@ -119,6 +160,8 @@ class QA:
                                           "A second reading says the answer is not in the document."]
         if hide:
             before.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
+        before.blocks |= _proofs(question, value, agree, several, segs)
+        signals["proven"] = float("proof" not in before.blocks)
         if support == 0:
             before.notes.append("We could not find this answer printed on the page.")
         if tokens["lp_min"] < log(0.7):
@@ -126,7 +169,7 @@ class QA:
         row.before = row.after = before
         row.box = tuple(int(v) for v in box) if box else None
 
-        row.doubtful = not a.truncated and (bool(before.blocks) or agree < OWN or not support >= self.config.doubt_evidence
+        row.doubtful = not a.truncated and (bool(before.blocks.keys() - set(GATES)) or agree < OWN or not support >= self.config.doubt_evidence
                                             or not signals["belief"] >= log_odds(log(self.config.doubt_belief)))
         aim = box or next((s.box for s in find_text("answer", second or label or "", segs or [])), None)
         if self.config.crop and row.doubtful and aim is not None:    # without a place to look there is nothing to enlarge
