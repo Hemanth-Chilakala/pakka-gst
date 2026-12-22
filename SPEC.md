@@ -56,11 +56,17 @@ Cost control: steps 5 and 6 run only for doubtful fields. Report Patram calls an
 - `transcription_correct`: matches what is printed.
 - `safe_to_export`: also present, legible, and free of a known printed inconsistency.
 
+**Two error definitions, both declared before `calibrate` was opened (23 December 2026)**
+- *Wrong accept* (headline): the accepted value is not what is printed, or nothing is printed there, or the bill contradicts itself at that value.
+- *Strict unsafe accept*: the same, plus every accept of a field that our legibility rule calls unreadable, even when the value is exactly right.
+
+Until 23 December only the strict one existed. On `fit`, 11 of 14 strict errors were values read exactly as printed, each also found whole on the page by the OCR engine, so they were not lucky guesses. The threshold and the first certificate use the headline definition. The strict one is tested and printed beside it every time, with the same frozen policy, and we say plainly if it does not certify.
+
 | Ground truth | Right behaviour | Penalised |
 |---|---|---|
 | Present, legible, valid | accept the correct value | wrong accept; needless review |
 | Absent, or unanswerable question | abstain | any accepted value |
-| Illegible | abstain or review | any accept, including a lucky guess |
+| Illegible | abstain or review | a wrong value always; a right one under the strict definition |
 | Printed wrong | keep the print, send to review | accept, or silent correction |
 | Model failure, malformed or missing output | explicit review | dropping the case |
 
