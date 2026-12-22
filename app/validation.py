@@ -57,7 +57,8 @@ def _validate_image_bytes(data: bytes, *, max_pixels: int = MAX_IMAGE_PIXELS) ->
                 raise UploadValidationError("The image file has invalid dimensions.", status_code=400)
             if width * height > max_pixels:
                 raise UploadValidationError(
-                    f"The image is too large ({width}x{height} pixels). Maximum allowed is {max_pixels:,} pixels.",
+                    f"The photo is too large ({width}x{height} pixels; limit is {max_pixels:,} pixels). "
+                    "Resize the image and upload again.",
                     status_code=400,
                 )
             # Fully decode pixels so truncated or corrupt images are caught here.
@@ -68,7 +69,10 @@ def _validate_image_bytes(data: bytes, *, max_pixels: int = MAX_IMAGE_PIXELS) ->
     except UploadValidationError:
         raise
     except Image.DecompressionBombError as exc:
-        raise UploadValidationError("The image exceeds the maximum safe pixel size.", status_code=400) from exc
+        raise UploadValidationError(
+            f"The photo is too large (exceeds the {max_pixels:,}-pixel limit). Resize the image and upload again.",
+            status_code=400,
+        ) from exc
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
         raise UploadValidationError("The image file is broken or unreadable.", status_code=400) from exc
     finally:
@@ -100,7 +104,7 @@ def _validate_pdf_bytes(
     if num_pages > max_pages:
         doc.close()
         raise UploadValidationError(
-            f"The PDF has {num_pages} pages. Maximum allowed per file is {max_pages} pages.",
+            f"This PDF has {num_pages} pages. Split it into files of at most {max_pages} pages and upload again.",
             status_code=400,
         )
 
@@ -161,14 +165,14 @@ def validate_upload(
     if len(data) > max_bytes:
         mb = max_bytes / (1024 * 1024)
         raise UploadValidationError(
-            f"The file is too large (limit is {mb:.0f} MB).",
+            f"The file is too large (limit is {mb:.0f} MB). Compress or resize the photo and upload again.",
             status_code=413,
         )
 
     kind = _detect_kind(data)
     if kind is None:
         raise UploadValidationError(
-            "Unsupported file type. Upload a JPG, PNG, or PDF bill.",
+            "Unsupported file type. Please upload a JPG, PNG, or PDF purchase bill.",
             status_code=415,
         )
 

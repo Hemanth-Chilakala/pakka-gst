@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from .models import build_export_csv, build_export_payload
-from .runner import BillRunner
+from .runner import BillRunner, friendly_error_message
 from .store import BillStore
 from .validation import MAX_PDF_PAGES, MAX_UPLOAD_BYTES, UploadValidationError, validate_upload
 
@@ -28,6 +28,10 @@ class ExportRequest(BaseModel):
     bill_ids: list[str] | None = None
     format: Literal["csv", "json"] = "csv"
     confirm_open_fields: bool = False
+
+
+class PolicyModeRequest(BaseModel):
+    only_proven: bool
 
 
 def create_app(
@@ -86,9 +90,20 @@ def create_app(
             raise HTTPException(status_code=404, detail="Not found")
         return FileResponse(target)
 
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_request: Request, exc: Exception):
+        return JSONResponse(
+            status_code=500,
+            content={"detail": friendly_error_message(exc)},
+        )
+
     @app.get("/api/state")
     async def get_state():
         return store.get_state()
+
+    @app.post("/api/settings/policy")
+    async def update_policy_mode(body: PolicyModeRequest):
+        return store.set_only_proven(body.only_proven)
 
     @app.get("/api/bills/{bill_id}")
     async def get_bill(bill_id: str):
@@ -147,8 +162,8 @@ def create_app(
                 status_code=503,
                 content={
                     "detail": (
-                        "Demo mode shows stored bills only. Start Pakka with "
-                        "`python -m app --model WEIGHTS` or `--server URL` to read uploaded bills."
+                        "Demo mode shows stored bills only (no GPU or live model server is connected, and no cached answer exists for new uploads). "
+                        "Start Pakka with `python -m app --model WEIGHTS` or `--server URL` to read new bills."
                     ),
                     "errors": errors,
                 },

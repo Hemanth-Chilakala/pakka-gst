@@ -228,6 +228,164 @@ class FieldDecision:
     updated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
+PAGE_HOLD_FLAGS = frozenset({"not_a_purchase_bill", "several_documents"})
+
+
+def _join_natural(parts: list[str]) -> str:
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0]
+    if len(parts) == 2:
+        return f"{parts[0]} and {parts[1]}"
+    return ", ".join(parts[:-1]) + f", and {parts[-1]}"
+
+
+def _same_reading(name: str, a: str | None, b: str | None) -> bool:
+    if a is None or b is None:
+        return False
+    sa, sb = str(a).strip(), str(b).strip()
+    if sa == sb:
+        return True
+    try:
+        from pakka.signals.normalise import same as _norm_same
+
+        return bool(_norm_same(name, sa, sb))
+    except Exception:
+        return sa.casefold() == sb.casefold()
+
+
+def build_field_explanation(
+    pakka_field: dict[str, Any],
+    eff: dict[str, Any],
+) -> dict[str, Any]:
+    """Produce a one-line status reason for every field and reading/confirmation provenance when adopted or corrected."""
+    name = str(pakka_field.get("name") or "")
+    val = pakka_field.get("value")
+    read_a = pakka_field.get("read_a")
+    read_b = pakka_field.get("read_b")
+    read_crop = pakka_field.get("read_crop")
+    reasons = [str(r).strip() for r in (pakka_field.get("reasons") or []) if str(r).strip()]
+    signals = pakka_field.get("signals") or {}
+    rules = pakka_field.get("rules") or {}
+    source = eff["source"]
+
+    def _sig(key: str) -> float:
+        raw = signals.get(key)
+        return float(raw) if isinstance(raw, (int, float)) else 0.0
+
+    has_rule_pass = _sig("rule_pass") >= 1.0 or any(v == "pass" for v in rules.values())
+    has_ocr_label = _sig("evidence") >= 1.0
+    has_ocr_page = _sig("evidence") >= 0.5
+    has_page_text = _sig("agree") >= 1.0 or (val is not None and _same_reading(name, val, read_b))
+    has_closer_look = _sig("crop_same") >= 1.0 or (val is not None and _same_reading(name, val, read_crop))
+
+    # 1. Determine reading provenance for adopted/corrected values.
+    reading_source: str | None = None
+    is_adopted = False
+    provenance_line: str | None = None
+
+    crop_changed = _sig("crop_changed") >= 0.5
+    adopted_from_crop = val is not None and (
+        crop_changed
+        or (
+            read_crop is not None
+            and _same_reading(name, val, read_crop)
+            and (read_a is None or not _same_reading(name, val, read_a))
+        )
+    )
+    adopted_from_page_text = (
+        not adopted_from_crop
+        and val is not None
+        and read_b is not None
+        and _same_reading(name, val, read_b)
+        and (read_a is None or not _same_reading(name, val, read_a))
+    )
+
+    if source == "corrected_by_person":
+        reading_source = "person"
+        orig = f"replaced '{val}'" if val else "was not read"
+        provenance_line = f"Entered by you ({orig})."
+    elif adopted_from_crop:
+        reading_source = "closer_look"
+        is_adopted = True
+        confirms: list[str] = []
+        if has_ocr_label:
+            confirms.append("OCR at this label")
+        elif has_ocr_page:
+            confirms.append("OCR on page")
+        if has_page_text:
+            confirms.append("page text")
+        if has_rule_pass:
+            confirms.append("GST checks")
+        was = f" (first read was '{read_a}')" if read_a else ""
+        if confirms:
+            provenance_line = f"From closer look{was}; confirmed by {_join_natural(confirms)}."
+        else:
+            provenance_line = f"From closer look{was}."
+    elif adopted_from_page_text:
+        reading_source = "page_text"
+        is_adopted = True
+        confirms = []
+        if has_ocr_label:
+            confirms.append("OCR at this label")
+        elif has_ocr_page:
+            confirms.append("OCR on page")
+        if has_closer_look:
+            confirms.append("closer look")
+        if has_rule_pass:
+            confirms.append("GST checks")
+        was = f" (first read was '{read_a}')" if read_a else ""
+        if confirms:
+            provenance_line = f"From page text{was}; confirmed by {_join_natural(confirms)}."
+        else:
+            provenance_line = f"From page text{was}."
+    elif val is not None:
+        reading_source = "first_read"
+
+    # 2. One-line status summary for every field.
+    if source == "confirmed_by_person":
+        status_line = "Confirmed by you from Pakka's reading."
+    elif source == "corrected_by_person":
+        status_line = f"Corrected by you (was '{val}')." if val else "Entered by you (not read by Pakka)."
+    elif source == "marked_not_on_bill":
+        status_line = "Marked by you as not printed on this bill."
+    elif source == "accepted_by_pakka":
+        if reasons:
+            status_line = "; ".join(r.rstrip(".") for r in reasons[:3]) + "."
+        else:
+            bits: list[str] = []
+            if has_page_text:
+                bits.append("first read and page text agree")
+            if has_ocr_label:
+                bits.append("printed next to the right label")
+            if has_rule_pass:
+                bits.append("fits GST checks")
+            if has_closer_look:
+                bits.append("closer look gave the same value")
+            status_line = (
+                "Accepted: " + _join_natural(bits) + "."
+                if bits
+                else "Accepted: Patram was confident in this reading."
+            )
+    elif source == "abstained":
+        status_line = reasons[0] if reasons else "Not printed on this bill, or could not be read."
+    else:
+        if reasons:
+            status_line = reasons[0]
+        elif pakka_field.get("error"):
+            status_line = f"Needs check: {str(pakka_field['error']).replace('_', ' ')}."
+        else:
+            status_line = "Needs your check: confidence below automatic export threshold."
+
+    return {
+        "status_line": status_line,
+        "provenance_line": provenance_line,
+        "reading_source": reading_source,
+        "is_adopted": is_adopted,
+    }
+
+
 def effective_field_state(
     pakka_field: dict[str, Any],
     decision: FieldDecision | None,
@@ -320,6 +478,7 @@ def summarize_bill(
             "error_message": error_message,
             "simulated": False,
             "flags": [],
+            "page_hold": False,
             "image_width": image_width,
             "image_height": image_height,
             "image_url": image_url,
@@ -362,7 +521,8 @@ def summarize_bill(
     for pf in doc["fields"]:
         dec = decisions.get(pf["name"])
         eff = effective_field_state(pf, dec)
-        merged = {**pf, **eff}
+        expl = build_field_explanation(pf, eff)
+        merged = {**pf, **eff, **expl}
         enriched_fields.append(merged)
         by_name[pf["name"]] = merged
 
@@ -380,6 +540,8 @@ def summarize_bill(
         elif src == "marked_not_on_bill":
             counts["marked_not_on_bill"] += 1
 
+    flags = list(doc.get("flags") or [])
+    page_hold = bool(PAGE_HOLD_FLAGS.intersection(flags))
     is_finished = processing_state == "done" and counts["open_review"] == 0
     return {
         "bill_id": bill_id,
@@ -391,7 +553,8 @@ def summarize_bill(
         "error_message": error_message,
         "simulated": bool(doc.get("simulated", False)),
         "policy": doc.get("policy", ""),
-        "flags": list(doc.get("flags") or []),
+        "flags": flags,
+        "page_hold": page_hold,
         "image_width": image_width,
         "image_height": image_height,
         "image_url": image_url,

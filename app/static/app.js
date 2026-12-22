@@ -137,7 +137,23 @@
       modal_open_title: "Export bills with open fields?",
       modal_open_note: "Unchecked fields will be marked as unreviewed in the exported file, not finished.",
       btn_confirm_open_export: "Confirm export with open fields",
+      policy_label: "Policy:",
+      not_calibrated: "Not calibrated",
+      only_proven_label: "Only accept proven values",
       flag_notice_heading: "Page notice",
+      flag_not_purchase_short: "Not a purchase bill",
+      flag_not_purchase_heading: "Not a purchase bill — nothing accepted automatically",
+      flag_not_purchase_seen: "This page looks like another kind of document (such as a credit note, debit note, proforma invoice, quotation, delivery challan, purchase order, receipt voucher, statement, or cancelled bill), not a GST purchase bill.",
+      flag_not_purchase_why: "Nothing on this page is accepted automatically because only purchase bills belong in GST purchase export.",
+      flag_not_purchase_do: "What you can do: skip this page and upload the purchase bill instead, or confirm or edit each field by hand below if this really is a purchase bill.",
+      flag_several_short: "Several documents on one page",
+      flag_several_heading: "More than one document on this page — nothing accepted automatically",
+      flag_several_seen: "This page appears to show more than one bill (repeated unique details such as invoice number, supplier GSTIN, place of supply, or total).",
+      flag_several_why: "Nothing on this page is accepted automatically because Pakka cannot be certain which bill each value belongs to.",
+      flag_several_do: "What you can do: scan or photograph each bill on its own page and upload again, or confirm or edit values by hand below.",
+      flag_turned_short: "Page rotated",
+      flag_turned_side_body: "This page was on its side. Pakka turned it upright internally to read the text; field boxes are shown on the original page.",
+      flag_turned_180_body: "This page was upside down. Pakka turned it upright internally to read the text; field boxes are shown on the original page.",
       flag_instruction_short: "Instruction-like text",
       flag_instruction_body: "Instruction-like text was found on this bill. Text on a bill is treated as data only, and affected fields are held for your check.",
       flag_truncated_body: "Part of the model reading was cut off on this page. Check flagged values against the bill.",
@@ -264,7 +280,23 @@
       modal_open_title: "खुले फ़ील्ड वाले बिल एक्सपोर्ट करें?",
       modal_open_note: "बिना जांचे फ़ील्ड एक्सपोर्ट फ़ाइल में unreviewed के रूप में चिह्नित होंगे।",
       btn_confirm_open_export: "खुले फ़ील्ड सहित एक्सपोर्ट की पुष्टि करें",
+      policy_label: "नीति:",
+      not_calibrated: "Not calibrated (अकैलिब्रेटेड)",
+      only_proven_label: "केवल प्रमाणित मान स्वीकार करें",
       flag_notice_heading: "पेज सूचना",
+      flag_not_purchase_short: "खरीद बिल नहीं",
+      flag_not_purchase_heading: "यह खरीद बिल नहीं लगता — कुछ भी स्वतः स्वीकृत नहीं किया गया",
+      flag_not_purchase_seen: "यह पेज किसी अन्य दस्तावेज़ (जैसे क्रेडिट/डेबिट नोट, प्रोफ़ॉर्मा, कोटेशन, डिलीवरी चालान, परचेज ऑर्डर, रसीद वाउचर, खाता विवरण या रद्द बिल) जैसा दिखता है।",
+      flag_not_purchase_why: "जीएसटी खरीद एक्सपोर्ट में केवल खरीद बिल शामिल होने चाहिए, इसलिए इस पेज का कोई मान स्वतः स्वीकृत नहीं किया गया।",
+      flag_not_purchase_do: "आप क्या कर सकते हैं: इस पेज को छोड़ दें और सही खरीद बिल अपलोड करें, या यदि यह वास्तव में खरीद बिल है तो नीचे हाथ से पुष्टि या संपादन करें।",
+      flag_several_short: "एक पेज पर कई दस्तावेज़",
+      flag_several_heading: "इस पेज पर एक से अधिक बिल दिखते हैं — कुछ भी स्वतः स्वीकृत नहीं",
+      flag_several_seen: "इस पेज पर एक से अधिक बिल दिखाई देते हैं (एक ही बिल में एक बार आने वाले विवरण एक से अधिक बार मिले हैं)।",
+      flag_several_why: "यह निश्चित नहीं है कि कौन सा मान किस बिल का है, इसलिए कुछ भी स्वतः स्वीकृत नहीं किया गया।",
+      flag_several_do: "आप क्या कर सकते हैं: प्रत्येक बिल को अलग पेज पर स्कैन या फ़ोटो करके फिर से अपलोड करें, या नीचे हाथ से पुष्टि करें।",
+      flag_turned_short: "पेज घूमा हुआ",
+      flag_turned_side_body: "यह पेज टेढ़ा (बगल की ओर) था। पक्का ने पढ़ने के लिए इसे अंदर से सीधा घुमाया।",
+      flag_turned_180_body: "यह पेज उल्टा था। पक्का ने पढ़ने के लिए इसे अंदर से सीधा घुमाया।",
       flag_instruction_short: "निर्देश जैसा पाठ",
       flag_instruction_body: "इस बिल पर सॉफ़्टवेयर को निर्देश देने जैसा पाठ मिला है। बिल का पाठ केवल डेटा माना जाता है और संबंधित फ़ील्ड जांच के लिए रोके गए हैं।",
       flag_truncated_body: "इस पेज पर मॉडल का पाठ बीच में कट गया था। कृपया चिह्नित मान बिल से मिलाएं।",
@@ -306,6 +338,13 @@
       any_simulated: false,
       queue_active: false,
       policy_note: "",
+      calibrated: false,
+      calibration_note: "not calibrated",
+      ocr_engines: [],
+      ocr_warning: "",
+      only_proven: true,
+      only_proven_connected: false,
+      only_proven_note: "",
       bills: [],
     },
     activeBillId: null,
@@ -435,25 +474,34 @@
         f.effective_value = f.value;
         f.source = "accepted_by_pakka";
         f.is_open = false;
+        f.status_line = f.reasons && f.reasons.length ? f.reasons.slice(0, 3).map((r) => r.replace(/\.$/, "")).join("; ") + "." : "Accepted by Pakka.";
       } else if (f.status === "abstain") {
         f.effective_value = null;
         f.source = "abstained";
         f.is_open = false;
+        f.status_line = f.reasons && f.reasons.length ? f.reasons[0] : "Not printed on this bill, or could not be read.";
       } else {
         f.effective_value = f.value;
         f.source = "unreviewed";
         f.is_open = true;
+        f.status_line = f.reasons && f.reasons.length ? f.reasons[0] : "Needs your check.";
+      }
+      if (f.reading_source === "person") {
+        f.provenance_line = null;
+        f.reading_source = f.value !== null ? "first_read" : null;
       }
     } else if (action === "confirm") {
       f.human_action = "confirm";
       f.effective_value = f.value;
       f.source = "confirmed_by_person";
       f.is_open = false;
+      f.status_line = "Confirmed by you from Pakka's reading.";
     } else if (action === "not_on_bill") {
       f.human_action = "not_on_bill";
       f.effective_value = null;
       f.source = "marked_not_on_bill";
       f.is_open = false;
+      f.status_line = "Marked by you as not printed on this bill.";
     } else if (action === "correct") {
       const cleaned = String(value || "").trim();
       if (!cleaned) throw new Error("Corrected value cannot be empty.");
@@ -461,6 +509,9 @@
       f.effective_value = cleaned;
       f.source = "corrected_by_person";
       f.is_open = false;
+      f.status_line = f.value ? "Corrected by you (was '" + f.value + "')." : "Entered by you (not read by Pakka).";
+      f.provenance_line = f.value ? "Entered by you (replaced '" + f.value + "')." : "Entered by you (was not read).";
+      f.reading_source = "person";
     }
     recomputeStaticBill(bill);
     return bill;
@@ -658,7 +709,11 @@
         feedback.textContent = msgs;
         feedback.hidden = false;
       } else if (data.created && data.created.length) {
-        showToast("Queued " + data.created.length + " bill page(s) for reading.", false);
+        const multiPdf = data.created.some((c) => c.page_count && c.page_count > 1);
+        const msg = multiPdf
+          ? "Split multi-page PDF into " + data.created.length + " separate page(s) and queued for reading."
+          : "Queued " + data.created.length + " bill page(s) for reading.";
+        showToast(msg, false);
       }
       await fetchState();
     } catch (_err) {
@@ -791,6 +846,79 @@
     }
 
     document.getElementById("simulated-banner").hidden = !state.serverState.any_simulated;
+    renderPolicyStrip();
+  }
+
+  function renderPolicyStrip() {
+    const s = state.serverState;
+    const noteEl = document.getElementById("policy-note-text");
+    const notCalEl = document.getElementById("not-calibrated-pill");
+    const ocrPillEl = document.getElementById("ocr-engines-pill");
+    const toggleEl = document.getElementById("toggle-only-proven");
+    const alertsWrap = document.getElementById("policy-alerts");
+    const ocrWarnEl = document.getElementById("ocr-warning-banner");
+    const provenNoteEl = document.getElementById("only-proven-note");
+
+    const noteText = s.policy_note || (s.any_simulated ? "simulated demo policy" : "default live policy");
+    noteEl.textContent = noteText;
+
+    const isUncalibrated = s.calibrated === false || String(s.calibration_note || "").toLowerCase().indexOf("not calibrated") >= 0;
+    notCalEl.hidden = !isUncalibrated;
+
+    const engines = Array.isArray(s.ocr_engines) ? s.ocr_engines : [];
+    if (engines.length > 0) {
+      ocrPillEl.hidden = false;
+      ocrPillEl.className = s.ocr_warning ? "status-pill pill-warn" : "status-pill pill-abstain";
+      ocrPillEl.textContent = "OCR: " + engines.join(" + ");
+    } else {
+      ocrPillEl.hidden = true;
+    }
+
+    const onlyProven = s.only_proven !== undefined ? Boolean(s.only_proven) : true;
+    toggleEl.checked = onlyProven;
+
+    const hasOcrWarn = Boolean(s.ocr_warning);
+    ocrWarnEl.hidden = !hasOcrWarn;
+    ocrWarnEl.textContent = s.ocr_warning || "";
+
+    const showProvenNote = Boolean(s.only_proven_note) && (!onlyProven || s.only_proven_connected);
+    provenNoteEl.hidden = !showProvenNote;
+    provenNoteEl.textContent = showProvenNote ? s.only_proven_note : "";
+
+    alertsWrap.hidden = !hasOcrWarn && !showProvenNote;
+  }
+
+  async function toggleOnlyProven(checked) {
+    if (isStaticMode) {
+      state.serverState.only_proven = Boolean(checked);
+      state.serverState.only_proven_connected = false;
+      state.serverState.only_proven_note = checked
+        ? "Accepting proven values only (proof gate active)."
+        : "SIGNAL policy version is not yet available in pakka/trust/model.py; keeping the active proof-gate policy until GATE/SIGNAL policies are added.";
+      renderPolicyStrip();
+      return;
+    }
+    try {
+      const res = await fetch("/api/settings/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ only_proven: Boolean(checked) }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.detail || "Could not update policy setting.", true);
+        renderPolicyStrip();
+        return;
+      }
+      const updated = await res.json();
+      state.serverState.only_proven = Boolean(updated.only_proven);
+      state.serverState.only_proven_connected = Boolean(updated.only_proven_connected);
+      state.serverState.only_proven_note = updated.only_proven_note || "";
+      renderPolicyStrip();
+    } catch (_err) {
+      showToast("Could not reach the local Pakka server.", true);
+      renderPolicyStrip();
+    }
   }
 
   function renderInbox() {
@@ -893,9 +1021,11 @@
       if (b.flags && b.flags.length) {
         const flagTag = el("span", { class: "flag-tag" });
         flagTag.appendChild(iconSpan("shield"));
-        const flagText = b.flags.includes("instruction_like_text")
-          ? t("flag_instruction_short")
-          : b.flags[0].replace(/_/g, " ");
+        let flagText = b.flags[0].replace(/_/g, " ");
+        if (b.flags.includes("not_a_purchase_bill")) flagText = t("flag_not_purchase_short");
+        else if (b.flags.includes("several_documents")) flagText = t("flag_several_short");
+        else if (b.flags.includes("instruction_like_text")) flagText = t("flag_instruction_short");
+        else if (b.flags.some((fl) => fl.indexOf("page_turned_") === 0)) flagText = t("flag_turned_short");
         flagTag.appendChild(document.createTextNode(flagText));
         subRow.appendChild(flagTag);
       }
@@ -1017,14 +1147,51 @@
       flagBanner.hidden = false;
       flagBanner.appendChild(iconSpan("shield"));
       const copy = document.createElement("div");
-      copy.appendChild(el("strong", null, t("flag_notice_heading")));
+      let detectedKindDetail = null;
+      for (const f of bill.fields || []) {
+        for (const r of f.reasons || []) {
+          if (typeof r === "string" && r.indexOf("The page says that it is ") === 0) {
+            detectedKindDetail = r;
+            break;
+          }
+        }
+        if (detectedKindDetail) break;
+      }
+
+      const hasDedicatedHeading =
+        bill.flags.includes("not_a_purchase_bill") || bill.flags.includes("several_documents");
+      if (!hasDedicatedHeading) {
+        copy.appendChild(el("strong", null, t("flag_notice_heading")));
+      }
+
       for (const fl of bill.flags) {
-        let text = fl;
-        if (fl === "instruction_like_text") text = t("flag_instruction_body");
-        else if (fl === "second_read_truncated" || fl === "first_read_truncated") text = t("flag_truncated_body");
-        else if (fl.indexOf("malformed") >= 0) text = t("flag_malformed_body");
-        else if (fl === "no_witness") text = t("flag_no_witness_body");
-        copy.appendChild(el("p", null, text));
+        const item = el("div", { class: "page-flag-item", "data-page-flag": fl });
+        if (fl === "not_a_purchase_bill") {
+          item.appendChild(el("strong", null, t("flag_not_purchase_heading")));
+          item.appendChild(el("p", null, detectedKindDetail || t("flag_not_purchase_seen")));
+          item.appendChild(el("p", null, t("flag_not_purchase_why")));
+          item.appendChild(el("p", { class: "page-flag-action" }, t("flag_not_purchase_do")));
+        } else if (fl === "several_documents") {
+          item.appendChild(el("strong", null, t("flag_several_heading")));
+          item.appendChild(el("p", null, t("flag_several_seen")));
+          item.appendChild(el("p", null, t("flag_several_why")));
+          item.appendChild(el("p", { class: "page-flag-action" }, t("flag_several_do")));
+        } else if (fl === "page_turned_180") {
+          item.appendChild(el("p", null, t("flag_turned_180_body")));
+        } else if (fl === "page_turned_90" || fl === "page_turned_270") {
+          item.appendChild(el("p", null, t("flag_turned_side_body")));
+        } else if (fl === "instruction_like_text") {
+          item.appendChild(el("p", null, t("flag_instruction_body")));
+        } else if (fl === "second_read_truncated" || fl === "first_read_truncated") {
+          item.appendChild(el("p", null, t("flag_truncated_body")));
+        } else if (fl.indexOf("malformed") >= 0) {
+          item.appendChild(el("p", null, t("flag_malformed_body")));
+        } else if (fl === "no_witness") {
+          item.appendChild(el("p", null, t("flag_no_witness_body")));
+        } else {
+          item.appendChild(el("p", null, fl));
+        }
+        copy.appendChild(item);
       }
       flagBanner.appendChild(copy);
     } else {
@@ -1223,13 +1390,25 @@
     }
     card.appendChild(valRow);
 
-    // Plain reasons (verbatim, never translated)
-    if (f.reasons && f.reasons.length) {
+    // One-line status explanation & verbatim reasons (never translated)
+    const reasons = f.reasons && f.reasons.length ? f.reasons : [];
+    const leadMatchesFirstReason = Boolean(f.status_line) && reasons.length > 0 && reasons[0] === f.status_line;
+    if (f.status_line && !leadMatchesFirstReason) {
+      card.appendChild(el("p", { class: "field-status-line", "data-status-line": f.name }, f.status_line));
+    }
+
+    if (reasons.length) {
       const ul = el("ul", { class: "reason-list" });
-      for (const reason of f.reasons) {
-        ul.appendChild(el("li", null, reason));
-      }
+      reasons.forEach((reason, idx) => {
+        const liAttrs = idx === 0 && leadMatchesFirstReason ? { "data-status-line": f.name } : null;
+        ul.appendChild(el("li", liAttrs, reason));
+      });
       card.appendChild(ul);
+    }
+
+    // Reading & confirmation provenance when adopted/corrected
+    if (f.provenance_line) {
+      card.appendChild(el("div", { class: "provenance-line", "data-provenance-line": f.name }, f.provenance_line));
     }
 
     // Competing values if present
@@ -1237,8 +1416,12 @@
       card.appendChild(el("div", { class: "competing-note" }, t("also_seen") + " " + f.competing.join(", ")));
     }
 
-    // "Did you mean ..." suggestion (never applied automatically)
-    if (f.suggestion) {
+    // "Did you mean ..." suggestion (never applied automatically, and never shown on held pages)
+    const isPageHold =
+      Boolean(bill.page_hold) ||
+      (bill.flags || []).includes("not_a_purchase_bill") ||
+      (bill.flags || []).includes("several_documents");
+    if (f.suggestion && !isPageHold) {
       const sugBox = el("div", { class: "suggestion-box", "data-suggestion-box": f.name });
       const copy = el("div", { class: "suggestion-copy" });
       copy.appendChild(document.createTextNode(t("did_you_mean") + " "));
@@ -1376,6 +1559,15 @@
     const isCodeField = f.name.endsWith("_gstin") || f.name === "invoice_no";
     main.appendChild(el("span", { class: "compact-val tabular" + (isCodeField ? " mono" : "") }, valStr));
     row.appendChild(main);
+
+    if (f.status_line) {
+      row.appendChild(el("div", { class: "compact-status-line", "data-status-line": f.name }, f.status_line));
+    }
+    if (f.provenance_line) {
+      row.appendChild(
+        el("div", { class: "provenance-line provenance-compact", "data-provenance-line": f.name }, f.provenance_line)
+      );
+    }
 
     if (isEditing) {
       const form = el("form", { class: "edit-form" });
@@ -1800,7 +1992,11 @@
     }
 
     if (lower === "s") {
-      if (currentField.suggestion) {
+      const isPageHold =
+        Boolean(bill.page_hold) ||
+        (bill.flags || []).includes("not_a_purchase_bill") ||
+        (bill.flags || []).includes("several_documents");
+      if (currentField.suggestion && !isPageHold) {
         ev.preventDefault();
         saveFieldAction(bill.bill_id, currentField.name, "correct", currentField.suggestion, true);
       }
@@ -1832,6 +2028,10 @@
     document.getElementById("lang-hi").addEventListener("click", () => {
       state.lang = "hi";
       renderAll();
+    });
+
+    document.getElementById("toggle-only-proven").addEventListener("change", (ev) => {
+      toggleOnlyProven(ev.target.checked);
     });
 
     // Inbox controls

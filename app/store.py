@@ -20,7 +20,8 @@ from .models import (
     sanitize_display_name,
     summarize_bill,
 )
-from .runner import BillRunner
+from .policy_adapter import select_policy_for_mode
+from .runner import BillRunner, friendly_error_message
 from .validation import ValidatedPage
 
 
@@ -65,6 +66,7 @@ class BillStore:
             self._temp_dir_obj = tempfile.TemporaryDirectory(prefix="pakka_uploads_")
             self.upload_dir = Path(self._temp_dir_obj.name)
 
+        self._only_proven: bool = bool(getattr(runner, "only_proven", True)) if runner is not None else True
         self._job_queue: queue.Queue[str | None] = queue.Queue()
         self._worker_thread: threading.Thread | None = None
         self._stopped = False
@@ -225,7 +227,7 @@ class BillStore:
                     cur.processing_state = "error"
                     cur.progress_stage = "error"
                     cur.progress_message = ""
-                    cur.error_message = str(exc) or "Could not process this bill."
+                    cur.error_message = friendly_error_message(exc)
 
     def _to_view(self, rec: BillRecord) -> dict[str, Any]:
         return summarize_bill(
@@ -244,18 +246,57 @@ class BillStore:
             page_count=rec.page_count,
         )
 
+    def set_only_proven(self, only_proven: bool) -> dict[str, Any]:
+        with self._lock:
+            self._only_proven = bool(only_proven)
+            if self.runner is not None and hasattr(self.runner, "set_only_proven"):
+                sel = self.runner.set_only_proven(self._only_proven)
+            else:
+                sel = select_policy_for_mode(None, only_proven=self._only_proven)
+            return {
+                "only_proven": sel.only_proven,
+                "only_proven_connected": sel.connected,
+                "only_proven_note": sel.note,
+            }
+
     def get_state(self) -> dict[str, Any]:
         with self._lock:
             bills = [self._to_view(self._bills[bid]) for bid in self._order if bid in self._bills]
             any_sim = any(b["simulated"] for b in bills)
             queue_active = any(b["processing_state"] in ("queued", "processing") for b in bills)
-            policy_note = getattr(self.runner, "policy_note", "") if self.runner else ""
+            if self.runner is not None:
+                policy_note = getattr(self.runner, "policy_note", "")
+                calibrated = bool(getattr(self.runner, "calibrated", False))
+                calibration_note = str(getattr(self.runner, "calibration_note", "" if calibrated else "not calibrated"))
+                ocr_engines = list(getattr(self.runner, "ocr_engines", []))
+                ocr_warning = str(getattr(self.runner, "ocr_warning", ""))
+                only_proven = bool(getattr(self.runner, "only_proven", self._only_proven))
+                only_proven_connected = bool(getattr(self.runner, "only_proven_connected", False))
+                only_proven_note = str(getattr(self.runner, "only_proven_note", ""))
+            else:
+                first_policy = next((b.get("policy", "") for b in bills if b.get("policy")), "")
+                policy_note = first_policy or ("simulated demo policy" if any_sim else "stored results")
+                calibrated = False
+                calibration_note = "not calibrated"
+                ocr_engines = []
+                ocr_warning = ""
+                sel = select_policy_for_mode(None, only_proven=self._only_proven)
+                only_proven = sel.only_proven
+                only_proven_connected = sel.connected
+                only_proven_note = sel.note
             return {
                 "mode": self.mode,
                 "can_upload": self.can_upload,
                 "any_simulated": any_sim,
                 "queue_active": queue_active,
                 "policy_note": policy_note,
+                "calibrated": calibrated,
+                "calibration_note": calibration_note,
+                "ocr_engines": ocr_engines,
+                "ocr_warning": ocr_warning,
+                "only_proven": only_proven,
+                "only_proven_connected": only_proven_connected,
+                "only_proven_note": only_proven_note,
                 "bills": bills,
             }
 

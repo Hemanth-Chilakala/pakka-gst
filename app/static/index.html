@@ -67,6 +67,26 @@
       </div>
     </div>
 
+    <div id="policy-strip" class="policy-strip" role="region" aria-label="Policy and engine status">
+      <div class="policy-strip-inner">
+        <div class="policy-strip-left">
+          <span class="policy-label" data-i18n="policy_label">Policy:</span>
+          <span id="policy-note-text" class="policy-note-text">—</span>
+          <span id="not-calibrated-pill" class="status-pill pill-warn" hidden data-i18n="not_calibrated">Not calibrated</span>
+          <span id="ocr-engines-pill" class="status-pill pill-abstain" hidden></span>
+        </div>
+        <label class="proven-switch" for="toggle-only-proven">
+          <input type="checkbox" id="toggle-only-proven" class="proven-checkbox" role="switch" checked>
+          <span class="proven-track" aria-hidden="true"></span>
+          <span class="proven-label" data-i18n="only_proven_label">Only accept proven values</span>
+        </label>
+      </div>
+      <div id="policy-alerts" class="policy-alerts" hidden>
+        <div id="ocr-warning-banner" class="policy-alert policy-alert-warn" role="status" hidden></div>
+        <div id="only-proven-note" class="policy-alert policy-alert-info" role="status" hidden></div>
+      </div>
+    </div>
+
     <main id="main-content" class="main-content" tabindex="-1">
       <div id="toast-region" class="toast-region" aria-live="polite"></div>
 

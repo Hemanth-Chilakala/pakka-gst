@@ -60,12 +60,23 @@ def export_static(out_dir: Path, demo_dir: Path = DEFAULT_DEMO_DIR) -> dict:
         )
         bills_data.append(view)
 
+    from .policy_adapter import select_policy_for_mode
+
+    sel = select_policy_for_mode(None, only_proven=True)
+    first_policy = next((b.get("policy", "") for b in bills_data if b.get("policy")), "")
     state_payload = {
         "mode": "static",
         "can_upload": False,
         "any_simulated": any(b["simulated"] for b in bills_data),
         "queue_active": False,
-        "policy_note": "",
+        "policy_note": first_policy or "stored results",
+        "calibrated": False,
+        "calibration_note": "not calibrated",
+        "ocr_engines": [],
+        "ocr_warning": "",
+        "only_proven": sel.only_proven,
+        "only_proven_connected": sel.connected,
+        "only_proven_note": sel.note,
         "bills": bills_data,
     }
 

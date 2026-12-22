@@ -4,6 +4,7 @@ Modes:
     python -m app --demo
     python -m app --model WEIGHTS [--device cpu|cuda] [--cache cache] [--policy policy.json]
     python -m app --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache cache]
+    python -m app --cache-only [--cache cache]
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--demo", action="store_true", help="Run from stored demo results without a model")
     mode.add_argument("--model", type=Path, help="Path to local Patram 1.5 weights folder")
     mode.add_argument("--server", type=str, help="URL of a running vLLM Patram server (e.g. http://127.0.0.1:8000)")
+    mode.add_argument("--cache-only", action="store_true", help="Read only cached answers from --cache (no GPU needed)")
 
     ap.add_argument("--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1)")
     ap.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
@@ -34,6 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--server-model", default="patram", help="Model name served by --server (default: patram)")
     ap.add_argument("--cache", type=Path, default=Path("cache"), help="Cache folder for Patram & witness calls")
     ap.add_argument("--policy", type=Path, default=None, help="Optional calibrated policy.json path")
+    ap.add_argument("--plan", type=Path, default=None, help="Optional frozen_plan.json path for pipeline settings")
+    ap.add_argument("--rapid-models", type=Path, default=None, help="Optional folder with RapidOCR ONNX models")
     return ap
 
 
@@ -42,43 +46,66 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from .runner import PipelineRunner
+    from .runner import PipelineRunner, friendly_error_message
     from .server import create_app
 
-    if args.demo:
-        app = create_app(mode="demo", demo_dir=args.demo_dir)
-        mode_label = f"demo ({args.demo_dir})"
-    elif args.model:
-        runner = PipelineRunner(
-            model=args.model,
-            device=args.device,
-            dtype=args.dtype,
-            cache_dir=args.cache,
-            policy_path=args.policy,
-        )
-        app = create_app(
-            mode="model",
-            demo_dir=args.demo_dir,
-            load_demo=args.load_demo,
-            runner=runner,
-        )
-        mode_label = f"live model ({args.model}, device={args.device})"
-    else:
-        runner = PipelineRunner(
-            server_url=args.server,
-            tokenizer=args.tokenizer,
-            dtype=args.dtype,
-            server_model=args.server_model,
-            cache_dir=args.cache,
-            policy_path=args.policy,
-        )
-        app = create_app(
-            mode="server",
-            demo_dir=args.demo_dir,
-            load_demo=args.load_demo,
-            runner=runner,
-        )
-        mode_label = f"live server ({args.server})"
+    try:
+        if args.demo:
+            app = create_app(mode="demo", demo_dir=args.demo_dir)
+            mode_label = f"demo ({args.demo_dir})"
+        elif args.cache_only:
+            runner = PipelineRunner(
+                cache_only=True,
+                cache_dir=args.cache,
+                policy_path=args.policy,
+                plan_path=args.plan,
+                rapid_model_dir=args.rapid_models,
+            )
+            app = create_app(
+                mode="cache",
+                demo_dir=args.demo_dir,
+                load_demo=args.load_demo,
+                runner=runner,
+            )
+            mode_label = f"cache-only ({args.cache})"
+        elif args.model:
+            runner = PipelineRunner(
+                model=args.model,
+                device=args.device,
+                dtype=args.dtype,
+                cache_dir=args.cache,
+                policy_path=args.policy,
+                plan_path=args.plan,
+                rapid_model_dir=args.rapid_models,
+            )
+            app = create_app(
+                mode="model",
+                demo_dir=args.demo_dir,
+                load_demo=args.load_demo,
+                runner=runner,
+            )
+            mode_label = f"live model ({args.model}, device={args.device})"
+        else:
+            runner = PipelineRunner(
+                server_url=args.server,
+                tokenizer=args.tokenizer,
+                dtype=args.dtype,
+                server_model=args.server_model,
+                cache_dir=args.cache,
+                policy_path=args.policy,
+                plan_path=args.plan,
+                rapid_model_dir=args.rapid_models,
+            )
+            app = create_app(
+                mode="server",
+                demo_dir=args.demo_dir,
+                load_demo=args.load_demo,
+                runner=runner,
+            )
+            mode_label = f"live server ({args.server})"
+    except Exception as exc:
+        print(f"Error: {friendly_error_message(exc)}", file=sys.stderr)
+        return 2
 
     print(f"Pakka Review Desk [{mode_label}] -> http://{args.host}:{args.port} (bills stay on this machine)")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
