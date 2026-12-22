@@ -1,0 +1,45 @@
+"""Token ids to text, the same way for every backend. Needs only the model's tokenizer.json."""
+from __future__ import annotations
+
+import codecs
+import json
+from pathlib import Path
+from typing import Iterable
+
+EOS_IDS = frozenset({100257, 100265})  # generation_config.json: <|endoftext|>, <|im_end|>
+
+
+def _byte_table() -> dict[str, int]:
+    """GPT-2's printable stand-ins for raw bytes."""
+    keep = [*range(33, 127), *range(161, 173), *range(174, 256)]
+    table = {chr(b): b for b in keep}
+    rest = (b for b in range(256) if b not in set(keep))
+    return table | {chr(256 + n): b for n, b in enumerate(rest)}
+
+
+class TokenDecoder:
+    def __init__(self, tokenizer_json: str | Path):
+        spec = json.loads(Path(tokenizer_json).read_text(encoding="utf-8"))
+        table = _byte_table()
+        self.bytes: dict[int, bytes] = {i: bytes(table[c] for c in s) for s, i in spec["model"]["vocab"].items()
+                                        if all(c in table for c in s)}
+        self.special: dict[int, str] = {}
+        for t in spec["added_tokens"]:
+            self.bytes[t["id"]] = t["content"].encode()
+            if t["special"]:
+                self.special[t["id"]] = t["content"]
+
+    def pieces(self, ids: Iterable[int]) -> list[str]:
+        """One string per token, joining to the full text. A character split over tokens goes to the last of them.
+
+        Special tokens give "", as with skip_special_tokens."""
+        dec = codecs.getincrementaldecoder("utf-8")("replace")
+        out = ["" if i in self.special else dec.decode(self.bytes.get(i, b"")) for i in ids]
+        tail = dec.decode(b"", final=True)
+        if tail and out:
+            out[-1] += tail
+        return out
+
+    def single(self, i: int) -> str:
+        """Text of an alternative. Special tokens keep their name, so "stop here" is visible as <|im_end|>."""
+        return self.special.get(i) or self.bytes.get(i, b"").decode("utf-8", "replace")
