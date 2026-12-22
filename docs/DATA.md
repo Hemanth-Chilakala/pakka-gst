@@ -98,6 +98,28 @@ assumed (correlation 0.3), the half-widths for 84 bills grow from 3.6 to 5.9 poi
 **What the public sets cannot show.** Certifying a 2% limit with no unsafe accept at all takes 149 documents at 100% coverage and 247 at 60%. The S and M
 calibration parts of DUDE and CORD are smaller, so their thresholds will be labelled "empirical, not certified". Only the GST set has the 400 bills planned for this.
 
+## Phone photos of printed bills
+
+20 of our bills are printed in black and white and photographed with a phone, twice each (`bench/photo/make_print.py`). P01 to P04 are smoke bills, for development
+and the demo. P05 to P20 are reference bills of the locked test set: 16 bills, 32 photos, scored with the policy frozen on the GST set. Both photos of a bill count as
+one bill in every interval. 16 bills are far too few to certify anything; the numbers only describe these photos.
+
+`python -m bench.photo.ingest PHOTOS` (needs Tesseract, `pypdfium2`, and `pillow-heif` for HEIC files) makes the set:
+
+- It keeps the pixels and nothing else: turned the way the phone recorded it, in sRGB, saved as JPEG of quality 95. Place, time, phone and file name are not kept.
+- It finds the page by its printed code and by the words that only this page prints. What is unclear is not guessed: the file is listed, and a name such as `P07B.jpg` settles it.
+- The earlier photo of a page is A (ordinary), the later one B (tilted, in shadow, dim, folded, crumpled, written on, far away or in the hand).
+- Wide bills were printed on their side. That is undone. A photo that the phone itself recorded on its side stays so.
+
+The truth is what the page prints. Whether a value can still be read on a photo is a separate label: yes, if Tesseract finds it as often as the page prints it; otherwise a
+person decides. Tesseract thus sees the locked photos while the set is made, Patram does not.
+
+1. Before the plan: the photos are taken and the set is made. For the locked pages the program prints totals only. `manifest.jsonl` and `FROZEN` are committed in `bench/photo/`,
+   and `python evaluate.py --freeze photo` records the hash. The plan then holds it too. A set that comes after the plan is refused.
+2. After the plan is committed, not before: `python -m bench.photo.ingest --to-label` lists the open values. A person answers y or n from the photo alone, and
+   `bench/photo/labels.csv` is committed. The set cannot be loaded, so Patram cannot read it, until every open value is answered.
+3. `python -m evals.collect --only photo --roles test`, as for every other test set.
+
 ## Order of events
 
 The thresholds must be fixed before the calibration pages are looked at, and the test pages come last. Two recorded steps show that order.
