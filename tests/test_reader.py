@@ -185,3 +185,19 @@ def test_letterbox_gives_a_size_the_model_does_not_stretch(size):
     assert cols == int(cols) and rows == int(rows) and cols * rows <= 4
     left, top, right, bottom = out.convert("L").point(lambda v: 255 * (v < 128)).getbbox()
     assert (right - left) / (bottom - top) == pytest.approx(size[0] / size[1], rel=0.05)
+
+
+def test_the_lower_part_is_cut_between_two_lines_of_text():
+    from PIL import ImageDraw
+
+    from pakka.reader.views import lower_cut, lower_part
+    page = Image.new("RGB", (600, 1000), "white")
+    draw = ImageDraw.Draw(page)
+    for y in range(10, 990, 40):                                    # lines 24 px high with 16 px between them, inside a ruled box
+        for x in range(30, 560, 12):
+            draw.rectangle((x, y, x + 5, y + 24), fill="black")
+    draw.line((5, 0, 5, 999), fill="black", width=3)
+    for share in (.35, .5):
+        top = lower_cut(page, share)
+        assert abs(top - 1000 * (1 - share)) <= 40 and (top - 10) % 40 > 24
+    assert lower_part(page, .5).size == lower_part(page.copy(), .5).size

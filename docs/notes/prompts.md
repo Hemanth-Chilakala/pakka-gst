@@ -41,6 +41,24 @@ It solves the receipts. On bill books it helps little: 12 of 15 still loop, so i
 pages were chosen because the old wording failed on them, which favours any new one; none of the 24 other pages began to loop. The runner now
 stops endless answers early and marks them as cut off. Code: `pakka/reader/probe_b.py`.
 
+## When Read B is still cut off: one more call on the lower part of the page (23 December 2026)
+Tried on the 12 GST fit pages that still loop and on 12 that finish (drawn at random), released engine, the new Read B wording, limit 1,536.
+The cut is a straight line, moved by up to 4% of the page height to a gap between lines. Fields: taxable value, CGST, SGST, IGST, total,
+amount in words. A value counts only in a finished answer. Values "below" have their whole printed box below the cut.
+
+| Pages | Lower part | Finished | Values below the cut | All six fields of the page | Totals |
+|---|---|---|---|---|---|
+| Looping | **35%** | 12 of 12 | 18 of 18 | 28 of 58 | 9 of 12 |
+| Looping | 50% | 7 of 12 | 25 of 56 | 25 of 58 | 6 of 12 |
+| Finishing | 35% | 12 of 12 | 13 of 13 | 16 of 47 | 5 of 9 |
+| Finishing | 50% | 10 of 12 | 30 of 38 | 36 of 47 | 7 of 9 |
+
+The whole-page answer gives 0 of 58 on the looping pages, because it does not count when it is cut off. The lower 50% still begins in the
+empty table rows, and loops on them. The lower 35% begins below them, but often inside the totals: taxable value and amount in words are
+mostly above the cut (2 of 11 each). Dangers seen at 35%: an amount in words that starts above the cut is shown in part, one blurred phone
+photo got invented bank details and one empty page part got a description of the photo. At 50% one page got wrong amounts (3,372.77 for
+3,872.19). So a value that is missing or different there is no proof against Read A. Code: `pakka/reader/probe_lower.py`.
+
 ## Smoke bills
 A0, B0 and C0 are the pipeline's own prompts at the time of the probe.
 

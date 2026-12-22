@@ -6,6 +6,7 @@ most 24 tiles, and does not keep the proportions. A thin 440 x 47 strip is made 
 """
 from __future__ import annotations
 
+import numpy as np
 from PIL import Image
 
 TILE, MARGIN, MAX_TILES = 266, 112, 24
@@ -33,3 +34,25 @@ def letterbox(image: Image.Image, scale: float = 2.0, max_tiles: int = 4) -> Ima
     page = Image.new("RGB", canvas(*grid), "white")
     page.paste(image.resize(size, Image.LANCZOS), ((page.width - size[0]) // 2, (page.height - size[1]) // 2))
     return page
+
+
+def lower_cut(image: Image.Image, share: float, reach: float = 0.04) -> int:
+    """The row where the lower `share` of the page begins, moved by at most `reach` of the height to the nearest gap between text lines.
+
+    A row's ink is how often the grey value changes along it: text changes a lot, paper and horizontal rules hardly, and vertical rules
+    add the same to every row. On a skewed page there may be no free row; then it is the one with the least ink."""
+    gray = np.asarray(image.convert("L"), dtype=np.float32)
+    h = len(gray)
+    ink = np.abs(np.diff(gray, axis=1)).mean(axis=1)
+    width = max(3, round(h * 0.004)) | 1
+    ink = np.convolve(np.pad(ink, width // 2, mode="edge"), np.ones(width) / width, "valid")
+    want = round(h * (1 - share))
+    rows = np.arange(max(0, want - round(h * reach)), min(h, want + round(h * reach) + 1))
+    near = ink[rows]
+    free = rows[near <= near.min() + 0.1 * (near.max() - near.min())]
+    return int(free[np.argmin(np.abs(free - want))])
+
+
+def lower_part(image: Image.Image, share: float) -> Image.Image:
+    """The lower part of a page in full width, at the page's own resolution or up to twice that."""
+    return letterbox(image.crop((0, lower_cut(image, share), image.width, image.height)), scale=2.0, max_tiles=12)
