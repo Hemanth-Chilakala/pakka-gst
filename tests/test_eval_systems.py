@@ -212,12 +212,13 @@ def test_the_version_of_the_proof_is_chosen_on_fit_by_the_written_rule():
     for r in f.rows:                                          # everything is proven under both versions, except:
         for v in (r.before, r.after):
             v.blocks.pop("proof", None), v.blocks.pop("proof_loose", None)
+            v.signals["proven"] = 1.0
             if not r.safe:
                 v.blocks["output"] = ["left out of this test"]
     good = [r for r in f.rows if r.safe and not r.after.blocks]
     for n, chosen in ((9, "STRICT"), (10, "LOOSE")):          # 2 points of 480 requested values are 9.6
         for r in good[:n]:
-            r.after.blocks["proof"] = ["no"]
+            r.after.blocks["proof"], r.after.signals["proven"] = ["no"], 0.0
         got = choose_version(f)
         a, b = (got["versions"][k] for k in ("STRICT", "LOOSE"))
         assert (b["accepted"] - a["accepted"], a["requested"], got["chosen"]) == (n, 480, chosen)
@@ -276,6 +277,21 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
     for j in jobs.values():
         _, (_, f_fit, f_cal, tests, _) = j.result()
         assert f_fit is f_cal is tests[0] is adopt.kept
+
+
+def test_a_saved_policy_says_what_it_was_fitted_for(run, tmp_path):
+    from dataclasses import replace
+
+    from evals.systems import gated
+    f = run[0]
+    for dataset, task in (("gst", "gst"), ("dude", "qa"), ("cord", "receipts")):
+        entry = propose(SYSTEMS[OURS], f["fit"])
+        policy = learn(gated(SYSTEMS[OURS], "proof"), entry, replace(f["fit"], dataset=dataset), f["calibrate"])
+        policy.save(tmp_path / "p.json")
+        assert policy.task == Policy.load(tmp_path / "p.json", task).task == task
+        for other in {"gst", "qa", "receipts"} - {task}:
+            with pytest.raises(ValueError, match="was fitted for"):
+                Policy.load(tmp_path / "p.json", other)
 
 
 def test_the_app_takes_its_setting_from_the_frozen_plan(tmp_path):

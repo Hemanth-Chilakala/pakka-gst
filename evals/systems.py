@@ -57,6 +57,9 @@ def gated(system: System, gate: str) -> System:
     return replace(system, blocks=tuple(gate if b == "proof" else b for b in system.blocks))
 
 
+TASKS = {"gst": "gst", "dude": "qa", "cord": "receipts"}      # what a policy is for. Names do not tell: here the answers of DUDE carry the id of their question
+
+
 def versions(f: Frame) -> dict[str, tuple[Frame, str]]:
     """Version -> its rows and its proof veto, the strict one first. Empty where there is no choice."""
     if f.dataset not in config.VERSIONS:
@@ -119,7 +122,7 @@ def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict
 def learn(system: System, frozen: dict, f_fit: Frame, f_cal: Frame) -> Policy:
     """The one recipe for every system: test the frozen thresholds on `calibrate`. If none passes, `freeze` gives all systems
     alike the loosest candidate whose unsafe share there is within the target, labelled "empirical, not certified"."""
-    model = TrustModel(system, frozen["weights"], frozen["ridge"], frozenset(cluster_of(r) for r in f_fit.rows))
+    model = TrustModel(system, frozen["weights"], frozen["ridge"], frozenset(cluster_of(r) for r in f_fit.rows), TASKS.get(f_fit.dataset))
     plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in frozen.items() if k in Plan.__dataclass_fields__})
     return freeze(model, plan, certify(model, plan, f_cal.rows), f_cal.rows)
 
