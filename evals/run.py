@@ -102,6 +102,7 @@ def score(f: Frame, outs: dict[str, Output], sizes: dict, samples: int = config.
         "end_to_end": [n for n in END_TO_END if n in outs],
         "sizes": sizes | {"test_pages": len(f.pages), "test_groups": scorer.n, "test_fields": len(f), "exportable": int(f.exportable.sum())},
         "primary": minus(OURS, PRIMARY_BASELINE) if base else None,
+        "same_answers": minus("ours_no_crop", PRIMARY_BASELINE) if base and "ours_no_crop" in outs else None,
         "ablations": {k: minus(k, OURS) for k in outs if k.startswith("ours_without_")},
         "crop": analysis.crop_changes(f, ours), "injection": analysis.injection(f, outs, scorer),
         "conditions": analysis.breakdown(f, ours, pages, scorer),

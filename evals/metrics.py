@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from pakka.trust import log_evidence as primary
+
 SAMPLES = 2000
 
 
@@ -47,6 +49,7 @@ def log_evidence(accepted: np.ndarray, unsafe: np.ndarray, r: float, k: int, bet
 
     Its expectation is at most 1 if the true unsafe rate is r or more, whatever the dependence inside a document, so
     a product of 20 rejects "rate >= r" at the 5% level (SPEC section 4)."""
+    primary(np.zeros(0), np.zeros(0), r, k, bet)               # the one check of a bet, in pakka.trust: no test runs here that is refused there
     a, u = np.asarray(accepted, float), np.asarray(unsafe, float)
     if (a > k).any() or (u > a).any() or (u < 0).any():
         raise ValueError("need 0 <= unsafe <= accepted <= K in every document")

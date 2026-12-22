@@ -127,6 +127,55 @@ def test_the_certificate_is_kept_and_shown(run):
     assert "passed a one-sided 95% test at 2% on our stated calibration population" in text and "at most 2%" not in text and text.count("| Pakka  ") >= len(policy.plan.thresholds) and "passed" in text
 
 
+def test_every_system_has_its_own_certification_line(run):
+    """The baseline may pass where Pakka does not, and the other way round. Neither may hide the other."""
+    from dataclasses import replace
+
+    from evals import report
+
+    out = run[2]
+    assert out[OURS].certified and out[PRIMARY_BASELINE].policy
+    for lost, name in ((OURS, "Pakka"), (PRIMARY_BASELINE, "Token probability + rules")):
+        mixed = {k: replace(o, certified=k != lost, threshold=None if k == lost else 1.0, accept=np.zeros_like(o.accept) if k == lost else o.accept) for k, o in out.items()}
+        text = "\n".join(report.certification({"outputs": mixed}, [PRIMARY_BASELINE, OURS]))
+        lines = [x for x in text.splitlines() if x.startswith("| ") and x.count("|") == 6]
+        for label, k in (("Pakka", OURS), ("Token probability + rules", PRIMARY_BASELINE)):
+            (line,) = [x for x in lines if x.split("|")[1].strip() == label]
+            assert ("not certified" in line and "accepts nothing" in line) if k == lost else "**passed**" in line
+        assert ("nothing is certified for it" in text) is (lost == OURS)
+
+
+def test_an_illegal_bet_is_refused_by_both_implementations():
+    a, w = np.full(15, 12.0), np.zeros(15)
+    for bet in (12, 1.0001, 0, -1, float("nan")):
+        for check in (lambda: log_evidence(a, w, .02, 12, bet), lambda: M.log_evidence(a, w, .02, 12, bet), lambda: M.certified(a, w, .02, 12, bet=bet)):
+            with pytest.raises(ValueError, match="a bet must be"):
+                check()
+    assert not M.certified(a, w, .02, 12)
+
+
+def test_the_baseline_is_charged_for_the_second_read_where_its_rules_use_it():
+    from evals.systems import reads
+
+    calls = lambda name, dataset: reads(SYSTEMS[name], dataset)
+    for d in ("gst", "challenge"):
+        assert calls("token", d) == ("page",) and calls("token_rules", d) == calls("rules", d) == calls("ours_no_crop", d) == ("page", "second")
+        assert calls(OURS, d) == ("page", "second", "crop")
+    for d in ("cord", "dude"):
+        assert calls("token_rules", d) == ("page",) and calls("agreement", d) == calls("ours_no_crop", d) == ("page", "second")
+
+
+def test_the_rules_of_a_receipt_use_the_first_read_only():
+    """Otherwise the cost above would be wrong. The rules of a bill do use the second one (its tax rate)."""
+    from test_eval_integrity import GOLD, LINES, receipt_rows
+
+    a = receipt_rows("55,000")
+    b = receipt_rows("55,000", lines=[(x, "9") for x, _ in LINES], gold=GOLD)
+    for name in ("total", "tax", "subtotal"):
+        assert [a[name].before.signals[k] for k in ("rule_pass", "rule_fail")] == [b[name].before.signals[k] for k in ("rule_pass", "rule_fail")]
+        assert ("rules" in a[name].before.blocks) == ("rules" in b[name].before.blocks)
+
+
 def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_published(tmp_path):
     """With bet 1 such a bill makes the evidence zero, its logarithm minus infinity, and a certificate impossible."""
     import json
@@ -146,7 +195,7 @@ def test_one_fully_unsafe_calibration_bill_is_reported_and_the_weights_are_publi
     assert trial.log_evidence == -np.inf and not outs[OURS].certified
     text = scoring.save(scoring.score(f["test"], outs, {"fit_pages": 60, "calibrate_pages": 40}, 50), f["test"], tmp_path, "S")
     line = next(x for x in text.splitlines() if x.startswith("| Pakka ") and "1 of 1" in x)
-    assert "no bound" in line and "| 0 " in line and "nothing is certified" in text and "empirical, not certified" in text and "at most 2%" not in text
+    assert "no bound" in line and "| 0 " in line and "nothing is certified for it" in text and "empirical, not certified" in text and "at most 2%" not in text
     strict = lambda p: json.loads(p.read_text(encoding="utf-8"), parse_constant=lambda c: pytest.fail(f"{c} is not valid JSON"))
     strict(tmp_path / "synthetic.json")
     saved = tmp_path / "policies" / "synthetic_ours.json"
@@ -231,15 +280,15 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
 def test_the_look_at_fit_never_opens_another_split_and_writes_no_plan(monkeypatch, tmp_path, capsys):
     from evals import collect, config, tune
     asked, f = [], frames(docs=(30, 2, 2))["fit"]
-    f.dataset, f.cost = "cord", {"_engines": {"e/x": {"fit": 1}}, "_revisions": ["r"]}
+    f.dataset, f.cost = "dude", {"_engines": {"e/x": {"fit": 1}}, "_revisions": ["r"]}
     monkeypatch.setattr(config, "CACHE", config.CACHE), monkeypatch.setattr(config, "EVIDENCE", config.EVIDENCE)
     monkeypatch.setattr(config, "PLAN", tmp_path / "plan.json")
-    monkeypatch.setattr(collect, "collect", lambda names, tier, roles, *a: asked.append(tuple(roles)) or {"cord": (30, 0), "gst": (59, 1)})
+    monkeypatch.setattr(collect, "collect", lambda names, tier, roles, *a: asked.append(tuple(roles)) or {"dude": (30, 0), "gst": (59, 1)})
     monkeypatch.setattr(tune.run, "load_fit", lambda n, tier, cache: asked.append(n) or f)
     (tmp_path / "cache").mkdir()
-    assert tune.main(["--only", "gst", "cord", "--cache", str(tmp_path / "cache"), "--jobs", str(tmp_path / "jobs")]) == 3
+    assert tune.main(["--only", "gst", "dude", "--cache", str(tmp_path / "cache"), "--jobs", str(tmp_path / "jobs")]) == 3
     out = capsys.readouterr().out
-    assert asked == [("fit",), "cord"] and "gst 59 pages done, 1 waiting" in out and "Version: **" in out and "Token probability + rules (baseline)" in out
+    assert asked == [("fit",), "dude"] and "gst 59 pages done, 1 waiting" in out and "Version: **" in out and "Token probability + rules (baseline)" in out
     assert not config.PLAN.exists() and not (tmp_path / "jobs").exists()
 
 
@@ -262,10 +311,32 @@ def test_the_headline_is_coverage_on_gst_and_never_aurc(run):
     r = scoring.score(f["test"], keep, {"fit_pages": 1, "calibrate_pages": 1}, 50)
     assert report.headline(r) == [] and "Headline" not in report.dataset_report("x", r)
     r["dataset"] = "gst"
-    (line, _), text = report.headline(r), report.dataset_report("x", r)
+    (line, *_), text = report.headline(r), report.dataset_report("x", r)
+    assert "**Same answers, no closer look" not in text                          # shown once Pakka without crop re-read is scored too
     assert "coverage at the threshold frozen for the 2% target, against Token probability + rules, on unseen templates" in line
     assert "AURC" not in line and line in text and text.index(line) < text.index("### ") and "at most 2%" not in text
     assert "It is a secondary number" in text and not any("AURC" in x and "Difference" in x for x in text.splitlines())
+
+
+def test_the_headline_has_the_same_answers_and_the_cost_beside_it(run):
+    from evals import report
+    from evals import run as scoring
+
+    f, _, outs, _ = run
+    test = f["test"]
+    test.dataset, old = "gst", test.dataset
+    test.cost = {p.doc_id: {"page": {"calls": 1}, "second": {"calls": 1}, "crop": {"calls": 3}} for p in test.pages}
+    try:
+        keep = {k: apply(outs[k].policy, test) for k in (PRIMARY_BASELINE, "ours_no_crop", OURS)}
+        r = scoring.score(test, keep, {"fit_pages": 1, "calibrate_pages": 1}, 50)
+    finally:
+        test.dataset, test.cost = old, {}
+    first, _, beside, _ = report.headline(r)
+    assert first.startswith("**Headline") and beside.startswith("**Same answers, no closer look.**")
+    assert "two-read baseline" in beside and "2.00 for the baseline, 2.00 without and 5.00 with" in beside
+    d = r["stats"]["ours_no_crop"]["coverage"].value - r["stats"][PRIMARY_BASELINE]["coverage"].value
+    assert r["same_answers"]["coverage"].value == pytest.approx(d) and report.pts(r["same_answers"]["coverage"]) in beside
+    assert not [r2 for r2 in (keep[PRIMARY_BASELINE], keep["ours_no_crop"]) if "crop" in r2.stages]
 
 
 def test_values_without_proof_are_counted_per_field(run):

@@ -12,14 +12,14 @@ from dataclasses import asdict, replace
 import numpy as np
 
 from pakka.trust import SYSTEMS, Plan, Policy, System, TrustModel, certify, fit, freeze, plan_thresholds, without
-from pakka.trust.model import answered, cluster_of, out_of_fold, vetoes
+from pakka.trust.model import FEATURES, answered, cluster_of, out_of_fold, vetoes
 
 from . import config, protocol
 from .frame import Frame, Output
 
 PRIMARY_BASELINE, OURS = "token_rules", "ours"
 TRUST = ("token", "agreement", "rules", "token_rules", "token_rules_min", "ours_no_crop", "ours")
-END_TO_END = ("accept_all", "native", "ours_no_crop", "ours")
+END_TO_END = ("accept_all", "native", "token", "token_rules", "ours_no_crop", "ours")
 ABLATIONS = ("belief", "agreement", "evidence", "rules", "crop", "quality", "proof")
 LABELS = {
     "accept_all": "Accept everything", "native": "Patram's own abstention", "token": "Token probability",
@@ -30,6 +30,14 @@ LABELS = {
        (("belief", "token beliefs"), ("agreement", "second read"), ("evidence", "label evidence"), ("rules", "rules"),
         ("crop", "crop re-read (refitted)"), ("quality", "image quality"), ("proof", "the proof gate"))},
 }
+
+
+def reads(system: System, dataset: str) -> tuple[str, ...]:
+    """The model calls behind a system's decision. On bills the rules take the tax rates and the other amounts of the page from the second
+    read, so `rules` and `token_rules` are two-read systems there. On receipts and questions they use the first answer only."""
+    used = {FEATURES[f].group for f in system.features} | set(system.blocks)
+    second = used & {"agreement", "evidence", "injection", "proof", "proof_loose"} or "rules" in used and dataset not in ("cord", "dude")
+    return ("page", *["second"] * bool(second), *["crop"] * (system.stage == "after"))
 
 
 def has_signals(system: System, f: Frame) -> bool:
@@ -125,7 +133,7 @@ def apply(policy: Policy, f: Frame) -> Output:
     right = f.right[reading] & has
     p = np.where(has, policy.trust(f.rows), np.nan)
     return Output(system.name, has & free, accept, abstain, right, right & f.exportable, p, policy.threshold,
-                  policy.certified, policy.note, ("page", "crop") if system.stage == "after" else ("page",), policy)
+                  policy.certified, policy.note, reads(system, f.dataset), policy)
 
 
 def wanted(names=TRUST, ablations: bool = True, gate: str = "proof") -> list[System]:

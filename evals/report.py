@@ -69,18 +69,26 @@ def certification(r: dict, names: list[str]) -> list[str]:
                 rows.append(head + ["", "", "", "", "not tried"])
     if not rows:
         return []
-    need, ours = 1 / plan.alpha, r["outputs"][OURS]
-    test = f"one-sided {1 - plan.alpha:.0%} test at {plan.target:.0%} on our stated calibration population (the templates and conditions of the calibrate split, in their mix there)"
-    said = (f"the frozen policy of {LABELS[OURS]} passed a {test}" if ours.certified else
-            f"nothing is certified. The frozen policy of {LABELS[OURS]} did not pass a {test}. " + ("It accepts nothing" if ours.threshold is None else f"Its threshold is {ours.note}"))
-    where = "unseen templates" if r.get("dataset") == "gst" else "the test split"
+    need, where = 1 / plan.alpha, "unseen templates" if r.get("dataset") == "gst" else "the test split"
+    test = f"one-sided {1 - plan.alpha:.0%} test at {plan.target:.0%}"
+    said = []
+    for k in names:
+        o = r["outputs"][k]
+        if o.policy and o.policy.certificate:
+            n, bad = int(o.accept.sum()), int((o.accept & ~o.safe).sum())
+            said.append([LABELS.get(k, k), "**passed**" if o.certified else "not certified", "none: it accepts nothing" if o.threshold is None else
+                         f"{o.threshold:.3f}" + ("" if o.certified else ", empirical"), f"{o.accept.mean():.1%} ({n} of {len(o.accept)})", f"{bad} of {n}"])
+    ours = r["outputs"][OURS]
     n, bad = int(ours.accept.sum()), int((ours.accept & ~ours.safe).sum())
     return ["### Certification on the calibrate split", "",
             f"{cert.bills} independent documents. Threshold order and bet sizes were chosen on the fit split and fixed before the calibrate split was "
             f"opened. An attempt passes when its evidence reaches {need:g} (one-sided {1 - plan.alpha:.0%}); testing stops at the first failure, and the last "
             "threshold that passed is used. Every plan and attempt is in `policies/`. Accepted and unsafe are averages over the versions of a document.", "",
-            f"**What we can say:** {said}. On {where} it accepted {ours.accept.mean():.1%} of the requested values, with {bad} of {n} unsafe. "
-            "This guarantees no error rate on new or real documents.", "",
+            f"**What we can say, for each system on its own.** \"Passed\" means: its frozen policy passed a {test} on our stated calibration population (the templates and "
+            f"conditions of the calibrate split, in their mix there). The two right columns are what it did on {where}. None of this guarantees an error rate on new or "
+            f"real documents. {LABELS[OURS]} {'passed' if ours.certified else 'did not pass, so nothing is certified for it'}; on {where} it accepted {ours.accept.mean():.1%} "
+            f"of the requested values, with {bad} of {n} unsafe.", "",
+            table(["System", f"{test[0].upper()}{test[1:]}", "Threshold in use", f"Accepted on {where}", "Unsafe among them"], said), "",
             table(["System", "Attempt", "Threshold", "Bet", "Accepted", "Unsafe", "Evidence", "Upper bound", "Outcome"], rows), ""]
 
 
@@ -95,7 +103,22 @@ def headline(r: dict) -> list[str]:
     a, b = (r["stats"][k] for k in (OURS, PRIMARY_BASELINE))
     say = lambda k, s: f"{LABELS[k]} accepted {pct(s['coverage'])} of the requested values; unsafe among them: {pct(s['unsafe_rate'], counts=True)}"
     return [f"**Headline, fixed in advance: coverage at the threshold frozen for the {config.TARGET:.0%} target, against {LABELS[PRIMARY_BASELINE]}, on unseen templates "
-            f"({r['sizes']['test_groups']} bills).** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", ""]
+            f"({r['sizes']['test_groups']} bills).** {say(OURS, a)}. {say(PRIMARY_BASELINE, b)}. Difference in coverage: {pts(r['primary']['coverage'])}.", "",
+            *same_answers(r)]
+
+
+def same_answers(r: dict) -> list[str]:
+    """Beside the headline: the ranking alone, on identical answers and with the same calls. And what every side costs."""
+    if not (d := r.get("same_answers")):
+        return []
+    st, name = r["stats"], "ours_no_crop"
+    calls = lambda k: "n/a" if (v := st[k]["calls_per_page"].value) is None else f"{v:.2f}"
+    two = "second" in r["outputs"][PRIMARY_BASELINE].stages
+    return [f"**Same answers, no closer look.** {LABELS[name]} accepted {pct(st[name]['coverage'])}; unsafe among them: {pct(st[name]['unsafe_rate'], counts=True)}. "
+            f"Against {LABELS[PRIMARY_BASELINE]}, on identical first answers: {pts(d['coverage'])} coverage, {pts(d['unsafe_rate'])} unsafe. "
+            + (f"The baseline is a two-read baseline: its rules take tax rates and the other amounts of the page from the second read. " if two else
+               "The baseline needs the first read only; Pakka also needs the second. ")
+            + f"Calls per page: {calls(PRIMARY_BASELINE)} for the baseline, {calls(name)} without and {calls(OURS)} with the closer look.", ""]
 
 
 def dataset_report(title: str, r: dict) -> str:
@@ -129,7 +152,7 @@ def dataset_report(title: str, r: dict) -> str:
     if r.get("primary") and r["dataset"] != "gst":
         d = r["primary"]
         out += [f"The headline comparison on this benchmark: {LABELS[OURS]} minus {LABELS[PRIMARY_BASELINE]}, coverage at the frozen threshold (2% target): "
-                f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}.", ""]
+                f"{pts(d['coverage'])}; unsafe accept rate: {pts(d['unsafe_rate'])}.", "", *same_answers(r)]
     if not n.get("policy_from"):
         out += certification(r, r["trust"])
     else:
@@ -149,7 +172,8 @@ def dataset_report(title: str, r: dict) -> str:
                         pct(s["straight_through_and_right"]),
                         *[num(Stat(s[f"{c}_per_page"].value), d) for c, d in
                           (("calls", 2), ("tokens_in", 0), ("tokens_out", 0), ("seconds", 1))]]
-                       for k in r["end_to_end"] if (s := st.get(k))]), ""]
+                       for k in r["end_to_end"] if (s := st.get(k))]), "",
+                "A call is counted for a system only if its decision uses it: one for the first read alone, two if anything comes from the second read, plus the closer looks.", ""]
     out += ["### Abstention and calibration", "",
             table(["System", "Correctly said not present", "Wrongly said not present", "Wrong readings among accepted", "ECE"],
                   [[LABELS.get(k, k), pct(s["correct_abstentions"], counts=True), pct(s["false_abstentions"], counts=True),
