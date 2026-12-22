@@ -1,0 +1,327 @@
+"""Patram 1.5 in this process, on CPU or CUDA, from the original transformers weights.
+
+Two things make it faster than calling `generate` once per question, and neither changes the maths:
+
+* The page is run through the model once. Image tokens come first in the prompt and never see the text after them, so
+  their key/value cache is shared by every prompt on that page.
+* Rows are decoded together, and a finished row is replaced straight away (continuous batching).
+
+Decoding is greedy. Every generated token keeps its log-prob and the five best alternatives.
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Iterable, Iterator, Sequence
+
+import torch
+from PIL.Image import Image
+
+from pakka.types import Generation, Token
+
+from .cache import decode, encode
+from .keys import Request
+from .tokens import EOS_IDS, TokenDecoder
+
+PAGE_COLUMNS = 3200  # a full page is about 2,800 tokens at 24 crops, plus the question
+DTYPES = {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}
+
+
+class SlotCache:
+    """Key/value memory of fixed size: `slots` rows that all end at the same column, the cursor.
+
+    Implements the one method the attention layers call (`update`). Rows are right-aligned, so one decode step writes
+    one column for every row and nothing is copied.
+    """
+
+    is_compileable = False
+
+    def __init__(self, slots: int, columns: int, layers: int, heads: int, dim: int, dtype, devices: Sequence):
+        shape = (slots, heads, columns, dim)
+        self.k = [torch.empty(shape, dtype=dtype, device=d) for d in devices]
+        self.v = [torch.empty(shape, dtype=dtype, device=d) for d in devices]
+        self.columns, self.rows, self.lo, self.cursor, self.layers = columns, 0, 0, 0, layers
+
+    def update(self, k, v, layer_idx, cache_kwargs=None):
+        n, end = k.shape[0], self.cursor + k.shape[2]
+        K, V = self.k[layer_idx], self.v[layer_idx]
+        K[:n, :, self.cursor:end] = k
+        V[:n, :, self.cursor:end] = v
+        return K[:n, :, self.lo:end], V[:n, :, self.lo:end]
+
+    def get_seq_length(self, layer_idx: int = 0) -> int:
+        return self.cursor - self.lo
+
+    @property
+    def is_initialized(self) -> bool:
+        return True
+
+
+@dataclass
+class _Row:
+    req: Request
+    length: int                       # tokens held in the cache
+    prompt_tokens: int
+    prefill_seconds: float
+    ids: list[int] = field(default_factory=list)
+    steps: list[tuple[float, list[int], list[float]]] = field(default_factory=list)
+    decode_seconds: float = 0.0
+
+
+@dataclass
+class _Prefix:
+    shas: tuple[str, ...]
+    ids: torch.Tensor
+    kv: list[tuple[torch.Tensor, torch.Tensor]]
+    seconds: float
+
+
+class _Record:
+    """Cache that keeps what the layers produce, on top of an optional prefix. Used for prefill."""
+
+    def __init__(self, layers: int, prefix: list | None = None):
+        self.kv = list(prefix) if prefix else [None] * layers
+
+    def update(self, k, v, layer_idx, cache_kwargs=None):
+        old = self.kv[layer_idx]
+        if old is not None:
+            k, v = torch.cat([old[0], k], 2), torch.cat([old[1], v], 2)
+        self.kv[layer_idx] = (k, v)
+        return k, v
+
+    def get_seq_length(self, layer_idx: int = 0) -> int:
+        return 0 if self.kv[layer_idx] is None else self.kv[layer_idx][0].shape[2]
+
+
+class LocalEngine:
+    """`run(requests)` yields one cache record per request, in the order they finish."""
+
+    def __init__(self, model_dir: str | Path, device: str = "cpu", dtype: str = "bf16", batch: int = 16,
+                 kv_gb: float | None = None, threads: int | None = None, log: Callable[[str], None] = print):
+        from transformers import AutoModelForImageTextToText, AutoProcessor
+
+        if threads:
+            torch.set_num_threads(threads)
+        self.dtype, self.batch, self.log = DTYPES[dtype], batch, log
+        self.processor = AutoProcessor.from_pretrained(model_dir, trust_remote_code=True)
+        self.model = AutoModelForImageTextToText.from_pretrained(
+            model_dir, trust_remote_code=True, dtype=self.dtype, attn_implementation="sdpa",
+            device_map=_device_map(device)).eval()
+        self.decoder = TokenDecoder(Path(model_dir) / "tokenizer.json")
+        self.lm = self.model.model.language_model
+        cfg = self.model.config.text_config
+        self.heads, self.dim, self.n_layers = cfg.num_key_value_heads, cfg.head_dim, cfg.num_hidden_layers
+        self.devices = [layer.mlp.down_proj.weight.device for layer in self.lm.layers]
+        self.first = self.lm.embed_tokens.weight.device
+        self.visual = torch.tensor(self.processor.visual_token_ids)
+        self.column_bytes = 2 * self.n_layers * self.heads * self.dim * self.dtype.itemsize
+        self.kv_bytes = (kv_gb if kv_gb is not None else _free_gb(device) * 0.5) * 1e9
+        self.name = f"transformers-{device.split(':')[0]}"
+        self.dtype_name = dtype
+        self.stats = {"prefill_tokens": 0, "prefill_seconds": 0.0, "vision_seconds": 0.0, "decode_tokens": 0,
+                      "decode_seconds": 0.0, "pages": 0, "requests": 0}
+
+    # ---------------------------------------------------------------- prompt side
+    def _inputs(self, images: Sequence[Image], prompt: str):
+        content = [{"type": "image"} for _ in images] + [{"type": "text", "text": prompt}]
+        text = self.processor.tokenizer.apply_chat_template([{"role": "user", "content": content}], tokenize=False,
+                                                            add_generation_prompt=True)
+        return self.processor(text=text, return_tensors="pt", **({"images": list(images)} if images else {}))
+
+    def _forward(self, embeds, mask, positions, cache):
+        out = self.lm(inputs_embeds=embeds, attention_mask=mask, position_ids=positions, past_key_values=cache,
+                      use_cache=True, cache_position=torch.arange(embeds.shape[1], device=embeds.device))
+        return out.last_hidden_state
+
+    def _prefix(self, req: Request, inputs) -> _Prefix:
+        """Everything up to the last image token (or just the first token when there is no image)."""
+        t0 = time.perf_counter()
+        ids = inputs["input_ids"]
+        vis = torch.isin(ids[0], self.visual)
+        cut = int(vis.nonzero().max()) + 1 if vis.any() else 1
+        ids, vis = ids[:, :cut], vis[:cut]
+        patches = pooling = None
+        if req.images:
+            m = self.model.model
+            patches, pooling = m._group_images(ids, inputs["pixel_values"], inputs["image_token_pooling"],
+                                               inputs["image_grids"], inputs["image_num_crops"])
+            pooling = pooling.to(self.model.model.vision_tower.patch_embedding.weight.device)
+        embeds, _ = self.model.model.build_inputs_embeds(ids.to(self.first), patches, pooling)
+        t1 = time.perf_counter()
+        mask = torch.ones(cut, cut, dtype=torch.bool).tril() | (vis[:, None] & vis[None, :])
+        rec = _Record(self.n_layers)
+        self._forward(embeds, mask[None, None].to(self.first), torch.arange(cut, device=self.first)[None], rec)
+        self._sync()
+        t2 = time.perf_counter()
+        self.stats["vision_seconds"] += t1 - t0
+        self.stats["prefill_seconds"] += t2 - t1
+        self.stats["prefill_tokens"] += cut
+        self.stats["pages"] += 1
+        return _Prefix(tuple(req.image_shas), ids, rec.kv, t2 - t0)
+
+    def _text(self, prefix: _Prefix, ids: torch.Tensor):
+        """Run the text after the page. Returns the full key/values and the logits for the first answer token."""
+        t0 = time.perf_counter()
+        start, tail = prefix.ids.shape[1], ids[:, prefix.ids.shape[1]:]
+        n = tail.shape[1]
+        rec = _Record(self.n_layers, prefix.kv)
+        mask = torch.cat([torch.ones(n, start, dtype=torch.bool), torch.ones(n, n, dtype=torch.bool).tril()], 1)
+        hidden = self._forward(self.lm.embed_tokens(tail.to(self.first)), mask[None, None].to(self.first),
+                               torch.arange(start, start + n, device=self.first)[None], rec)
+        logits = self.model.lm_head(hidden[:, -1])
+        self._sync()
+        dt = time.perf_counter() - t0
+        self.stats["prefill_seconds"] += dt
+        self.stats["prefill_tokens"] += n
+        return rec.kv, logits, dt
+
+    # ---------------------------------------------------------------- decoding side
+    def _pick(self, rows: list[_Row], logits: torch.Tensor) -> None:
+        logp = torch.log_softmax(logits.float(), -1)
+        if not torch.isfinite(logp).all():
+            raise FloatingPointError(f"non-finite logits in {self.dtype_name}; this dtype overflows on this device")
+        top = logp.topk(max(r.req.topk for r in rows), -1)
+        for row, ids, lps in zip(rows, top.indices.tolist(), top.values.tolist()):
+            row.ids.append(ids[0])
+            row.steps.append((lps[0], ids, lps))
+
+    @staticmethod
+    def _done(row: _Row) -> bool:
+        return row.ids[-1] in EOS_IDS or len(row.ids) >= row.req.max_new_tokens
+
+    def _record(self, row: _Row) -> dict:
+        ids, steps = row.ids, row.steps
+        if ids[-1] in EOS_IDS:
+            ids, steps = ids[:-1], steps[:-1]
+        tokens = []
+        for i, text, (lp, alt_ids, alt_lps) in zip(ids, self.decoder.pieces(ids), steps):
+            top = [(self.decoder.single(j), p) for j, p in zip(alt_ids, alt_lps)][: row.req.topk]
+            tokens.append(Token(text, lp, [(text, lp), *top[1:]], i))
+        self.stats["requests"] += 1
+        return encode(row.req, tokens, row.prompt_tokens, row.prefill_seconds + row.decode_seconds,
+                      self.name, self.dtype_name)
+
+    def _sync(self) -> None:
+        if self.first.type == "cuda":
+            torch.cuda.synchronize()
+
+    @torch.inference_mode()
+    def run(self, requests: Iterable[Request], load: Callable[[Request], Sequence[Image]] | None = None,
+            stop: Callable[[], bool] = lambda: False) -> Iterator[dict]:
+        """`load` fetches images only when a request is reached. `stop` is checked before a page is started:
+        rows in flight are finished, nothing new is begun."""
+        queue = list(requests)[::-1]
+        columns = PAGE_COLUMNS + max((r.max_new_tokens for r in queue), default=0)
+        batch = max(1, min(self.batch, int(self.kv_bytes / self.column_bytes / columns)))
+        self.log(f"{batch} rows of {columns} columns, {batch * columns * self.column_bytes / 1e9:.1f} GB of key/values")
+        cache = SlotCache(batch, columns, self.n_layers, self.heads, self.dim, self.dtype, self.devices)
+        rows: list[_Row] = []
+        prefix: _Prefix | None = None
+        while queue or rows:
+            while queue and len(rows) < batch and not stop():
+                req = queue.pop()
+                if load and not req.images:
+                    req.images = list(load(req))
+                inputs = self._inputs(req.images, req.prompt)
+                ids, extra = inputs["input_ids"], 0.0
+                if prefix is None or prefix.shas != tuple(req.image_shas):
+                    prefix = None  # free the old page first
+                    prefix = self._prefix(req, inputs)
+                    extra = prefix.seconds
+                kv, logits, dt = self._text(prefix, ids)
+                row = _Row(req, ids.shape[1], ids.shape[1], extra + dt)
+                req.images = []
+                self._pick([row], logits)
+                if self._done(row):
+                    yield self._record(row)
+                    continue
+                self._make_room(cache, rows, row)
+                _place(cache, len(rows), kv, row.length)
+                rows.append(row)
+            if not rows:
+                break
+            if cache.cursor >= cache.columns:
+                self._make_room(cache, rows, None)
+            self._step(cache, rows)
+            for i in range(len(rows) - 1, -1, -1):
+                if self._done(rows[i]):
+                    yield self._record(rows[i])
+                    last = len(rows) - 1
+                    if i != last:  # keep the active rows packed at the front
+                        a = cache.cursor - rows[last].length
+                        for K in (*cache.k, *cache.v):
+                            K[i, :, a:cache.cursor] = K[last, :, a:cache.cursor]
+                        rows[i] = rows[last]
+                    rows.pop()
+
+    def _make_room(self, cache: SlotCache, rows: list[_Row], new: _Row | None) -> None:
+        """Move the cursor so that the longest row fits to its left and there is space to its right."""
+        longest = max(r.length for r in (*rows, *([new] if new else [])))
+        if not rows:
+            cache.cursor = longest
+        if cache.cursor >= longest and cache.cursor < cache.columns:
+            return
+        columns = max(cache.columns, longest + 256)
+        for tensors in (cache.k, cache.v):
+            for layer, old in enumerate(tensors):  # one layer at a time, so growing never holds two whole caches
+                dst = old if columns == cache.columns else torch.empty(
+                    (*old.shape[:2], columns, old.shape[3]), dtype=old.dtype, device=old.device)
+                for i, r in enumerate(rows):
+                    dst[i, :, longest - r.length:longest] = old[i, :, cache.cursor - r.length:cache.cursor].clone()
+                tensors[layer] = dst
+        cache.cursor, cache.columns = longest, columns
+
+    def _step(self, cache: SlotCache, rows: list[_Row]) -> None:
+        t0 = time.perf_counter()
+        n, longest = len(rows), max(r.length for r in rows)
+        cache.lo = cache.cursor - longest
+        lengths = torch.tensor([r.length for r in rows])
+        mask = torch.arange(longest + 1)[None] >= (longest - lengths)[:, None]
+        last = torch.tensor([[r.ids[-1]] for r in rows], device=self.first)
+        hidden = self._forward(self.lm.embed_tokens(last), mask[:, None, None].to(self.first),
+                               lengths[:, None].to(self.first), cache)
+        self._pick(rows, self.model.lm_head(hidden[:, -1]))
+        cache.cursor += 1
+        dt = time.perf_counter() - t0
+        for r in rows:
+            r.length += 1
+            r.decode_seconds += dt / n
+        self.stats["decode_seconds"] += dt
+        self.stats["decode_tokens"] += n
+
+
+def _place(cache: SlotCache, slot: int, kv: list, length: int) -> None:
+    for layer, (k, v) in enumerate(kv):
+        cache.k[layer][slot, :, cache.cursor - length:cache.cursor] = k[0]
+        cache.v[layer][slot, :, cache.cursor - length:cache.cursor] = v[0]
+
+
+def _device_map(device: str):
+    if device != "cuda":
+        return device
+    gpus = torch.cuda.device_count()
+    if gpus <= 1 or torch.cuda.mem_get_info(0)[0] > 22e9:
+        return "cuda:0"
+    split = {"model.vision_tower": 0, "model.adapter": 0, "model.language_model.embed_tokens": 0,
+             "model.language_model.rotary_embs": 0, "model.language_model.norm": gpus - 1, "lm_head": gpus - 1}
+    return split | {f"model.language_model.layers.{i}": min(i * gpus // 32, gpus - 1) for i in range(32)}
+
+
+def _free_gb(device: str) -> float:
+    if device.startswith("cuda"):
+        return sum(torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())) / 1e9 - 17
+    import os
+    return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1e9 - 17 if hasattr(os, "sysconf") else 8
+
+
+class LocalReader:
+    """The `Reader` contract on top of LocalEngine, one call at a time."""
+
+    def __init__(self, model_dir: str | Path, **engine_args):
+        self.engine = LocalEngine(model_dir, **({"batch": 1} | engine_args))
+        self.name, self.dtype_name = self.engine.name, self.engine.dtype_name
+
+    def generate(self, images: Sequence[Image], prompt: str, *, max_new_tokens: int = 512,
+                 topk: int = 5) -> Generation:
+        return decode(next(iter(self.engine.run([Request.of(images, prompt, max_new_tokens, topk)]))))
