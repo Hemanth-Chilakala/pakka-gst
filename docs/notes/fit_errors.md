@@ -1,32 +1,34 @@
 # Errors on the fit split
 
-*23 December 2026. Released engine (transformers-cuda, fp16), gate version 7 (commit 20d368d), two OCR engines, final wording of the second read. Every request is answered. Fit pages only,
+*23 December 2026. Released engine (transformers-cuda, fp16), gate version 8 (commit 420503a), two OCR engines, final wording of the second read. Every request is answered. Fit pages only,
 so everything here may be looked at. Development data: no number here is a result.*
 
 **Two counts.** *Wrong* (headline): not as printed, nothing printed, or a printed mistake. *Strict*: also right values of fields labelled not legible.
 
 | At most 2% on fit, threshold by cross-validation | Accepted | Wrong | Strict |
 |---|---|---|---|
-| GST, headline count: Pakka SIGNAL, ADOPT (chosen) | 74.5% | 18 | 59 |
-| GST, headline count: Pakka SIGNAL, KEEP | 71.7% | 18 | 59 |
+| GST, headline count: Pakka SIGNAL, ADOPT (chosen) | 73.9% | 13 | 53 |
+| GST, headline count: Pakka SIGNAL, KEEP | 71.3% | 13 | 53 |
 | GST, headline count: Pakka GATE, ADOPT | 63.7% | 4 | 37 |
 | GST, headline count: token_rules | 71.1% | 25 | 69 |
-| GST, strict count: Pakka SIGNAL / GATE, both ADOPT | 60.6% / 59.0% | 2 / 2 | 21 / 21 |
+| GST, strict count: Pakka SIGNAL / GATE, both ADOPT | 60.2% / 58.6% | 2 / 2 | 21 / 21 |
 | GST, strict count: token_rules | 33.6% | 1 | 12 |
-| CORD, both counts: Pakka STRICT (chosen) / LABEL | 39.8% / 40.8% | 1 / 2 | 1 / 2 |
+| CORD, both counts: Pakka STRICT (chosen) / LABEL | 39.6% / 40.6% | 1 / 2 | 1 / 2 |
 | CORD, both counts: token_rules | 32.3% | 3 | 3 |
 | DUDE: every system | nothing | - | - |
 
 **What this says.**
 
-- On GST fit Pakka accepts more than token_rules: +3.4 points at 2% wrong, 95% interval [+1.8, +5.2], paired and resampled over documents. The gate was made on these same pages, so this is too kind
+- On GST fit Pakka accepts more than token_rules: +2.9 points at 2% wrong, 95% interval [+1.2, +4.7], paired and resampled over documents. The gate was made on these same pages, so this is too kind
   to Pakka (`disclosures.md`, item 16).
-- 2.8 of the 3.4 points come from values that another reading corrected or filled in: 49 values, 38 corrected and 11 filled in, all right afterwards. 48 of them are accepted.
-- At 1% wrong the lead is +6.3 points [+3.2, +9.3], at 0.5% +10.2 [-2.8, +39.1], which is not clearly different from zero.
-- With SIGNAL the vetoes do the whole work at 2%: without any threshold it accepts the same values, with 18 wrong (1.3%). The baseline without a threshold has 54 wrong.
-- The 18 wrong values that SIGNAL accepts: 16 misread, 1 not printed, 1 printed mistake. Invoice numbers 5, dates 5, amounts in words 4, supplier names 2, place of supply 1, amount 1.
-  token_rules accepts 11 of the same 18.
-- Gate version 6 had 75.7% with 27 wrong. Version 7 closes the ways that an outside review found for a printed contradiction to be accepted.
+- 2.7 of the 2.9 points come from values that another reading corrected or filled in: 47 values, 36 corrected and 11 filled in, all right afterwards. 46 of them are accepted.
+- At 1% wrong the lead is +6.2 points [+2.9, +9.2], at 0.5% +10.1 [-1.6, +38.9], which is not clearly different from zero.
+- With SIGNAL the vetoes do the whole work at 2%: without any threshold it accepts the same values, with 13 wrong (1.0%). The baseline without a threshold has 54 wrong.
+- The 13 wrong values that SIGNAL accepts: 11 misread, 1 not printed, 1 printed mistake. Amounts in words 4, invoice numbers 3, dates 2, supplier names 2, place of supply 1, amount 1.
+  token_rules accepts 10 of the same 13.
+- Gate version 6 had 75.7% with 27 wrong, version 7 74.5% with 18 wrong. Both later versions close ways, found by two outside reviews and the orchestrator's attacks, for a printed contradiction to be accepted.
+- `evals.odds`, an estimate from these pages: something is certified for Pakka almost surely (over 99.9%), its fifth of six thresholds with a chance of 65 to 92%, the loosest with 19 to 69%, the lower number under the most
+  cautious assumption. Expected lead over token_rules on the calibrate mix: +5.4 points [-2.0, +10.8], cautious +3.8 [-1.5, +31.3]. So the headline may well end as "not clearly different".
 - GATE lets 4 wrong values through: two Hindi amounts in words, where both reads leave out a sign or give another spelling, and two invoice numbers that both reads misread alike
   (`H0/2250` for `HO/2250`, `WH/3010` for `WH/8010`). The judge asks for the print and is frozen, so they all count as wrong.
 - CORD: the one wrong value under STRICT is a cash payment that the truth file does not have. DUDE: nothing passes at 2%.
@@ -106,14 +108,14 @@ Read right: 87.4% (1381/1580) of printed values. Said not present, under every p
 |------------------------------------------------------------------------------------|-------------------|-------------------|------------|------------|----------------------------------------|
 | Pakka (GATE), loosest threshold with at most 2% wrong                              | 63.7% (1147/1800) | 25.6% (460/1800)  | 4 (0.35%)  | 37 (3.23%) | 61.7% (1111/1800), 3 wrong, 35 strict  |
 | Pakka (GATE), the same, each fifth of the pages with the threshold of the others   | 63.7% (1146/1800) | 25.6% (461/1800)  | 3 (0.26%)  | 36 (3.14%) | 33.6% (605/1800), 1 wrong, 12 strict   |
-| Pakka (GATE), loosest threshold with at most 2% by the strict count                | 59.0% (1062/1800) | 30.3% (545/1800)  | 2 (0.19%)  | 21 (1.98%) | 33.6% (605/1800), 1 wrong, 12 strict   |
+| Pakka (GATE), loosest threshold with at most 2% by the strict count                | 58.6% (1055/1800) | 30.7% (552/1800)  | 2 (0.19%)  | 21 (1.99%) | 33.6% (605/1800), 1 wrong, 12 strict   |
 | Pakka (GATE), hand-set default policy                                              | 47.4% (853/1800)  | 41.9% (754/1800)  | 0 (0.00%)  | 11 (1.29%) | 9.2% (165/1800), 0 wrong, 1 strict     |
 | Pakka (GATE), open                                                                 | 63.7% (1147/1800) | 25.6% (460/1800)  | 4 (0.35%)  | 37 (3.23%) | 61.7% (1111/1800), 3 wrong, 35 strict  |
-| Pakka (SIGNAL), loosest threshold with at most 2% wrong                            | 74.5% (1341/1800) | 14.8% (266/1800)  | 18 (1.34%) | 59 (4.40%) | 69.2% (1246/1800), 16 wrong, 57 strict |
-| Pakka (SIGNAL), the same, each fifth of the pages with the threshold of the others | 74.4% (1340/1800) | 14.8% (267/1800)  | 17 (1.27%) | 58 (4.33%) | 69.0% (1242/1800), 15 wrong, 56 strict |
-| Pakka (SIGNAL), loosest threshold with at most 2% by the strict count              | 60.6% (1090/1800) | 28.7% (517/1800)  | 2 (0.18%)  | 21 (1.93%) | 33.6% (605/1800), 1 wrong, 12 strict   |
+| Pakka (SIGNAL), loosest threshold with at most 2% wrong                            | 73.9% (1331/1800) | 15.3% (276/1800)  | 13 (0.98%) | 53 (3.98%) | 67.6% (1216/1800), 11 wrong, 50 strict |
+| Pakka (SIGNAL), the same, each fifth of the pages with the threshold of the others | 73.9% (1330/1800) | 15.4% (277/1800)  | 13 (0.98%) | 53 (3.98%) | 67.6% (1216/1800), 11 wrong, 50 strict |
+| Pakka (SIGNAL), loosest threshold with at most 2% by the strict count              | 60.2% (1084/1800) | 29.1% (523/1800)  | 2 (0.18%)  | 21 (1.94%) | 33.6% (605/1800), 1 wrong, 12 strict   |
 | Pakka (SIGNAL), hand-set default policy                                            | 47.4% (853/1800)  | 41.9% (754/1800)  | 0 (0.00%)  | 11 (1.29%) | 9.2% (165/1800), 0 wrong, 1 strict     |
-| Pakka (SIGNAL), open                                                               | 74.5% (1341/1800) | 14.8% (266/1800)  | 18 (1.34%) | 59 (4.40%) | 69.2% (1246/1800), 16 wrong, 57 strict |
+| Pakka (SIGNAL), open                                                               | 73.9% (1331/1800) | 15.3% (276/1800)  | 13 (0.98%) | 53 (3.98%) | 67.6% (1216/1800), 11 wrong, 50 strict |
 | token_rules, loosest threshold with at most 2% wrong                               | 71.1% (1279/1800) | 18.2% (328/1800)  | 25 (1.95%) | 69 (5.39%) | 71.1% (1279/1800), 25 wrong, 69 strict |
 | token_rules, the same, each fifth of the pages with the threshold of the others    | 70.9% (1276/1800) | 18.4% (331/1800)  | 24 (1.88%) | 68 (5.33%) | 70.9% (1277/1800), 24 wrong, 68 strict |
 | token_rules, loosest threshold with at most 2% by the strict count                 | 33.6% (605/1800)  | 55.7% (1002/1800) | 1 (0.17%)  | 12 (1.98%) | 33.6% (605/1800), 1 wrong, 12 strict   |
@@ -125,21 +127,21 @@ Read right: 93.5% (216/231) of printed values. Said not present, under every pol
 
 | Policy                                                                                                        | Accepted        | Sent to a person | Wrong      | Strict     | token_rules at that share            |
 |---------------------------------------------------------------------------------------------------------------|-----------------|------------------|------------|------------|--------------------------------------|
-| Pakka (strict proof), loosest threshold with at most 2% wrong                                                 | 39.8% (191/480) | 10.8% (52/480)   | 1 (0.52%)  | 1 (0.52%)  | 13.8% (66/480), 0 wrong, 0 strict    |
-| Pakka (strict proof), the same, each fifth of the pages with the threshold of the others                      | 39.6% (190/480) | 11.0% (53/480)   | 1 (0.53%)  | 1 (0.53%)  | 13.8% (66/480), 0 wrong, 0 strict    |
-| Pakka (strict proof), loosest threshold with at most 2% by the strict count                                   | 39.8% (191/480) | 10.8% (52/480)   | 1 (0.52%)  | 1 (0.52%)  | 13.8% (66/480), 0 wrong, 0 strict    |
-| Pakka (strict proof), hand-set default policy                                                                 | 23.3% (112/480) | 27.3% (131/480)  | 1 (0.89%)  | 1 (0.89%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (strict proof), open                                                                                    | 39.8% (191/480) | 10.8% (52/480)   | 1 (0.52%)  | 1 (0.52%)  | 13.8% (66/480), 0 wrong, 0 strict    |
-| Pakka (LABEL proof), loosest threshold with at most 2% wrong                                                  | 40.8% (196/480) | 9.8% (47/480)    | 2 (1.02%)  | 2 (1.02%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (LABEL proof), the same, each fifth of the pages with the threshold of the others                       | 40.6% (195/480) | 10.0% (48/480)   | 2 (1.03%)  | 2 (1.03%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (LABEL proof), loosest threshold with at most 2% by the strict count                                    | 40.8% (196/480) | 9.8% (47/480)    | 2 (1.02%)  | 2 (1.02%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (LABEL proof), hand-set default policy                                                                  | 24.0% (115/480) | 26.7% (128/480)  | 1 (0.87%)  | 1 (0.87%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (LABEL proof), open                                                                                     | 40.8% (196/480) | 9.8% (47/480)    | 2 (1.02%)  | 2 (1.02%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (SIGNAL, not a version of this set), loosest threshold with at most 2% wrong                            | 40.8% (196/480) | 9.8% (47/480)    | 3 (1.53%)  | 3 (1.53%)  | 29.4% (141/480), 2 wrong, 2 strict   |
-| Pakka (SIGNAL, not a version of this set), the same, each fifth of the pages with the threshold of the others | 41.5% (199/480) | 9.2% (44/480)    | 5 (2.51%)  | 5 (2.51%)  | 32.3% (155/480), 3 wrong, 3 strict   |
-| Pakka (SIGNAL, not a version of this set), loosest threshold with at most 2% by the strict count              | 40.8% (196/480) | 9.8% (47/480)    | 3 (1.53%)  | 3 (1.53%)  | 29.4% (141/480), 2 wrong, 2 strict   |
-| Pakka (SIGNAL, not a version of this set), hand-set default policy                                            | 23.3% (112/480) | 27.3% (131/480)  | 1 (0.89%)  | 1 (0.89%)  | 24.2% (116/480), 1 wrong, 1 strict   |
-| Pakka (SIGNAL, not a version of this set), open                                                               | 46.9% (225/480) | 3.8% (18/480)    | 21 (9.33%) | 21 (9.33%) | 47.1% (226/480), 21 wrong, 21 strict |
+| Pakka (strict proof), loosest threshold with at most 2% wrong                                                 | 39.6% (190/480) | 11.0% (53/480)   | 1 (0.53%)  | 1 (0.53%)  | 13.8% (66/480), 0 wrong, 0 strict    |
+| Pakka (strict proof), the same, each fifth of the pages with the threshold of the others                      | 39.4% (189/480) | 11.2% (54/480)   | 1 (0.53%)  | 1 (0.53%)  | 13.8% (66/480), 0 wrong, 0 strict    |
+| Pakka (strict proof), loosest threshold with at most 2% by the strict count                                   | 39.6% (190/480) | 11.0% (53/480)   | 1 (0.53%)  | 1 (0.53%)  | 13.8% (66/480), 0 wrong, 0 strict    |
+| Pakka (strict proof), hand-set default policy                                                                 | 23.1% (111/480) | 27.5% (132/480)  | 1 (0.90%)  | 1 (0.90%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (strict proof), open                                                                                    | 39.6% (190/480) | 11.0% (53/480)   | 1 (0.53%)  | 1 (0.53%)  | 13.8% (66/480), 0 wrong, 0 strict    |
+| Pakka (LABEL proof), loosest threshold with at most 2% wrong                                                  | 40.6% (195/480) | 10.0% (48/480)   | 2 (1.03%)  | 2 (1.03%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (LABEL proof), the same, each fifth of the pages with the threshold of the others                       | 40.4% (194/480) | 10.2% (49/480)   | 2 (1.03%)  | 2 (1.03%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (LABEL proof), loosest threshold with at most 2% by the strict count                                    | 40.6% (195/480) | 10.0% (48/480)   | 2 (1.03%)  | 2 (1.03%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (LABEL proof), hand-set default policy                                                                  | 23.8% (114/480) | 26.9% (129/480)  | 1 (0.88%)  | 1 (0.88%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (LABEL proof), open                                                                                     | 40.6% (195/480) | 10.0% (48/480)   | 2 (1.03%)  | 2 (1.03%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (SIGNAL, not a version of this set), loosest threshold with at most 2% wrong                            | 40.6% (195/480) | 10.0% (48/480)   | 3 (1.54%)  | 3 (1.54%)  | 29.4% (141/480), 2 wrong, 2 strict   |
+| Pakka (SIGNAL, not a version of this set), the same, each fifth of the pages with the threshold of the others | 41.2% (198/480) | 9.4% (45/480)    | 5 (2.53%)  | 5 (2.53%)  | 32.3% (155/480), 3 wrong, 3 strict   |
+| Pakka (SIGNAL, not a version of this set), loosest threshold with at most 2% by the strict count              | 40.6% (195/480) | 10.0% (48/480)   | 3 (1.54%)  | 3 (1.54%)  | 29.4% (141/480), 2 wrong, 2 strict   |
+| Pakka (SIGNAL, not a version of this set), hand-set default policy                                            | 23.1% (111/480) | 27.5% (132/480)  | 1 (0.90%)  | 1 (0.90%)  | 24.2% (116/480), 1 wrong, 1 strict   |
+| Pakka (SIGNAL, not a version of this set), open                                                               | 46.7% (224/480) | 4.0% (19/480)    | 21 (9.38%) | 21 (9.38%) | 47.1% (226/480), 21 wrong, 21 strict |
 | token_rules, loosest threshold with at most 2% wrong                                                          | 32.3% (155/480) | 18.3% (88/480)   | 3 (1.94%)  | 3 (1.94%)  | 32.3% (155/480), 3 wrong, 3 strict   |
 | token_rules, the same, each fifth of the pages with the threshold of the others                               | 31.7% (152/480) | 19.0% (91/480)   | 5 (3.29%)  | 5 (3.29%)  | 34.2% (164/480), 5 wrong, 5 strict   |
 | token_rules, loosest threshold with at most 2% by the strict count                                            | 32.3% (155/480) | 18.3% (88/480)   | 3 (1.94%)  | 3 (1.94%)  | 32.3% (155/480), 3 wrong, 3 strict   |
@@ -192,7 +194,7 @@ Read right: 51.9% (56/108) of printed values. Said not present, under every poli
 |------------------|-------|-----------------|-----------------------------------|------------------------|--------------|
 | bilingual_trader | 30    | 80.6% (262/325) | 78.4% (214/273)                   | 3                      | 18           |
 | billbook_ruled   | 30    | 87.5% (280/320) | 64.4% (179/278)                   | 0                      | 3            |
-| letterhead_serif | 30    | 86.5% (276/319) | 87.2% (251/288)                   | 0                      | 1            |
+| letterhead_serif | 30    | 86.5% (276/319) | 87.8% (251/286)                   | 0                      | 1            |
 | tally_grid       | 30    | 86.1% (279/324) | 88.3% (257/291)                   | 0                      | 7            |
 | thermal_80mm     | 30    | 97.3% (284/292) | 86.7% (242/279)                   | 1                      | 8            |
 
@@ -242,20 +244,20 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 
 ## Why right values are held back, GST
 
-1409 right values, 266 of them held back. A value can have several reasons.
+1407 right values, 264 of them held back. A value can have several reasons.
 
-| Reason                                                                                           | Values | No other kind of veto | Per field                                                                                                                               |
-|--------------------------------------------------------------------------------------------------|--------|-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| proof: The second reading does not confirm this value for this field.                            | 44     | 35                    | buyer_gstin 15, supplier_gstin 14, invoice_no 3, amount_in_words 2, total 2, taxable_value 2, cgst 2, igst 2, place_of_supply 1, sgst 1 |
-| proof: The second reading of the page is missing or was cut off, so nothing confirms this value. | 34     | 33                    | taxable_value 11, amount_in_words 11, cgst 6, sgst 3, total 2, supplier_name 1                                                          |
-| proof: Something printed beside this value is not understood: '...'.                             | 32     | 28                    | invoice_no 12, invoice_date 9, place_of_supply 6, supplier_name 4, igst 1                                                               |
-| proof: An amount line is not understood or does not fit the sum: '...'.                          | 29     | 12                    | total 9, cgst 7, sgst 7, igst 4, taxable_value 2                                                                                        |
-| proof: The independent check of the page could not find this whole value where it belongs.       | 14     | 12                    | place_of_supply 7, invoice_date 5, invoice_no 1, supplier_name 1                                                                        |
-| proof: The amounts that would prove this are in doubt themselves: taxable value.                 | 12     | 12                    | cgst 3, sgst 3, total 3, igst 3                                                                                                         |
-| against: The page seems to show '...' at this label.                                             | 11     | 0                     | invoice_no 3, buyer_gstin 3, taxable_value 1, sgst 1, total 1, invoice_date 1, cgst 1                                                   |
-| proof: No sum on the bill confirms this amount.                                                  | 11     | 0                     | igst 4, sgst 3, taxable_value 2, total 1, cgst 1                                                                                        |
-| proof: The total that it should match is in doubt itself.                                        | 10     | 9                     | amount_in_words 10                                                                                                                      |
-| proof: Another value stands at a label of the same kind.                                         | 9      | 9                     | invoice_no 6, place_of_supply 3                                                                                                         |
+| Reason                                                                                                                 | Values | No other kind of veto | Per field                                                                                                                               |
+|------------------------------------------------------------------------------------------------------------------------|--------|-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| proof: The second reading does not confirm this value for this field.                                                  | 42     | 32                    | buyer_gstin 15, supplier_gstin 14, amount_in_words 2, total 2, taxable_value 2, cgst 2, igst 2, place_of_supply 1, invoice_no 1, sgst 1 |
+| proof: The second reading of the page is missing or was cut off, so nothing confirms this value.                       | 34     | 33                    | taxable_value 11, amount_in_words 11, cgst 6, sgst 3, total 2, supplier_name 1                                                          |
+| proof: Something printed beside this value is not understood: '...'.                                                   | 32     | 28                    | invoice_no 12, invoice_date 9, place_of_supply 6, supplier_name 4, igst 1                                                               |
+| proof: An amount line is not understood or does not fit the sum: '...'.                                                | 29     | 12                    | total 9, cgst 7, sgst 7, igst 4, taxable_value 2                                                                                        |
+| proof: The independent check of the page could not find this whole value where it belongs.                             | 14     | 11                    | place_of_supply 7, invoice_date 5, invoice_no 1, supplier_name 1                                                                        |
+| proof: The amounts that would prove this are in doubt themselves: taxable value.                                       | 12     | 12                    | cgst 3, sgst 3, total 3, igst 3                                                                                                         |
+| against: The page seems to show '...' at this label.                                                                   | 11     | 0                     | invoice_no 3, buyer_gstin 3, taxable_value 1, sgst 1, total 1, invoice_date 1, cgst 1                                                   |
+| proof: No sum on the bill confirms this amount.                                                                        | 11     | 0                     | igst 4, sgst 3, taxable_value 2, total 1, cgst 1                                                                                        |
+| proof: The total that it should match is in doubt itself.                                                              | 10     | 9                     | amount_in_words 10                                                                                                                      |
+| against: The OCR finds the other values of this page, but not this one at a place where it could belong to this field. | 10     | 0                     | igst 2, sgst 2, cgst 2, invoice_no 1, place_of_supply 1, supplier_gstin 1, invoice_date 1                                               |
 
 ### supplier_name: 135 of 145 right values pass
 
@@ -291,13 +293,14 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 - 1: proof: The page does not show clearly whether this GSTIN is the supplier'...'s.
 - 1: checks: The supplier and the buyer are in the same state, but the bill charges IGST and no other place of supply was read.
 
-### invoice_no: 109 of 132 right values pass
+### invoice_no: 109 of 130 right values pass
 
 - 12: proof: Something printed beside this value is not understood: '...'.
 - 6: proof: Another value stands at a label of the same kind.
-- 3: proof: The second reading does not confirm this value for this field.
 - 3: against: The page seems to show '...' at this label.
+- 2: against: Nothing on the page says that this is the invoice number.
 - 1: proof: The second reading does not show this value next to its own label.
+- 1: proof: The second reading does not confirm this value for this field.
 - 1: proof: The independent check of the page could not find this whole value where it belongs.
 - 1: against: The OCR finds the other values of this page, but not this one at a place where it could belong to this field.
 
@@ -319,6 +322,7 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 - 1: proof: The second reading does not show this value next to its own label.
 - 1: proof: The second reading does not confirm this value for this field.
 - 1: against: The OCR finds the other values of this page, but not this one at a place where it could belong to this field.
+- 1: against: Only Patram sees a place of supply here. The OCR reads this page well and finds no such label.
 
 ### taxable_value: 105 of 135 right values pass
 
@@ -340,11 +344,11 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 - 3: proof: The amounts that would prove this are in doubt themselves: taxable value.
 - 2: proof: The second reading does not confirm this value for this field.
 - 2: checks: The bill shows both IGST and CGST/SGST.
+- 2: against: The OCR finds the other values of this page, but not this one at a place where it could belong to this field.
 - 1: proof: The second reading does not show this amount at its own label.
 - 1: proof: The amounts that would prove this are in doubt themselves: total.
 - 1: proof: The amounts that would prove this are in doubt themselves: sgst.
 - 1: proof: The amounts that would prove this are in doubt themselves: igst, sgst, taxable value.
-- 1: proof: The OCR finds the other values of this page, but not this one at a place where it could belong to this field.
 
 ### sgst: 82 of 106 right values pass
 
@@ -354,10 +358,10 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 - 3: proof: The amounts that would prove this are in doubt themselves: cgst.
 - 3: proof: No sum on the bill confirms this amount.
 - 2: checks: The bill shows both IGST and CGST/SGST.
+- 2: against: The OCR finds the other values of this page, but not this one at a place where it could belong to this field.
 - 1: proof: The second reading does not confirm this value for this field.
 - 1: proof: The amounts that would prove this are in doubt themselves: total.
 - 1: proof: The amounts that would prove this are in doubt themselves: igst, taxable value, total.
-- 1: proof: The amounts that would prove this are in doubt themselves: cgst, igst, taxable value.
 
 ### igst: 62 of 83 right values pass
 
@@ -366,11 +370,11 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 - 3: proof: The amounts that would prove this are in doubt themselves: taxable value.
 - 2: proof: The second reading does not confirm this value for this field.
 - 2: checks: The bill shows both IGST and CGST/SGST.
+- 2: against: The OCR finds the other values of this page, but not this one at a place where it could belong to this field.
 - 1: proof: The amounts that would prove this are in doubt themselves: total.
 - 1: proof: The amounts that would prove this are in doubt themselves: taxable value, total.
 - 1: proof: The amounts that would prove this are in doubt themselves: cgst.
 - 1: proof: The amounts that would prove this are in doubt themselves: cgst, sgst.
-- 1: proof: The amounts that would prove this are in doubt themselves: cgst, sgst, taxable value.
 
 ### total: 112 of 140 right values pass
 
@@ -400,25 +404,29 @@ Scores: 1 at its own label, 0.6 printed without a label, 0.3 at another label.
 
 ## Why right values are held back, CORD, STRICT
 
-216 right values, 26 of them held back. A value can have several reasons.
+216 right values, 27 of them held back. A value can have several reasons.
 
 | Reason                                                                      | Values | No other kind of veto | Per field                                               |
 |-----------------------------------------------------------------------------|--------|-----------------------|---------------------------------------------------------|
-| checks: The printed amounts do not add up.                                  | 11     | 6                     | total 5, subtotal 4, cash_paid 1, change 1              |
 | proof: No sum on the receipt confirms this amount.                          | 11     | 6                     | change 4, subtotal 3, total 2, cash_paid 1, card_paid 1 |
+| checks: The printed amounts do not add up.                                  | 11     | 6                     | total 5, subtotal 4, cash_paid 1, change 1              |
 | proof: The second reading does not show this amount alone at its own label. | 8      | 8                     | total 3, cash_paid 2, change 2, subtotal 1              |
+| against: This amount is printed with a minus.                               | 1      | 0                     | tax 1                                                   |
+| proof: This amount is printed with a minus.                                 | 1      | 0                     | tax 1                                                   |
 | proof: This amount is negative.                                             | 1      | 0                     | change 1                                                |
 | against: This amount is negative.                                           | 1      | 0                     | change 1                                                |
 
 ## Why right values are held back, CORD, LABEL
 
-216 right values, 22 of them held back. A value can have several reasons.
+216 right values, 23 of them held back. A value can have several reasons.
 
 | Reason                                                                            | Values | No other kind of veto | Per field                                  |
 |-----------------------------------------------------------------------------------|--------|-----------------------|--------------------------------------------|
 | checks: The printed amounts do not add up.                                        | 11     | 6                     | total 5, subtotal 4, cash_paid 1, change 1 |
 | proof_loose: The second reading does not show this amount alone at its own label. | 8      | 8                     | total 3, cash_paid 2, change 2, subtotal 1 |
 | proof_loose: No sum on the receipt confirms this amount.                          | 7      | 2                     | subtotal 3, total 2, cash_paid 1, change 1 |
+| against: This amount is printed with a minus.                                     | 1      | 0                     | tax 1                                      |
+| proof_loose: This amount is printed with a minus.                                 | 1      | 0                     | tax 1                                      |
 | proof_loose: This amount is negative.                                             | 1      | 0                     | change 1                                   |
 | against: This amount is negative.                                                 | 1      | 0                     | change 1                                   |
 
