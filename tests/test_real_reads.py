@@ -373,7 +373,7 @@ def test_two_misreads_of_a_gstin_yield_to_the_crop_when_the_page_shows_it():
     bad = next(x for i in range(2, 12) if not gstin_ok(x := _swap(B, i)) and x != B and re.sub(r"(.)\1+", r"\1", x) != re.sub(r"(.)\1+", r"\1", B))
     a = dict(supplier_name="Asha Traders", supplier_gstin=S, buyer_gstin=bad)
     got = look(a, page.replace(B, bad), page, dict(buyer_gstin=B))["buyer_gstin"]
-    assert got.value == B and got.read_a == got.read_b == bad and got.status is Status.ACCEPT
+    assert got.value == B and got.read_a == bad and got.signals["agree"] < 1 and got.status is Status.REVIEW      # Read B stays as it was read, so it does not confirm the correction
     held = look(a, page.replace(B, bad), page.replace(B, bad), dict(buyer_gstin=B))["buyer_gstin"]        # printed wrong
     assert held.value == bad and held.status is Status.REVIEW
     blind = look(a, page.replace(B, bad), page.replace(B, "27 AB?"), dict(buyer_gstin=B))["buyer_gstin"]  # the page is not readable there

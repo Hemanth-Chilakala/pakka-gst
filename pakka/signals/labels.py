@@ -40,14 +40,16 @@ _PATTERNS = {
     # numbers and dates
     "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*((number|num|no|n०|id)\b\.?|#)|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
                   r"|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?",
-    "other_no": r"(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
+    "other_no": r"(previous|prev\.?|prior|last|earlier|old|against|linked|पिछल[ाीे]|पुरान[ाीे])\s*((tax\s*)?(invoice|inv|bill)\s*\.?\s*((number|num|no|id)\b\.?|#)|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?)"
+                r"|(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
                 r"|reference|ref|vehicle|truck|a[/l|1]?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
                 r"|(delivery\s*)?challan|डिलीवरी\s*चालान|d\.?\s?c\.?\s*no\b\.?|order\s*ref\w*\.?|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
     "invoice_date": r"(tax\s*)?(invoice|inv|bill|document|doc|memo)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
-    "other_date": r"(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
-                  r"|valid\w*|expiry|exp|mfg|print\w*|lr|(transport|des?patch|dispatch|delivery|ship\w*|export|ref\w*)\w*\.?\s*doc\w*)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*supply|(due|pay)\s*by"
+    "other_date": r"(previous|prev\.?|prior|last|earlier|old|पिछल[ाीे]|पुरान[ाीे])\s*((tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि))"
+                  r"|(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
+                  r"|valid\w*|expiry|exp|mfg|print\w*|lr|(transport|des?patch|dispatch|delivery|ship\w*|export|ref\w*)\w*\.?\s*doc\w*)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*(supply|payment|delivery|des?patch|dispatch)|(due|pay)\s*by"
                   r"|(आदेश|भुगतान|देय|डिलीवरी|चालान\s*डिलीवरी|आपूर्ति|नियत)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|supply\s*state|\bp\.?o\.?s\.?(?=\s*([:\-/|]|$)|\s+(\d\d?\s*[-–(]|" + _STATE + r"))|आपूर्ति\s*(का\s*)?स्थान",
     "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",

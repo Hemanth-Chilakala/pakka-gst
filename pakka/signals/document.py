@@ -204,8 +204,8 @@ def other_document(segs: Sequence[Seg], beside: Sequence[Seg] = ()) -> str | Non
         if kind == "delivery challan" and re.search(r"[a-z]\W*(/|&|\band\b)", rest, re.I) and _BILL.search(rest) and not re.search(r"[\u0900-\u097f]", text):
             continue                                    # "Invoice / Delivery Challan" is one form for both; "कर चालान / Delivery Challan" is one title in two languages
         alone = not re.search(r"[^\W\d_]{2,}|\d", _AROUND.sub(" ", both))
-        if free and alone and not re.search(r"[:]\s*$", text):
-            return kind
+        if (free or kind == "cancelled bill" and not row) and alone and not re.search(r"[:]\s*$", text):
+            return kind                                 # a stamp "CANCELLED" may stand anywhere on the bill
         if _NUMBERED.match(after) and not re.search(r"[^\W\d_]", _AROUND.sub(" ", before)):      # its own number: "Credit Note No.: CN/12"
             if strong and (not titled or i < head) or not strong and not titled and not numbered:
                 return kind
@@ -218,7 +218,7 @@ def other_document(segs: Sequence[Seg], beside: Sequence[Seg] = ()) -> str | Non
 def second_document(segs: Sequence[Seg], sure: float = 0.0) -> bool:
     """Two different values each, at the right label, for two things that one bill has only once."""
     twice = 0
-    for name in ("invoice_no", "supplier_gstin", "place_of_supply", "total"):
+    for name in ("invoice_no", "invoice_date", "supplier_gstin", "place_of_supply", "total"):
         e = evidence(name, None, segs)
         found = {r.norm for r in (*e.rivals, *(e.others if name == "supplier_gstin" else ())) if r.conf >= sure and (name != "supplier_gstin" or r.label == "seller")}
         twice += len(found) > 1

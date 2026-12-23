@@ -25,7 +25,7 @@ Command line:  python -m pakka.pipeline bill.png --model ~/models/Patram1.5-7B
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import date
 from functools import cached_property
 from itertools import combinations, product
@@ -40,7 +40,7 @@ from .rules import RuleResult, blame, blocked, clean_gstin, format_ok, gstin_ok,
 from .signals.closed import SURE, around, marked, page_says, without_time
 from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
-from .signals.compare import close, covered, fragment, garbled, overlaps, printed, real_rivals, rupee, visible
+from .signals.compare import close, covered, fragment, garbled, overlaps, printed, real_rivals, rupee
 from .signals.context import rule_context
 from .signals.crop import crop_box, cut
 from .signals.document import other_document, second_document, squeezed, strangers
@@ -49,17 +49,20 @@ from .signals.injection import instruction_like, locate, touched
 from .signals.layout import Page, Seg, finished_part, level, segments_from_transcript, segments_from_words, tilt
 from .signals.party import edits, link, other_firm, seller_name
 from .signals.normalise import FIELD_TYPE, look_alike, normalise, same
+from .signals.prints import Source, confirmed, lost_digits, placed, rate_conflict, restated, round_offs
 from .signals.quality import clarity
 from .signals.suggest import suggest
 from .signals.upright import turn_back, turn_needed, turned
 from .signals.witness import Witness
-from .trust import Facts, FieldRow, Policy, View, default_policy, prove
+from .trust import Facts, FieldRow, Policy, Proof, View, default_policy, prove
 from .types import GST_FIELDS, DocResult, Generation, MissingGeneration, Reader, RuleOutcome
 
 TOPK = 5
 AMOUNT_FIELDS = ("taxable_value", "cgst", "sgst", "igst", "total")
 TAXES = AMOUNT_FIELDS[1:4]
 SUM_FIELDS = {*AMOUNT_FIELDS, "amount_in_words"}
+MIN_SIDE = 64                          # pixels; a smaller image holds no readable bill
+WELL_READ = 0.5                        # the OCR engines find this share of the other values: then one that they do not find is not there
 REFERENCE_DATE = date(2026, 12, 31)     # fixed, so that the benchmark gives the same answer on any day
 
 
@@ -81,6 +84,19 @@ class Config:
     def live(cls, today: date | None = None, **changes) -> "Config":
         """For real use: invoice dates are checked against today's date, or the day the app passes."""
         return cls(today=today or date.today(), **changes)
+
+
+def setup_of(config: Config, engines: Sequence) -> dict:
+    """Everything beside the policy that decides what is accepted, as plain data. It is stored in the policy (`Policy.setup`).
+
+    `today` is not part of it: a real bill has to be checked against the real day."""
+    return {**{f.name: getattr(config, f.name) for f in fields(config) if f.name != "today"}, "engines": [type(w).__name__ for w in engines]}
+
+
+def config_from(setup: dict | None, **changes) -> Config:
+    """The configuration that a policy was measured with."""
+    known = {f.name for f in fields(Config)}
+    return Config(**{k: v for k, v in (setup or {}).items() if k in known} | changes)
 
 
 @dataclass
@@ -129,15 +145,19 @@ def clean_reply(name: str, text: str) -> str | None:
 class Pipeline:
     def __init__(self, reader: Reader, witness: Witness | Sequence[Witness] | None = None, policy: Policy | None = None, config: Config = Config()):
         """`witness`: one OCR engine or several. The first one also says where the crops are cut, so adding a second changes no crop."""
-        self.reader, self.policy, self.config = reader, (policy or default_policy()).check("gst"), config
+        self.reader, self.config = reader, config
         self.witnesses = tuple(w for w in (witness if isinstance(witness, (list, tuple)) else [witness]) if w is not None)
+        self.policy = (policy or default_policy()).check("gst").under(setup_of(config, self.witnesses))
 
     def run(self, image: Image, doc_id: str = "document") -> DocResult:
         raw = self.examine(image, doc_id)
-        return DocResult(doc_id, [self.policy.decide(r) for r in raw.rows], raw.flags, raw.calls, raw.tokens, raw.seconds)
+        certified = self.policy.certified and not {"ocr_missing", "image_too_small"} & set(raw.flags)
+        return DocResult(doc_id, [self.policy.decide(r) for r in raw.rows], raw.flags, raw.calls, raw.tokens, raw.seconds, certified)
 
     def examine(self, image: Image, doc_id: str = "document", cluster: str | None = None) -> DocRows:
         """All readings and raw signals. Decides nothing and knows no truth."""
+        if min(image.size) < MIN_SIDE:
+            return _too_small(doc_id, cluster)
         page = image.convert("RGB")
         turn = turn_needed(page, self.witnesses[0]) if self.config.turn and self.witnesses else 0
         page = turned(page, turn)
@@ -176,14 +196,20 @@ class _Sheet:
         plain = segments_from_words(found[0][1]) if found else []          # the first engine's page as it is: it aims the crops and serves the baseline
         pages = [segments_from_words(level(words, self.tilt)) if self.tilt else plain if not i else segments_from_words(words) for i, (_, words) in enumerate(found)]
         # What the page is as a whole: Read B says so, or every OCR engine does. One engine alone has too often read a word wrongly.
-        every = [other_document(p, text_segs) for p in pages]
+        # An engine that found no words, or few beside the other one, has not read the page and has no say.
+        size = [sum(len(s.text) for s in p) for p in pages]
+        voters = [p for p, n in zip(pages, size) if n and n >= max(size) / 2]
+        every = [other_document(p, text_segs) for p in voters]
         kind = next((k for p in pages or [[]] if (k := other_document(text_segs, p))), None) or (every[0] if every and all(every) else None)
         if kind:
             self.flags.append("not_a_purchase_bill")
             self.notice = f"The page says that it is {kind if kind.startswith('some') else ('an ' if kind[0] in 'aeiou' else 'a ') + kind}. Only purchase bills are exported."
-        elif second_document(text_segs) or pages and all(second_document(p, self.cfg.witness_sure) for p in pages):
+        elif second_document(text_segs) or voters and all(second_document(p, self.cfg.witness_sure) for p in voters):
             self.flags.append("several_documents")
             self.notice = "The page seems to show more than one bill, so it is not certain which one a value belongs to."
+        elif not text_segs and not voters:
+            self.flags.append("no_second_source")
+            self.notice = "Neither a second reading nor the OCR found any text on this page, so nothing confirms a value."
         self.injected: list[Seg] = []
         self.masked = True                              # every instruction line can be painted over in a crop
         if self.cfg.defend:
@@ -210,10 +236,14 @@ class _Sheet:
             text_segs = [s for i, s in enumerate(text_segs) if i not in bad_b]
         if self.injected:
             self.flags.append("instruction_like_text")
-        self.text_segs, self.pages = Page(text_segs), [Page(p) for p in pages]        # one list of text pieces per OCR engine
-        self.plain = self.pages[:1] if not self.tilt else [Page(plain)]
+        self.plain = [Page(plain)] if pages else []
+        self.text_segs, self.pages = Page(text_segs), [Page(p) for p in pages if p]        # one list of text pieces per OCR engine that found any
+        # One record per independent look at the page. It is never changed: corrections and repairs are kept in `values` and `odd`.
+        self.sources = (Source("read_b", self.text_segs, False), *(Source(f"engine_{i}", p, True) for i, p in enumerate(self.pages)))
         if not pages:
             self.flags.append("no_witness")
+        if len(pages) < len(pipe.witnesses):            # an engine that could not run: the page is not examined as it was in the measurement
+            self.flags.append("ocr_missing")
         self.complete = not b.truncated and bool(text_segs)
         self.context = rule_context(text_segs) if self.complete else None
         if b.truncated:
@@ -237,11 +267,15 @@ class _Sheet:
         if self.rules_odd:
             self.rules = run_rules({**self.values, **self.rules_odd}, self.context, self.cfg.today)
         self.aims: dict[str, tuple[int, int, int, int]] = {}      # where to look again, per field
+        self.prints: dict[str, dict[str, str]] = {}
+        self.said: dict[tuple[str, str], str | None] = {}
+        self.places: dict[tuple[str, str], bool] = {}
         self.found: dict[tuple[str, str | None], tuple[Evidence, Evidence | None]] = {}
         self.blocks: dict[tuple, str | None] = {}
         self.cuts: dict[tuple, Image] = {}
         self.looks: dict[str, list[Page]] = {}                    # what each OCR engine sees in that enlarged part
         self.below: Page | None = None                            # the lower part of the page, read once more because Read B was cut off
+        self.asked: dict[str, set[str]] = {}                      # vetoes that ask for a closer look; the others are only a decision
         self.crops: dict[str, str] = {}                           # what a closer look gave, where it says something about this field
         self.work_out(self.first)
 
@@ -300,7 +334,7 @@ class _Sheet:
 
     def _forget(self) -> None:
         self.blocks.clear()
-        for name in ("left_out", "words_shown", "slipped"):
+        for name in ("left_out", "words_shown", "slipped", "print_checks"):
             self.__dict__.pop(name, None)
 
     def check(self, values) -> list[RuleResult]:
@@ -308,26 +342,31 @@ class _Sheet:
         rules = run_rules(values, self.context, self.cfg.today)
         if self.context and any(r.rule == "parts_sum" and r.outcome is not RuleOutcome.PASS for r in rules):
             # The round-off line may be misread, or a transcript that lists the labels first gives it the figure of another row. The sum is
-            # right without it when the total is the sum rounded to the rupee.
-            other = run_rules(values, replace(self.context, adjustments=tuple(a for a in self.context.adjustments if a.kind != "round_off")), self.cfg.today)
+            # right without it when the total is the sum rounded to the rupee. A round-off that an OCR engine shows too is printed like that.
+            other = run_rules(values, replace(self.context, adjustments=tuple(a for a in self.context.adjustments if a.kind != "round_off" or abs(a.amount) in self.round_offs)), self.cfg.today)
             rules = other if any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in other) else rules
         works = self.context is None and any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in rules)
         return [replace(r, unresolved=False) if works and r.rule == "taxable_x_rate" else r for r in rules]
+
+    @cached_property
+    def round_offs(self) -> frozenset:
+        return frozenset(abs(v) for p in self.pages for v in round_offs(p))
 
     def stands(self, name: str, value: str | None) -> bool:
         """This amount is really printed at its own label: an OCR engine shows it there, and no two sources show another one. When only
         Read B has another one, it may have put a printed mistake right. A tax is never negative: that is the round-off."""
         if value is None or name in TAXES and (parse_amount(value) or 0) < 0:
             return False
+        if self.confirmed(name).keys() == {normalise(name, value)}:
+            return True
         return any(evidence(name, value, p).score == OWN for p in self.pages) and self.against(name, value, alone=False)[0] is None
 
     def odd_amounts(self) -> bool:
         """When a sum fails: find the amount that was misread, so that only that one is held. True when there is exactly one way.
 
-        Another reading of an amount comes from Read B, from the closer look, or from an OCR engine that is sure of it. An engine can only
-        point at the misread amount; it never supplies a value (see `corrected`). A tax that nobody else shows may also be none at all.
-        The words can point at a misread total, and the sum at misread words. An amount that stands on the page stays as it is: then the bill itself
-        is printed wrong, and nothing is settled."""
+        Another reading of an amount comes from Read B or from the closer look. What only an OCR engine shows frees nothing: it is a reason to
+        look again. A tax that nobody else shows may also be none at all. The words can point at a misread total, and the sum at misread words. An
+        amount that stands on the page stays as it is: then the bill itself is printed wrong, and nothing is settled."""
         doubt = SUM_FIELDS & blocked(self.checks).keys()
         if not doubt:
             return False
@@ -337,7 +376,7 @@ class _Sheet:
             if self.stands(n, value):
                 continue
             ways = {}
-            for text in self.other_readings(n, value, engines=True):
+            for text in self.other_readings(n, value):
                 ways.setdefault(_figure(n, text), text)
             if value is not None and n in TAXES:
                 ways.setdefault(0, None)
@@ -350,11 +389,19 @@ class _Sheet:
             if ways:
                 options[n] = list(ways.values())
         for size in (1, 2, 3):
+            if size > 1:                                # Read A puts a whole tax into the wrong row, and then two or three amounts are wrong by one mistake.
+                options = {n: kept for n, ways in options.items() if (kept := [t for t in ways if self.print_backs(n, t)])}      # But each has to be printed there
             fits = [dict(zip(names, pick)) for names in combinations(options, size) for pick in product(*(options[n] for n in names)) if self.closes(dict(zip(names, pick)))]
             if fits:
                 self.odd = fits[0] if len(fits) == 1 else {}
                 return bool(self.odd)
         return False
+
+    def print_backs(self, name: str, text: str | None) -> bool:
+        """The page shows this amount at the label of this field, or, for none at all, no source shows one there."""
+        if text is None:
+            return self.complete and not any(re.search(r"[1-9]", r.norm) for s in self.sources for r in s.at(name))
+        return any(printed(name, text, p) and evidence(name, text, p).score == OWN for p in self.pages)
 
     def closes(self, change: dict[str, str | None]) -> bool:
         """With these amounts every rule about the sums holds, and Read B, if complete, has no amount line that does not fit."""
@@ -393,6 +440,10 @@ class _Sheet:
             for r in self.sure_others(name, value, e):
                 if not garbled(name, value, r):
                     said.setdefault(r.norm, {})[i] = r.text
+        if FIELD_TYPE[name] != "name" and not any(e.spot is not None and e.slip is None for e in seen):        # what every engine shows alike, and never ours, is no slip of one engine
+            for norm in set.intersection(*({r.norm for r in e.rivals if not fragment(name, value, r.text)} for e in seen)) if len(seen) > 1 else ():
+                for i, e in enumerate(seen):
+                    said.setdefault(norm, {})[i] = next(r.text for r in e.rivals if r.norm == norm)
         for r in in_text.rivals:
             said.setdefault(r.norm, {})["b"] = r.text
         if (crop := self.crops.get(name)) and not same(name, crop, value):
@@ -431,6 +482,68 @@ class _Sheet:
         if len(shown) > 1 and all(e.score == OTHER for e in shown):
             return f"This value is printed next to another label ({str(shown[0].spot.label).replace('_', ' ')})."
         return "Neither a second reading nor the OCR shows this value on the page." if self.complete and seen and not shown else None
+
+    # ------------------------------------------------------------------------------------------ what the page prints, whatever Read A says
+    def confirmed(self, name: str) -> dict[str, str]:
+        """{parsed value: text}: what is printed at this label, by two independent sources."""
+        if name not in self.prints:
+            self.prints[name] = confirmed(name, self.sources, self.first)
+        return self.prints[name]
+
+    @cached_property
+    def print_checks(self) -> dict[str, str]:
+        """{field: reason} for every part of a contradiction that is printed on the page itself.
+
+        The rules are applied to what the page prints: where two sources agree on what stands at a label, that takes the place of the first
+        reading, also where the first reading left the field out. And the printed tax rate has to give the tax."""
+        printed_values = dict(self.values)
+        gstins = {"supplier_gstin": "buyer_gstin", "buyer_gstin": "supplier_gstin"}
+        for n in GST_FIELDS:
+            text = next(iter(shown.values())) if len(shown := self.confirmed(n)) == 1 else None
+            if text and n in gstins and same(n, text, self.values[gstins[n]]):
+                continue                                # the one GSTIN that is printed, of a party that no source could settle
+            if n in gstins and gstin_ok(self.values[n]) and not gstin_ok(text):
+                continue                                # a misread print of ours; when every engine shows it, `against` holds ours
+            if text and self.values[n] and any(evidence(n, self.values[n], p).score == OWN for p in self.pages):
+                continue                                # both stand at this label, so ours is printed too: that is a question for `against`
+            if text and not same(n, text, self.values[n]) and not (self.values[n] and fragment(n, self.values[n], text) or lost_digits(self.values[n], text)):
+                printed_values[n] = text
+        out = {n: r[0] for n, r in blocked(self.check(printed_values)).items()} if printed_values != self.values else {}
+        for tax, line in rate_conflict(self.values, self.sources, self.context.adjustments if self.context else (), self.cfg.line_sure).items():
+            for n in ("taxable_value", tax, "total"):
+                out.setdefault(n, f"The printed rate does not give the tax: '{line.strip()[:60]}'.")
+        return out
+
+    def in_place(self, name: str, value: str) -> bool:
+        """An OCR engine shows this value where it can belong to this field."""
+        if (name, value) not in self.places:
+            self.places[name, value] = any(placed(name, value, p, self.text_flat, self.first) for p in self.pages)
+        return self.places[name, value]
+
+    def nowhere(self, name: str, value: str) -> bool:
+        """No engine shows this value where it could belong to this field, on a page where they find most of the others."""
+        others = [self.in_place(n, v) for n, v in self.first.items() if n != name and v is not None]
+        return bool(self.pages) and len(others) > 1 and sum(others) >= WELL_READ * len(others) and not self.in_place(name, value)
+
+    def speaks_against(self, name: str, value: str) -> str | None:
+        """The checks that ask for no closer look: the page itself settles them."""
+        if (name, value) not in self.said:
+            self.said[name, value] = self._speaks_against(name, value)
+        return self.said[name, value]
+
+    def _speaks_against(self, name: str, value: str) -> str | None:
+        if FIELD_TYPE[name] == "amount" and (rest := next((m for e, p in ((evidence(name, value, p), p) for p in self.pages) for s in e.spots if s.score == OWN
+                                                           and (m := marked(s, p)) and re.search(r"[A-Za-z]{2}|[$€£¥]", m)), None)):
+            return f"This amount is printed with '{rest}'."
+        for s in self.sources:
+            if other := next((r for r in restated(name, s.segs) if r.conf >= self.cfg.line_sure and r.norm != normalise(name, value)), None):
+                return f"The page corrects this value itself: '{other.seg.text.strip()[:60]}'."
+        if name == "place_of_supply":
+            if not any(evidence(name, value, s.segs).score == OWN for s in self.sources):
+                return "Nothing on the page calls this the place of supply. A state in an address, or where the goods go, is not one."
+        if self.nowhere(name, value):
+            return "The OCR finds the other values of this page, but not this one at a place where it could belong to this field."
+        return None
 
     @cached_property
     def left_out(self) -> tuple[str, ...]:
@@ -518,10 +631,11 @@ class _Sheet:
         """Amounts that Read B shows at their own labels and that the OCR engine does not contradict. Only these may prove another one."""
         out, seen = set(), {}
         for n in AMOUNT_FIELDS:
-            if (v := self.values[n]) is not None:
+            slip = n == self.slipped and (n not in self.crops or same(n, self.crops[n], self.values[n]))
+            if (v := self.values[n]) is not None and (slip or not self.against(n, v)[0]) and not self.speaks_against(n, v):
                 in_text, on_page = self.find(n, v)
                 other = self.sure_others(n, v, on_page) if on_page else []
-                if n == self.slipped and on_page and on_page.spot and not other:      # the rest of the bill and the page itself say which digit is right
+                if slip and on_page and on_page.spot and not other:      # the rest of the bill and the page itself say which digit is right
                     out.add(n)
                 if (in_text.score == OWN or on_page and on_page.score == OWN and not in_text.spot) and not in_text.rivals \
                         and around(n, v, in_text.spots, self.text_segs) is None and all(s is on_page.slip or misread(s, v, self.numbers) for s in other):
@@ -585,6 +699,11 @@ class _Sheet:
             blocks["checks"] = hard
         if contradiction:
             blocks["against"] = [contradiction]
+        self.asked[name] = set(blocks)
+        if name in self.print_checks:
+            blocks.setdefault("checks", [self.print_checks[name]])
+        if not contradiction and (contradiction := self.speaks_against(name, value)):
+            blocks["against"] = [contradiction]
         if self.notice:
             blocks["document"] = [self.notice]
         if name in self.touched:
@@ -607,6 +726,8 @@ class _Sheet:
         facts = Facts(readable, in_text, shown, checks, self.left_out if kind == "amount" else (), self.around(name, value, in_text, shown), self.link(name, value, in_text),
                       self.words_shown, self.other_words if sums else None, block if sums else None, self.located if sums else frozenset(), notice=self.notice)
         proof = prove(name, facts)
+        if proof.proven and not (on_page and on_page.slip) and (reason := next((blocks[k][0] for k in ("against", "checks") if k in blocks), None)):
+            proof = Proof(False, reason)                # what is contradicted is not proven, whatever sum it fits
         if proof.proven and not self.printed(name, value, shown):       # the last question, because the answer may need a second look at the page
             proof = prove(name, replace(facts, printed=False))
         signals["proven"] = float(proof.proven)
@@ -661,9 +782,9 @@ class _Sheet:
     def printed(self, name: str, value: str, shown: Evidence | None) -> bool:
         """Is this value printed on the page at all? Both readings can invent one that fits the rules. The OCR engine need not
         read every character of it, that is what the rules are for, but it must see something there that can only be this value."""
-        if shown is None or shown.spot is not None:
+        if shown is None or shown.spot is not None and FIELD_TYPE[name] != "amount":
             return shown is not None
-        return any(visible(name, value, p, self.text_flat) for p in self.pages) or any(visible(name, value, p, self.text_flat) for p in self.second_sight(name))
+        return self.in_place(name, value) or any(placed(name, value, p, self.text_flat, self.first) for p in self.second_sight(name))
 
     def second_sight(self, name: str) -> list[Page]:
         """What each OCR engine reads in the enlarged part of the page where this field stands."""
@@ -719,7 +840,7 @@ class _Sheet:
         row.box = tuple(int(v) for v in self.on_paper(spot.value_box)) if spot else None
         s, dispute = view.signals, self.witness_veto(name, value, in_text, on_page) if on_page else None      # it asks for a closer look and decides nothing
         row.doubtful = not self.error and (
-            bool(view.blocks.keys() - {"proof", "document"} or dispute) or s["agree"] < OWN or s["rule_fail"] > 0 or not s["evidence"] >= self.cfg.doubt_evidence
+            bool(self.asked[name] | view.blocks.keys() & {"injection"} or dispute) or s["agree"] < OWN or s["rule_fail"] > 0 or not s["evidence"] >= self.cfg.doubt_evidence
             or not s["belief"] >= log_odds(log(self.cfg.doubt_belief)))
         if "checks" in view.blocks:
             row.suggestion = self.suggestion(name, row)
@@ -751,6 +872,10 @@ class _Sheet:
         text for an empty part, so what is missing or different there is no evidence. An answer that was cut off as well says nothing."""
         if g is not None and not g.truncated and (segs := segments_from_transcript(g.text)) and not (self.cfg.defend and instruction_like(segs)):
             self.below = Page(segs)
+            self.sources += (Source("lower_part", self.below, False),)
+            self.prints.clear()
+            self.said.clear()
+            self._forget()
 
     def corrected(self, name: str) -> str | None:
         """Another reading of Patram that may replace the first one: Read B at this label, or the closer look. None when there is not exactly one."""
@@ -774,7 +899,9 @@ class _Sheet:
         if FIELD_TYPE[name] in ("amount", "words") and (not passes(self.check({**self.values, name: text}), name) or (_figure(name, text) or 0) < 0):
             return False                                # nothing but a sum or the words confirms an amount
         first, (in_text, on_page) = self.first[name], self.find(name, text)
-        if FIELD_TYPE[name] == "gstin" and first and self.mended(name, text) is not None:
+        if first is not None and (self.supported(name, first) or FIELD_TYPE[name] in ("id", "date", "name") and not same(name, self.crops.get(name), text)):
+            return False                                # the first reading has support in print, or no check digit, sum or closer look can choose
+        if FIELD_TYPE[name] == "gstin" and first and self.mended(name, text):
             return True
         if self.around(name, text, in_text, on_page) is not None:
             return False                                # something that nobody understands stands beside it
@@ -789,43 +916,42 @@ class _Sheet:
             return False
         return self.against(name, text)[0] is None
 
-    def mended(self, name: str, crop: str) -> list[Spot] | None:
+    def supported(self, name: str, first: str) -> bool:
+        """An OCR engine shows the first reading where it could belong to this field. A place without a state is none, and a figure that stands
+        at the label of another amount (the taxable value above the "Total 1,000") is that amount."""
+        if name == "place_of_supply" and parse_state(first) is None:
+            return False
+        if FIELD_TYPE[name] == "amount" and any(n != name and same(n, v, first) and any(evidence(n, v, p).score == OWN for p in self.pages) for n in AMOUNT_FIELDS if (v := self.first[n])):
+            return False
+        return any((e := evidence(name, first, p)).spot is not None and e.score >= UNLABELLED for p in self.pages)
+
+    def mended(self, name: str, crop: str) -> bool:
         """The first reading is no GSTIN at all: wrong pattern or wrong check digit. The crop gives one that is, and the OCR engine shows
         exactly these characters at this label and never the first ones. Only a misread can look like that: for a bill printed wrong the
         OCR engine would have to make the one mistake that satisfies the check digit. The exception is a doubled character, which every
         reader likes to drop, so there Read B or every OCR engine must show the crop's number too.
 
-        Returns the places where Read B has the same number misread, which is then no other value; None when this is not settled."""
+        Read B may show the same number misread. That stays as it was read, and speaks against the number in every later check."""
         first, (text, page) = self.first[name], self.find(name, crop)
         if gstin_ok(first) or not gstin_ok(crop) or not self.complete or page.score < UNLABELLED or self.against(name, crop, alone=False)[0]:
-            return None
+            return False
         exact = [printed(name, crop, p) for p in self.pages]
         if not any(exact) or any(printed(name, first, p) for p in self.pages):
-            return None
+            return False
         if text.score >= UNLABELLED and not text.rivals:
-            return []
+            return True
         def single(t): return re.sub(r"(.)\1+", r"\1", clean_gstin(t))
         if single(first) == single(crop) and len(clean_gstin(first)) != len(clean_gstin(crop)) and not (len(exact) > 1 and all(exact)):
-            return None
+            return False
         near = [s.text for s in text.rivals if gstin_ok(s.text) or edits(clean_gstin(s.text), clean_gstin(crop)) > 3]
-        return None if near or text.spot or not text.rivals else list(text.rivals)
-
-    def mend(self, spots: Sequence[Spot], value: str) -> None:
-        """Read B with a misread GSTIN put right. Everything found in it so far is looked up again."""
-        fixed = list(self.text_segs)
-        for s in spots:
-            fixed = [replace(g, text=g.text.replace(s.text, value), src=[0] * len(g.text.replace(s.text, value))) if s.text in g.text else g for g in fixed]
-        self.text_segs = Page(fixed)
-        self.found.clear()
-        self._forget()
-        for name in ("text_flat", "numbers"):
-            self.__dict__.pop(name, None)
+        return not near and text.spot is None and bool(text.rivals)
 
     def seen(self, name: str, crop: str) -> bool:
         """The OCR engine finds this value inside the part of the page that was shown. On an empty crop Patram may invent one."""
         a, b, c, d = self.aims[name]
         for p in self.pages:
-            if spot := evidence(name, crop, p).spot:
+            if (e := evidence(name, crop, p)).spot and (FIELD_TYPE[name] != "amount" or e.score >= UNLABELLED):
+                spot = e.spot
                 x0, y0, x1, y1 = self.on_paper(spot.value_box)
                 if a <= (x0 + x1) / 2 <= c and b <= (y0 + y1) / 2 <= d:
                     return True
@@ -866,8 +992,6 @@ class _Sheet:
         if self.cfg.adopt_crop and not self.error:
             for name in GST_FIELDS:
                 if name not in self.twice and (text := self.corrected(name)) is not None:
-                    if FIELD_TYPE[name] == "gstin" and self.first[name] and (spots := self.mended(name, text)):
-                        self.mend(spots, text)
                     new[name] = text
         if new:
             self.work_out({**self.first, **new})
@@ -922,12 +1046,25 @@ class _Sheet:
         if clean and "injection" in view.blocks and "only in" not in view.blocks["injection"][0]:
             del view.blocks["injection"]
         slip = on_page and on_page.slip
+        if slip and len(self.pages) > 1 and all(evidence(name, view.value, p).slip for p in self.pages) \
+                and not (passes(self.checks, "amount_in_words") and self.confirmed("amount_in_words")):
+            return                                      # every engine reads that digit, and no amount in words says otherwise
         if slip and all(r.text == slip.text for r in on_page.rivals) and not rupee(slip.seg.text, slip.text) \
                 and (rupee(reply, view.value) or in_text.spot and rupee(in_text.spot.seg.text, view.value)):
             view.blocks.pop("against", None)
 
 
 # ---------------------------------------------------------------------------------------------- helpers
+def _too_small(doc_id: str, cluster: str | None) -> DocRows:
+    """No question is asked about an image of a few pixels: every answer would be invented."""
+    rows = []
+    for name in GST_FIELDS:
+        view = View(None, {}, {"output": [_SMALL]}, {}, [_SMALL])
+        rows.append(FieldRow(doc_id, name, FIELD_TYPE[name], view, view, cluster=cluster))
+    return DocRows(doc_id, rows, ["image_too_small"])
+
+
+_SMALL = "The image is too small to read a bill from it."
 _ODD = "The other amounts of the bill add up only without this value."
 
 
@@ -1010,13 +1147,15 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     shipped = Path(__file__).parent / "trust" / "policy.json"
     policy = Policy.load(args.policy, "gst") if args.policy else Policy.load(shipped, "gst") if shipped.exists() else default_policy()
-    pipe = Pipeline(build_reader(args.model, args.cache, args.jobs, args.device), [w(Path(args.cache) / "witness") for w in (TesseractWitness, RapidWitness)], policy)
+    names = (policy.setup or {}).get("engines", ["TesseractWitness", "RapidWitness"])
+    engines = [w(Path(args.cache) / "witness") for w in (TesseractWitness, RapidWitness) if w.__name__ in names]
+    pipe = Pipeline(build_reader(args.model, args.cache, args.jobs, args.device), engines, policy, config_from(policy.setup, today=date.today()))
     try:
         doc = pipe.run(Images.open(args.image), args.image.stem)
     except MissingGeneration as e:
         print(f"No cached answer for this image: {e}\nGive --model to ask Patram directly.", file=sys.stderr)
         return 2
-    out = asdict(doc) | {"policy": policy.note}
+    out = asdict(doc) | {"policy": pipe.policy.note if doc.certified == pipe.policy.certified else pipe.policy.uncertified("an OCR engine did not run on this page").note}
     text = json.dumps(out, ensure_ascii=False, indent=2, default=str)
     print(re.sub(r"\bNaN\b", "null", text))
     return 0

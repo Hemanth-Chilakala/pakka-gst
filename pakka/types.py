@@ -84,3 +84,4 @@ class DocResult:
     calls: int = 0
     tokens: int = 0
     seconds: float = 0.0
+    certified: bool = False         # the policy is certified and the page was examined exactly as in the measurement (`Policy.setup`)

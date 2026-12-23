@@ -5,7 +5,7 @@ import re
 from difflib import SequenceMatcher
 from typing import Sequence
 
-from ..rules import gstin_ok, parse_amount, parse_amount_words, parse_state
+from ..rules import grouping_ok, gstin_ok, parse_amount, parse_amount_words, parse_state
 from ..rules.parse import ascii_digits
 from .block import pulled_apart
 from .evidence import OWN, Evidence, Spot, find_spots
@@ -44,7 +44,9 @@ def garbled(name: str, value: str, spot: Spot) -> bool:
 
         a GSTIN with a wrong check digit, where ours has the right one
         words that name no number, a place that names no state or the same one
-        223911 for "22391/-", and 1,33,724,25 for 1,33,724.25"""
+        223911 for "22391/-", and 1,33,724,25 for 1,33,724.25, but never 1,18,000 for 1,180.00
+
+    When both OCR engines show the same thing it is what is printed, and nobody asks this question."""
     kind, text = FIELD_TYPE[name], spot.text
     if kind == "gstin":
         return gstin_ok(value) and not gstin_ok(text)
@@ -54,6 +56,8 @@ def garbled(name: str, value: str, spot: Spot) -> bool:
         return parse_state(text) in (None, parse_state(value))
     if kind == "amount":
         ours, theirs = re.sub(r"\D", "", value), re.sub(r"\D", "", text)
+        if "," in text and grouping_ok(text) and parse_amount(text) is not None:
+            return False                                # a well-formed amount says what it says
         return theirs == ours or bool(re.search(r"/\s*[-=]\s*$", value)) and theirs == ours + "1"
     return False
 

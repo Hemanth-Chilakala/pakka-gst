@@ -346,14 +346,15 @@ def no_figure(spot, value: str) -> bool:
         38,  2,36,          no amount ends with a comma
         25  83              "2.5%", or the end of a broken figure, where our amount is longer and has paise
         33,724, 25          our own figure, broken by a space and misread: its last piece is no second amount
-        (1651)  (565)       "(IGST)" and "(SGST)", on a bill that prints paise"""
+        (1651)  (565)       "(IGST)" and "(SGST)" in their brackets, on a bill that prints paise"""
     run = next((m[0] for m in _RUN.finditer(spot.seg.text) if m.start() < spot.span[1] and m.end() > spot.span[0]), spot.text).strip()
     paise = bool(re.search(r"[.,]\s?\d\d\D*$", value))
     if " " in run and _alike(re.sub(r"\D", "", run), re.sub(r"\D", "", value)):
         return True
     if run.endswith(",") and len(re.sub(r"\D", "", value)) >= 4:
         return True
-    return paise and bool(re.fullmatch(r"\d{1,2}", run) and len(_digits(value)) > 4 or re.fullmatch(r"[0156]?65[17]?", run))
+    bracket = re.search(r"[(\[{]\s*$", spot.seg.text[:spot.span[0]] + spot.text[:1]) or re.match(r"\s*[)\]}]", spot.seg.text[spot.span[1]:])
+    return paise and bool(re.fullmatch(r"\d{1,2}", run) and len(_digits(value)) > 4 or bracket and re.fullmatch(r"[0156]?65[17]?", run))
 
 
 def numbers(segs: Sequence[Seg]) -> frozenset[str]:

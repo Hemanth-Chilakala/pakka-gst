@@ -680,6 +680,16 @@ def _similar(field: str, want: str, spots: Sequence[Spot], segs: Sequence[Seg]) 
 
 
 def evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool = False) -> Evidence:
+    """See `_evidence`. A `Page` never changes, so it keeps the answers."""
+    if not isinstance(segs, Page):
+        return _evidence(field, value, segs, every)
+    key = ("evidence", field, value, every)
+    if key not in segs.memo:
+        segs.memo[key] = _evidence(field, value, segs, every)
+    return segs.memo[key]
+
+
+def _evidence(field: str, value: str | None, segs: Sequence[Seg], every: bool) -> Evidence:
     """Where one source shows `value`, how well the label fits, and which other values compete with it.
 
     `every`: count each value at a label of this kind as a competitor, also at a label that another one outranks."""

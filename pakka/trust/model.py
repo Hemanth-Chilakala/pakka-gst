@@ -419,6 +419,7 @@ class Policy:
     certificate: Certificate | None = None  # every test that was run, with its counts, bet and evidence
     task: str | None = None                 # "gst", "qa" or "receipts": what it was fitted on. None: hand-set weights, for any task
     gate: int = GATE_VERSION                # the version of the proof gate that made its rows
+    setup: dict | None = None               # how those rows were made: `pakka.pipeline.setup_of(config, engines)`. Another one is not what was certified
 
     def check(self, task: str) -> "Policy":
         """Refuse to decide about another task, with another gate, or about bills without proof: as a veto (GATE) or as a signal (SIGNAL)."""
@@ -441,8 +442,22 @@ class Policy:
             raise ValueError(f"unknown mode {mode!r}")
         if mode == SIGNAL or not by_signal(system):
             return self
-        note = f"{self.note}; proven values only" if self.note else "proven values only"
-        return replace(self, model=replace(self.model, system=replace(system, blocks=(*system.blocks, "proof"))), certified=False, certificate=None, note=note)
+        kept = replace(self, model=replace(self.model, system=replace(system, blocks=(*system.blocks, "proof"))))
+        return kept.uncertified("proven values only")
+
+    def uncertified(self, why: str) -> "Policy":
+        """The same decisions without the claim. Whatever differs from the measurement ends here, so that no wording says "certified" by mistake."""
+        note = "not certified" if self.certified else self.note
+        return replace(self, certified=False, certificate=None, note=f"{note}; {why}" if note else why)
+
+    def under(self, setup: dict) -> "Policy":
+        """This policy, used with this configuration. The certificate holds only for the configuration that its rows were made with."""
+        if self.setup == setup or not self.certified and self.setup is None:
+            return self
+        if self.setup is None:
+            return self.uncertified("it does not say which configuration it was measured with")
+        other = sorted(k for k in self.setup.keys() | setup.keys() if self.setup.get(k) != setup.get(k))
+        return self.uncertified(f"used with another configuration than the measured one ({', '.join(other)})")
 
     def trust(self, rows: Sequence[FieldRow]) -> np.ndarray:
         """Calibrated probability that each value is safe to export (0 when there is no value)."""
@@ -495,7 +510,7 @@ class Policy:
         return policy.check(task or policy.task or ("qa" if "proof_loose" in system.blocks else "gst"))
 
 
-def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[FieldRow] = (), *, uncertified: str = "empirical") -> Policy:
+def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[FieldRow] = (), *, uncertified: str = "empirical", setup: dict | None = None) -> Policy:
     """Fix the policy, given the calibrate rows.
 
     If nothing was certified, the threshold is the loosest candidate with at most `target` unsafe accepts among those
@@ -503,7 +518,7 @@ def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[Fiel
     split, not a tested claim. `uncertified="nothing"` accepts nothing instead.
 
     The rows also fit the two numbers behind the displayed probability. They cannot reorder fields or move the
-    threshold, so a certificate is unaffected."""
+    threshold, so a certificate is unaffected. `setup`: the configuration that made the rows; it travels with the policy."""
     rows = list(rows)
     threshold, note = cert.threshold, "certified"
     if threshold is None:
@@ -515,7 +530,7 @@ def freeze(model: TrustModel, plan: Plan, cert: Certificate, rows: Iterable[Fiel
                 if a.sum() and w.sum() <= plan.target * a.sum() + 1e-9:
                     threshold, note = t, "empirical, not certified"
                     break
-    policy = Policy(model, threshold, cert.passed, plan.target, note=note, plan=plan, certificate=cert, task=model.task or task_of(rows))
+    policy = Policy(model, threshold, cert.passed, plan.target, note=note, plan=plan, certificate=cert, task=model.task or task_of(rows), setup=setup)
     rows = [r for r in rows if answered(r, model.system)]
     if rows:
         s, y = model.score(rows), np.array([_safe(r, model.system) for r in rows], float)
