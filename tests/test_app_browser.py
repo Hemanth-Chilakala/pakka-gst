@@ -90,8 +90,14 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             assert page.locator("#real-demo-banner").is_visible()
             real_banner_en = page.locator("#real-demo-banner").inner_text()
             assert "Real Patram 1.5 output on synthetic development bills" in real_banner_en
-            assert "SIGNAL" in real_banner_en
-            assert "gate 8" in real_banner_en
+            strip = page.locator("#policy-strip")
+            assert "Main version, weights set on development bills" in strip.inner_text()
+            assert "SIGNAL" not in page.locator("body").inner_text()
+            assert "SIGNAL" in page.locator("#policy-note-text").get_attribute("title")
+            assert page.locator("#toggle-only-proven").is_disabled()
+            assert not page.locator("#toggle-only-proven").is_checked()
+            assert "these decisions are stored" in strip.inner_text()
+            handled = page.locator("#kpi-handled-ratio").inner_text()
             assert "Sample data, not model output" not in page.locator("body").inner_text()
             assert "Bills stay on this machine" in page.locator("body").inner_text()
             assert "guaranteed" not in page.locator("body").inner_text().lower()
@@ -152,9 +158,11 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
 
             # 3. Check injection bill (gb86b82fca13) -> Page Notice banner + Hindi switch (banner translates, reasons do NOT!)
             page.locator("#nav-inbox").click()
+            # Work done by a person is not counted as "handled without a look"
+            assert page.locator("#kpi-handled-ratio").inner_text() == handled
             page.locator("#bill-list-body tr", has_text="Vedarath Surgicals").click()
             page.wait_for_selector("#page-flags-banner:not([hidden])")
-            assert "Instruction-like text" in page.locator("#page-flags-banner").inner_text()
+            assert "reads like an instruction" in page.locator("#page-flags-banner").inner_text()
             bill_flag = page.evaluate("async () => (await fetch('/api/bills/gb86b82fca13')).json()")
             tot_field = next(f for f in bill_flag["fields"] if f["name"] == "total")
             reason_before = page.locator('[data-field-card="total"] .reason-list').inner_text()
@@ -164,6 +172,7 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             # Switch to Hindi
             page.locator("#lang-hi").click()
             assert "सिंथेटिक विकास बिलों पर असली Patram 1.5 आउटपुट" in page.locator("#real-demo-banner").inner_text()
+            assert "मुख्य संस्करण" in page.locator("#policy-strip").inner_text()
             assert "समीक्षा डेस्क" in page.locator("#nav-review").inner_text()
             assert "आपकी जांच आवश्यक" in page.locator("#group-review").inner_text()
             # Reasons MUST NOT be translated by the Hindi switch
@@ -290,7 +299,10 @@ def test_browser_static_export_site_works_standalone(tmp_path: Path):
             assert page.locator("#simulated-banner").is_hidden()
             assert page.locator("#real-demo-banner").is_visible()
             assert "Real Patram 1.5 output on synthetic development bills" in page.locator("#real-demo-banner").inner_text()
-            assert "SIGNAL" in page.locator("#real-demo-banner").inner_text()
+            assert "Main version" in page.locator("#policy-strip").inner_text()
+            assert page.locator("#toggle-only-proven").is_disabled()
+            assert not page.locator("#toggle-only-proven").is_checked()
+            assert "not yet available" not in (static_out / "app.js").read_text(encoding="utf-8")
             assert page.locator("#bill-list-body tr").count() == 12
 
             # Open bill in Review Desk and verify crop + keyboard action work offline
@@ -312,7 +324,7 @@ def test_browser_static_export_site_works_standalone(tmp_path: Path):
             browser.close()
 
 
-def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Path):
+def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Path, monkeypatch):
     """Verify not_a_purchase_bill & several_documents notices (no suggestion, manual confirm works),
     page_turned notice, one-line status & provenance, policy strip, 'not calibrated', OCR warning, and proven switch."""
     from pakka.types import RuleOutcome
@@ -380,29 +392,14 @@ def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Pa
     _mk_bill("turned_bill_1", ["page_turned_90"], with_adopted=True)
     rebuild_demo(res_dir, img_dir, demo_dir, simulated=False)
 
-    class _OneEngineRunner:
-        policy_note = "hand-set weights, not fitted or certified"
-        calibrated = False
-        calibration_note = "not calibrated"
-        ocr_engines = ["Tesseract"]
-        ocr_warning = "Running with one OCR engine (Tesseract only): RapidOCR models were not found."
-        only_proven = True
-        only_proven_connected = False
-        only_proven_note = "Accepting proven values only (proof gate active)."
+    import app.runner as runner_mod
+    from tests.test_app_backend import _frozen_policy
 
-        def set_only_proven(self, only_proven: bool):
-            from app.policy_adapter import select_policy_for_mode
-
-            sel = select_policy_for_mode(None, only_proven=only_proven)
-            self.only_proven = sel.only_proven
-            self.only_proven_connected = sel.connected
-            self.only_proven_note = sel.note
-            return sel
-
-        def run_bill(self, image, doc_id, on_progress=None):
-            raise AssertionError("not called")
-
-    app = create_app(mode="model", demo_dir=demo_dir, load_demo=True, runner=_OneEngineRunner())
+    monkeypatch.setattr(runner_mod, "_tesseract_problem", lambda: "")
+    monkeypatch.setattr(runner_mod, "_rapid_problem", lambda _dir: "RapidOCR models were not found.")
+    _frozen_policy(certified=True).save(tmp_path / "policy.json")
+    runner = runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path / "cache", policy_path=tmp_path / "policy.json")
+    app = create_app(mode="model", demo_dir=demo_dir, load_demo=True, runner=runner)
     with _LiveServer(app) as base_url, sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
@@ -413,18 +410,25 @@ def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Pa
 
             page.goto(base_url, wait_until="networkidle")
 
-            # Policy strip shows Not calibrated, single-engine OCR warning, and Only accept proven values switch
-            assert page.locator("#not-calibrated-pill").is_visible()
-            assert "Not calibrated" in page.locator("#not-calibrated-pill").inner_text()
-            assert page.locator("#ocr-warning-banner").is_visible()
-            assert "Tesseract only" in page.locator("#ocr-warning-banner").inner_text()
-            assert page.locator("#toggle-only-proven").is_checked()
+            # One OCR engine is missing: the page says that this is not the tested setup
+            assert "Set up differently" in page.locator("#version-state-pill").inner_text()
+            assert "one of two OCR engines" in page.locator("#ocr-warning-banner").inner_text()
 
-            # Toggle switch off -> honest mode note appears
+            # The switch starts off for a SIGNAL policy. Turned on, the page says what that means
+            toggle = page.locator("#toggle-only-proven")
+            assert not toggle.is_checked() and toggle.is_enabled()
+            assert page.locator("#only-proven-note").is_hidden()
             page.locator("label.proven-switch").click()
             page.wait_for_selector("#only-proven-note:not([hidden])")
-            assert not page.locator("#toggle-only-proven").is_checked()
-            assert "signal" in page.locator("#only-proven-note").inner_text().lower()
+            assert toggle.is_checked()
+            assert "not the main evaluated version" in page.locator("#only-proven-note").inner_text()
+            assert "Stricter version" in page.locator("#policy-note-text").inner_text()
+            page.locator("#lang-hi").click()
+            assert "मुख्य मूल्यांकित संस्करण नहीं" in page.locator("#only-proven-note").inner_text()
+            page.locator("#lang-en").click()
+            page.locator("label.proven-switch").click()
+            page.wait_for_selector("#only-proven-note", state="hidden")
+            assert "Main version" in page.locator("#policy-note-text").inner_text()
 
             # 1. Open credit_note_1 -> plain-language notice, NO suggestion box, S does nothing, manual Confirm works
             page.locator("#bill-list-body tr", has_text="credit_note_1").click()

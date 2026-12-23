@@ -78,19 +78,22 @@
       </div>
     </div>
 
-    <div id="policy-strip" class="policy-strip" role="region" aria-label="Policy and engine status">
+    <div id="policy-strip" class="policy-strip" role="region" aria-label="Version and engine status">
       <div class="policy-strip-inner">
         <div class="policy-strip-left">
-          <span class="policy-label" data-i18n="policy_label">Policy:</span>
+          <span class="policy-label" data-i18n="version_label">Version:</span>
           <span id="policy-note-text" class="policy-note-text">—</span>
-          <span id="not-calibrated-pill" class="status-pill pill-warn" hidden data-i18n="not_calibrated">Not calibrated</span>
+          <span id="version-state-pill" class="status-pill pill-warn" hidden></span>
           <span id="ocr-engines-pill" class="status-pill pill-abstain" hidden></span>
         </div>
-        <label class="proven-switch" for="toggle-only-proven">
-          <input type="checkbox" id="toggle-only-proven" class="proven-checkbox" role="switch" checked>
-          <span class="proven-track" aria-hidden="true"></span>
-          <span class="proven-label" data-i18n="only_proven_label">Only accept proven values</span>
-        </label>
+        <div class="proven-group">
+          <label class="proven-switch" id="proven-switch" for="toggle-only-proven" hidden>
+            <input type="checkbox" id="toggle-only-proven" class="proven-checkbox" role="switch" aria-describedby="only-proven-reason" disabled>
+            <span class="proven-track" aria-hidden="true"></span>
+            <span class="proven-label" data-i18n="only_proven_label">Only accept proven values</span>
+          </label>
+          <span id="only-proven-reason" class="proven-reason" hidden></span>
+        </div>
       </div>
       <div id="policy-alerts" class="policy-alerts" hidden>
         <div id="ocr-warning-banner" class="policy-alert policy-alert-warn" role="status" hidden></div>
@@ -111,7 +114,7 @@
                 <span class="kpi-value tabular" id="kpi-handled-ratio">0 / 0</span>
                 <span class="kpi-pct tabular" id="kpi-handled-pct">0%</span>
               </div>
-              <div class="kpi-sub" id="kpi-handled-sub">Accepted or not on bill. Review only what is flagged.</div>
+              <div class="kpi-sub" id="kpi-handled-sub">Accepted by Pakka or not found on the bill. Check only what is flagged.</div>
             </div>
 
             <div class="kpi-card">
@@ -147,7 +150,7 @@
               </div>
               <div class="upload-copy">
                 <div class="upload-title" id="upload-title" data-i18n="upload_title">Drop JPG, PNG, or PDF purchase bills here</div>
-                <div class="upload-sub" id="upload-sub" data-i18n="upload_sub">Bills stay on this machine. Processed one page at a time while you work.</div>
+                <div class="upload-sub" id="upload-sub" data-i18n="upload_sub">Bills stay on this machine. Pages are read one at a time while you work.</div>
               </div>
               <div class="upload-actions">
                 <input type="file" id="file-input" class="sr-only" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
@@ -282,7 +285,7 @@
                     </svg>
                     <div>
                       <strong data-i18n="all_clear_title">No open fields on this bill</strong>
-                      <p data-i18n="all_clear_sub">Every field is accepted by Pakka, absent on the bill, or checked by you.</p>
+                      <p data-i18n="all_clear_sub">Every field is accepted by Pakka, not found on the bill, or checked by you.</p>
                     </div>
                   </div>
                 </div>
@@ -303,7 +306,7 @@
                       <svg class="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                       </svg>
-                      <span data-i18n="group_abstain">Not on bill (Abstained)</span>
+                      <span data-i18n="group_abstain">Not found on bill</span>
                     </span>
                     <span class="group-count tabular" id="group-abstain-count">0</span>
                   </button>
@@ -345,7 +348,7 @@
             <div class="export-head-row">
               <div>
                 <h1 class="section-title" data-i18n="export_heading">Export checked bills</h1>
-                <p class="section-sub" data-i18n="export_sub">Every exported value includes a source column showing whether it was accepted by Pakka, confirmed by a person, or corrected by a person.</p>
+                <p class="section-sub" data-i18n="export_sub">Every row has a source column: accepted by Pakka, confirmed or corrected by a person, not on the bill, or not reviewed yet.</p>
               </div>
               <div class="export-actions">
                 <button type="button" id="btn-export-csv" class="btn btn-primary">
@@ -396,7 +399,7 @@
             <div class="ledger-header">
               <div>
                 <h2 class="section-title-sm" data-i18n="export_preview_title">Export row preview</h2>
-                <p class="section-sub" data-i18n="export_preview_sub">First 12 rows from your current selection with provenance source.</p>
+                <p class="section-sub" data-i18n="export_preview_sub">The first 12 rows of your selection, with their source.</p>
               </div>
             </div>
             <div class="bill-table-wrap">

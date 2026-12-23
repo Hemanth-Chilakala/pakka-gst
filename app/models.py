@@ -12,6 +12,8 @@ from typing import Any
 
 from pakka.types import GST_FIELDS, DocResult, FieldResult, RuleOutcome, Status
 
+from .policy_adapter import LABELS, stored_version
+
 VALID_ACTIONS = frozenset({"confirm", "correct", "not_on_bill", "reset"})
 VALID_STATUSES = frozenset({s.value for s in Status})
 
@@ -553,6 +555,7 @@ def summarize_bill(
         "error_message": error_message,
         "simulated": bool(doc.get("simulated", False)),
         "policy": doc.get("policy", ""),
+        "policy_label": LABELS.get(stored_version(doc).kind, ""),
         "flags": flags,
         "page_hold": page_hold,
         "image_width": image_width,
@@ -598,6 +601,8 @@ def build_export_payload(bills: list[dict[str, Any]]) -> dict[str, Any]:
                 "export_state": export_state,
                 "open_fields_count": b["counts"]["open_review"],
                 "flags": list(b["flags"]),
+                "version": b.get("policy_label", ""),
+                "version_technical": b.get("policy", ""),
                 "fields": fields_map,
             }
         )

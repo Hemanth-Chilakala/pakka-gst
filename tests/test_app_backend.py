@@ -116,11 +116,11 @@ def test_cli_defaults_to_localhost():
     assert args.demo is True
 
 
-def test_pipeline_runner_passes_real_today_to_config(monkeypatch):
+def test_pipeline_runner_passes_real_today_to_config(tmp_path: Path, monkeypatch):
     from datetime import date as real_date
 
     import app.runner as runner_mod
-    from pakka.pipeline import Config, REFERENCE_DATE
+    from pakka.pipeline import REFERENCE_DATE
 
     captured: dict[str, object] = {}
 
@@ -131,24 +131,15 @@ def test_pipeline_runner_passes_real_today_to_config(monkeypatch):
         def run(self, image, doc_id="document"):
             return _sample_doc_result(doc_id)
 
-    class _FakeDate:
-        @staticmethod
-        def today():
+    class _FakeDate(real_date):
+        @classmethod
+        def today(cls):
             return real_date(2027, 4, 15)
 
-    monkeypatch.setattr(runner_mod, "date", _FakeDate)
-
-    r = object.__new__(runner_mod.PipelineRunner)
-    r._reader = object()
-    r._witness = None
-    r._policy = None
+    r = runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path / "cache")
     r._pipeline_cls = _FakePipeline
-    r._config_cls = Config
-    r.policy_note = ""
-
-    doc = r.run_bill(Image.new("RGB", (64, 64), (255, 255, 255)), "live_date_check")
-    assert doc.doc_id == "live_date_check"
-    assert isinstance(captured["config"], Config)
+    monkeypatch.setattr(runner_mod, "date", _FakeDate)
+    assert r.run_bill(Image.new("RGB", (64, 64), (255, 255, 255)), "live_date_check").doc_id == "live_date_check"
     assert captured["config"].today == real_date(2027, 4, 15)
     assert captured["config"].today != REFERENCE_DATE
 
@@ -168,8 +159,10 @@ def test_demo_loads_12_real_patram_bills_and_sets_security_headers():
         assert data["mode"] == "demo"
         assert data["any_simulated"] is False
         assert data["real_demo_output"] is True
-        assert "SIGNAL" in data["policy_note"]
-        assert "gate 8" in data["policy_note"]
+        assert data["policy_kind"] == "main"
+        assert data["policy_note"].startswith("Main version, weights set on development bills")
+        assert "SIGNAL (gate 8" in data["policy_technical"]
+        assert all(b["policy_label"] == data["policy_note"] for b in data["bills"])
         assert len(data["bills"]) == 12
         assert all(b["simulated"] is False for b in data["bills"])
         # Injection bill has instruction_like_text flag; combined bill has several_documents page hold
@@ -305,6 +298,8 @@ def test_export_states_provenance_and_open_fields_guardrail():
         assert r_force.status_code == 200
         forced = r_force.json()
         assert forced["bills"][0]["export_state"] == "exported_with_open_fields"
+        assert forced["bills"][0]["version"].startswith("Main version")
+        assert "SIGNAL" in forced["bills"][0]["version_technical"]
         assert forced["bills"][0]["fields"]["sgst"]["source"] == "unreviewed"
         # Suggestion (982.14) was NOT applied automatically
         assert forced["bills"][0]["fields"]["sgst"]["value"] == "582.14"
@@ -483,13 +478,6 @@ def test_huge_pixel_photo_and_errors_give_clear_messages_without_traceback(tmp_p
     # 2. No GPU and no cached answer during live processing -> clean error message in bill state
     class _MissingCacheRunner:
         policy_note = "cache only"
-        calibrated = False
-        calibration_note = "not calibrated"
-        ocr_engines = ["Tesseract"]
-        ocr_warning = "Running with one OCR engine (Tesseract only)."
-        only_proven = True
-        only_proven_connected = False
-        only_proven_note = "Accepting proven values only."
 
         def run_bill(self, image, doc_id, on_progress=None):
             raise MissingGeneration("deadbeef12345678")
@@ -522,126 +510,242 @@ def test_huge_pixel_photo_and_errors_give_clear_messages_without_traceback(tmp_p
     assert "Traceback" not in err_text
 
 
-def test_dual_ocr_wiring_and_missing_rapid_notice(tmp_path: Path, monkeypatch):
-    import sys
-    import types
-
-    from app.runner import build_witnesses
-    from pakka.signals.download_rapid_models import MODELS
+def test_dual_ocr_wiring_and_missing_engine_notice(tmp_path: Path, monkeypatch):
+    import app.runner as runner_mod
     from pakka.signals.witness import TesseractWitness
     from pakka.signals.witness_rapid import RapidWitness
 
-    # Ensure rapidocr/onnxruntime look importable for this unit test
-    monkeypatch.setitem(sys.modules, "rapidocr", types.ModuleType("rapidocr"))
-    monkeypatch.setitem(sys.modules, "onnxruntime", types.ModuleType("onnxruntime"))
+    def build(tesseract: str, rapid: str):
+        monkeypatch.setattr(runner_mod, "_tesseract_problem", lambda: tesseract)
+        monkeypatch.setattr(runner_mod, "_rapid_problem", lambda _dir: rapid)
+        witnesses, running, warning = runner_mod.build_witnesses(tmp_path)
+        # Tesseract first, both always present, both on the folder that the evaluation fills
+        assert [type(w) for w in witnesses] == [TesseractWitness, RapidWitness]
+        assert {w.dir for w in witnesses} == {tmp_path / "witness"}
+        return running, warning
 
-    # 1. Missing Rapid models -> Tesseract only + explicit warning
-    empty_models = tmp_path / "no_models"
-    empty_models.mkdir()
-    w1, eng1, warn1 = build_witnesses(tmp_path / "cache1", rapid_model_dir=empty_models)
-    assert len(w1) == 1
-    assert isinstance(w1[0], TesseractWitness)
-    assert eng1 == ["Tesseract"]
-    assert "Tesseract only" in warn1
-    assert "download_rapid_models" in warn1
-
-    # 2. Rapid models present -> [TesseractWitness, RapidWitness] with Tesseract first
-    full_models = tmp_path / "models"
-    full_models.mkdir()
-    for spec in MODELS.values():
-        (full_models / spec.filename).write_bytes(b"stub")
-    w2, eng2, warn2 = build_witnesses(tmp_path / "cache2", rapid_model_dir=full_models)
-    assert len(w2) == 2
-    assert isinstance(w2[0], TesseractWitness)
-    assert isinstance(w2[1], RapidWitness)
-    assert eng2 == ["Tesseract", "RapidOCR"]
-    assert warn2 == ""
+    assert build("", "") == (["Tesseract", "RapidOCR"], "")
+    running, warning = build("", "no RapidOCR here.")
+    assert running == ["Tesseract"]
+    assert "one of two OCR engines" in warning and "no RapidOCR here." in warning
+    running, warning = build("no Tesseract here.", "")
+    assert running == ["RapidOCR"] and "no Tesseract here." in warning
+    assert "No OCR engine can run" in build("a", "b")[1]
 
 
-def test_frozen_plan_config_load_and_uncalibrated_fallback(tmp_path: Path):
+def test_missing_rapid_models_are_reported(tmp_path: Path):
+    from app.runner import _rapid_problem
+
+    assert "download_rapid_models" in _rapid_problem(tmp_path)
+
+
+def test_plan_settings_are_read_in_full_and_a_bad_plan_is_an_error(tmp_path: Path):
     from datetime import date
 
-    from app.runner import load_pipeline_config
+    from app.policy_adapter import load_plan
+    from app.runner import pipeline_config
     from pakka.pipeline import Config
 
-    # 1. Missing plan -> Config.live() + "not calibrated"
-    cfg_miss, cal_miss, note_miss = load_pipeline_config(tmp_path / "missing_plan.json")
-    assert isinstance(cfg_miss, Config)
-    assert cfg_miss.today == date.today()
-    assert cal_miss is False
-    assert note_miss == "not calibrated"
+    with pytest.raises(FileNotFoundError, match="plan not found"):
+        load_plan(tmp_path / "missing_plan.json")
+    bad = tmp_path / "bad_plan.json"
+    for text in ("{not valid json", "{}", "[]"):
+        bad.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match="not a Pakka evaluation plan"):
+            load_plan(bad)
 
-    # 2. Unreadable/corrupt plan -> Config.live() + "not calibrated"
-    bad_plan = tmp_path / "bad_plan.json"
-    bad_plan.write_text("{not valid json", encoding="utf-8")
-    cfg_bad, cal_bad, note_bad = load_pipeline_config(bad_plan)
-    assert cal_bad is False
-    assert note_bad == "not calibrated"
+    good = tmp_path / "good_plan.json"
+    body = {"settings": {"pipeline": {"doubt_belief": 0.91, "today": "2026-12-31"}}, "sets": {"gst": {"version": {"config": {"crop": False}}}}}
+    good.write_text(json.dumps(body), encoding="utf-8")
+    assert pipeline_config(load_plan(good)) == Config(crop=False, doubt_belief=0.91, today=date.today())
+    body["settings"]["pipeline"]["new_setting"] = 1
+    good.write_text(json.dumps(body), encoding="utf-8")
+    with pytest.raises(ValueError, match="new_setting"):
+        pipeline_config(load_plan(good))
 
-    # 3. Valid frozen plan -> uses frozen config values + today
-    good_plan = tmp_path / "good_plan.json"
-    good_plan.write_text(
-        json.dumps({"sets": {"gst": {"version": {"config": {"crop": False, "doubt_belief": 0.91}}}}}),
-        encoding="utf-8",
-    )
-    cfg_ok, cal_ok, note_ok = load_pipeline_config(good_plan)
-    assert cfg_ok.crop is False
-    assert cfg_ok.doubt_belief == 0.91
-    assert cfg_ok.today == date.today()
-    assert cal_ok is True
-    assert "frozen plan" in note_ok
+    # No plan: the settings that the policy itself was measured with
+    assert pipeline_config(None, {"adopt_crop": False, "engines": []}).adopt_crop is False
 
 
-def test_only_proven_policy_switch_adapter_and_endpoint():
-    from dataclasses import replace
+def test_app_uses_the_same_settings_as_the_evaluation():
+    from app.policy_adapter import load_plan
+    from app.runner import ocr_as_planned, pipeline_config
+    from evals import protocol
 
-    from app.policy_adapter import has_dual_policy_support, select_policy_for_mode
-    from pakka.trust.model import SYSTEMS, default_policy
+    plan, config = load_plan(), pipeline_config(load_plan())
+    assert config == protocol.pipeline_config()
+    assert config.crop and config.adopt_crop and config.turn and config.defend and config.lower_share == 0.35
+    assert ocr_as_planned(plan)
+    plan["settings"]["ocr"]["settings"]["rapid"]["page"] = "v0"
+    assert not ocr_as_planned(plan)
 
-    assert has_dual_policy_support() is True
 
-    # Explicit dual policies connect directly
-    sel_gate = select_policy_for_mode(None, only_proven=True, gate_policy="G", signal_policy="S")
-    assert sel_gate.connected is True and sel_gate.policy == "G"
-    sel_sig = select_policy_for_mode(None, only_proven=False, gate_policy="G", signal_policy="S")
-    assert sel_sig.connected is True and sel_sig.policy == "S"
+def _frozen_policy(threshold: int = 0, *, certified: bool = False, system: str = "ours"):
+    """A stand-in for results/policies/gst_ours.json: the weights and thresholds of the frozen plan, through the same `freeze` and
+    `save` as evals/run.py. The scored run adds only the certificate, the threshold that passed and the display probability."""
+    from app.policy_adapter import load_plan
+    from evals.systems import setup
+    from pakka.trust.model import Certificate, Plan, System, Trial, TrustModel, freeze
 
-    # Connected to pakka.trust.model Policy.with_mode(GATE / SIGNAL):
-    # 1. SIGNAL-fitted policy adds the 'proof' veto and drops certification in GATE mode.
-    base_gate = default_policy()
-    signal_sys = replace(SYSTEMS["ours"], blocks=tuple(b for b in SYSTEMS["ours"].blocks if b != "proof"))
-    signal_pol = replace(base_gate, model=replace(base_gate.model, system=signal_sys), certified=True, note="certified")
-    s_gate = select_policy_for_mode(signal_pol, only_proven=True)
-    assert s_gate.connected is True
-    assert "proof" in s_gate.policy.model.system.blocks
-    assert s_gate.policy.certified is False
-    assert "proven values only" in s_gate.policy.note
-    s_sig = select_policy_for_mode(signal_pol, only_proven=False)
-    assert s_sig.connected is True
-    assert "proof" not in s_sig.policy.model.system.blocks
-    assert s_sig.policy.certified is True
+    gst = load_plan()["sets"]["gst"]
+    e = gst["systems"][system]
+    model = TrustModel(System(system, tuple(e["signals"]), tuple(e["vetoes"]), e["stage"]), e["weights"], e["ridge"], frozenset({"fit-0000"}), "gst")
+    plan = Plan(**{k: tuple(v) if isinstance(v, list) else v for k, v in e.items() if k in Plan.__dataclass_fields__})
+    t = plan.thresholds[threshold]
+    trials = [Trial(t, 1.0, 100.0, 0.0, 4.0, 3.0, True, 0.01), Trial(plan.thresholds[-1], 1.0, 200.0, 50.0, float("-inf"), 3.0, False, 1.0)]
+    policy = freeze(model, plan, Certificate(plan.target, plan.alpha, 400, trials, t), [], setup=setup("gst", gst["version"]))
+    if not certified:
+        from dataclasses import replace
 
-    # 2. GATE-fitted policy keeps its 'proof' veto in both modes and states so clearly.
-    g_off = select_policy_for_mode(base_gate, only_proven=False)
-    assert g_off.connected is True
-    assert "proof" in g_off.policy.model.system.blocks
-    assert "fitted with the proof veto" in g_off.note
+        policy = replace(policy, certified=False, note="empirical, not certified", certificate=replace(policy.certificate, threshold=None))
+    return policy
 
-    # Endpoint toggles cleanly in app
-    app = create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)
+
+@pytest.fixture
+def both_engines(monkeypatch):
+    import app.runner as runner_mod
+
+    monkeypatch.setattr(runner_mod, "_tesseract_problem", lambda: "")
+    monkeypatch.setattr(runner_mod, "_rapid_problem", lambda _dir: "")
+
+
+def test_switch_starts_where_the_policy_stands_and_names_the_version(tmp_path: Path, both_engines, monkeypatch):
+    import app.runner as runner_mod
+    from pakka.trust.model import default_policy
+
+    def runner(policy, name):
+        policy.save(tmp_path / name)
+        return runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path / "cache", policy_path=tmp_path / name)
+
+    # SIGNAL: off at the start, can be turned on, and then it is neither certified nor called the main version
+    r = runner(_frozen_policy(certified=True), "signal.json")
+    app = create_app(mode="cache", runner=r, upload_dir=tmp_path / "up")
     with TestClient(app) as client:
-        st0 = client.get("/api/state").json()
-        assert st0["only_proven"] is True
-        assert st0["calibration_note"] == "not calibrated"
+        st = client.get("/api/state").json()
+        assert (st["only_proven"], st["only_proven_locked"], st["only_proven_available"]) == (False, False, True)
+        assert (st["policy_kind"], st["policy_state"], st["calibrated"]) == ("main", "certified", True)
+        assert "proof" not in r.selection.policy.model.system.blocks
+        on = client.post("/api/settings/policy", json={"only_proven": True}).json()
+        assert (on["only_proven"], on["policy_kind"], on["policy_state"], on["calibrated"]) == (True, "strict", "strict", False)
+        assert "not the main evaluated version" in on["only_proven_note"] and "from now on" in on["only_proven_note"]
+        assert "proof" in r.selection.policy.model.system.blocks
+        off = client.post("/api/settings/policy", json={"only_proven": False}).json()
+        assert off == {k: st[k] for k in off}
 
-        r_off = client.post("/api/settings/policy", json={"only_proven": False})
-        assert r_off.status_code == 200
-        assert r_off.json()["only_proven"] is False
+    # GATE: on, and it stays on
+    r = runner(_frozen_policy(certified=True, system="ours_gate"), "gate.json")
+    with TestClient(create_app(mode="cache", runner=r, upload_dir=tmp_path / "up2")) as client:
+        st = client.get("/api/state").json()
+        assert (st["only_proven"], st["only_proven_locked"], st["policy_kind"]) == (True, True, "gate")
+        assert client.post("/api/settings/policy", json={"only_proven": False}).status_code == 409
+        assert client.get("/api/state").json()["only_proven"] is True
+
+    assert runner(_frozen_policy(), "empirical.json").version.state == "not_confirmed"
+    assert runner(default_policy(), "hand.json").version.as_state()["policy_kind"] == "hand"
+    changed = _frozen_policy()
+    changed.model.weights[0] += 0.1
+    assert runner(changed, "custom.json").version.kind == "custom"
+
+    # A certified policy on a machine without the second OCR engine is not the tested version, and the page says so
+    monkeypatch.setattr(runner_mod, "_rapid_problem", lambda _dir: "gone.")
+    r = runner(_frozen_policy(certified=True), "signal.json")
+    assert (r.version.kind, r.version.state) == ("main", "changed")
+
+
+def test_demo_and_static_switch_is_locked_in_the_true_position(tmp_path: Path):
+    from app.policy_adapter import stored_state
+
+    with TestClient(create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)) as client:
+        st = client.get("/api/state").json()
+        assert client.post("/api/settings/policy", json={"only_proven": True}).status_code == 409
         assert client.get("/api/state").json()["only_proven"] is False
+    static = export_static(tmp_path / "site", DEFAULT_DEMO_DIR)
+    for s in (st, static):
+        assert (s["only_proven"], s["only_proven_available"], s["only_proven_locked"], s["only_proven_code"]) == (False, True, True, "stored")
 
-        r_on = client.post("/api/settings/policy", json={"only_proven": True})
-        assert r_on.status_code == 200
-        assert r_on.json()["only_proven"] is True
+    assert stored_state([{"meta": {"policy_kind": "gate", "policy_state": "certified"}}])["only_proven"] is True
+    assert stored_state([{"simulated": True}])["only_proven_available"] is False
+
+
+def test_cache_only_accepts_one_file_of_answers(tmp_path: Path, both_engines):
+    from app.runner import PipelineRunner
+
+    answers = tmp_path / "answers.jsonl"
+    answers.write_text("", encoding="utf-8")
+    assert PipelineRunner(cache_only=True, cache_dir=answers)._witnesses[0].dir == tmp_path / "witness"
+
+
+def test_remote_model_server_is_named(tmp_path: Path, monkeypatch):
+    import app.runner as runner_mod
+    import pakka.reader.http as http_mod
+
+    monkeypatch.setattr(http_mod, "HttpReader", lambda *a, **k: object())
+    tok = tmp_path / "tokenizer.json"
+    tok.write_text("{}", encoding="utf-8")
+    make = lambda url: runner_mod.PipelineRunner(server_url=url, tokenizer=tok, cache_dir=tmp_path / "cache")
+    assert make("http://127.0.0.1:8000").app_state()["remote_host"] == ""
+    assert make("http://gpu.example:8000").app_state()["remote_host"] == "gpu.example"
+
+
+REPO = Path(__file__).resolve().parent.parent
+RELEASED = REPO / "cache"
+DEMO_IMAGES = sorted((DEFAULT_DEMO_DIR / "images").glob("*.jpg"))
+
+
+@pytest.mark.skipif(not list(RELEASED.glob("*.jsonl*")), reason="the released answers are not in cache/")
+def test_app_decides_exactly_like_the_pipeline_on_the_same_answers(tmp_path: Path, both_engines):
+    """Upload the 12 development bills of the demo through the API and compare every field with a direct `Pipeline` run."""
+    from dataclasses import asdict
+
+    from app.runner import PipelineRunner
+    from evals import config as eval_config, ocr, protocol
+    from pakka.pipeline import Pipeline
+    from pakka.reader import ReplayReader
+    from pakka.trust import Policy
+
+    policy_path = tmp_path / "gst_ours.json"
+    _frozen_policy(-2).save(policy_path)
+    runner = PipelineRunner(cache_only=True, cache_dir=RELEASED, policy_path=policy_path, plan_path=REPO / "evals" / "frozen_plan.json")
+    for w in runner._witnesses:
+        w.live = False                                  # cached words only, and nothing new is written into cache/
+    direct = Pipeline(ReplayReader(RELEASED), ocr.witnesses("gst", RELEASED / "witness", live=False), Policy.load(policy_path, "gst"),
+                      protocol.pipeline_config(eval_config.PLAN))
+    assert runner._base_config == direct.config and runner.selection.policy == direct.policy
+
+    app = create_app(mode="cache", runner=runner, upload_dir=tmp_path / "up")
+    with TestClient(app) as client:
+        files = [("files", (p.name, p.read_bytes(), "image/jpeg")) for p in DEMO_IMAGES]
+        created = client.post("/api/bills/upload", files=files).json()["created"]
+        deadline = time.time() + 120
+        while client.get("/api/state").json()["queue_active"] and time.time() < deadline:
+            time.sleep(0.2)
+        seen = 0
+        for made, path in zip(created, DEMO_IMAGES, strict=True):
+            view = client.get(f"/api/bills/{made['bill_id']}").json()
+            assert view["processing_state"] == "done", view["error_message"]
+            with Image.open(path) as im:
+                doc = direct.run(im, made["bill_id"])
+            expected = doc_result_to_dict(doc)
+            shown = [{k: f[k] for k in e} for f, e in zip(view["fields"], expected["fields"], strict=True)]
+            assert shown == expected["fields"], path.name
+            assert (view["flags"], view["calls"], view["tokens"]) == (expected["flags"], expected["calls"], expected["tokens"])
+            assert view["policy_label"].startswith("Main version")
+            seen += len(shown)
+    assert seen == 144
+    assert asdict(runner.last_version)["kind"] == "main"
+
+
+@pytest.mark.skipif(not list(RELEASED.glob("*.jsonl*")), reason="the released answers are not in cache/")
+def test_one_command_rebuilds_the_demo_with_the_plain_label(tmp_path: Path, capsys):
+    from app.build_real_demo import main
+
+    _frozen_policy(certified=True).save(tmp_path / "gst_ours.json")
+    assert main(["--policy", str(tmp_path / "gst_ours.json"), "--out", str(tmp_path / "demo")]) == 0
+    out = capsys.readouterr().out
+    assert "Main version, weights set on development bills" in out and "WARNING" not in out
+    with TestClient(create_app(mode="demo", demo_dir=tmp_path / "demo")) as client:
+        st = client.get("/api/state").json()
+    assert (len(st["bills"]), st["policy_kind"], st["policy_state"], st["only_proven"]) == (12, "main", "certified", False)
 
 
 def test_one_line_status_and_provenance_for_adopted_and_reviewed_fields():

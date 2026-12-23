@@ -103,7 +103,10 @@ def create_app(
 
     @app.post("/api/settings/policy")
     async def update_policy_mode(body: PolicyModeRequest):
-        return store.set_only_proven(body.only_proven)
+        try:
+            return store.set_only_proven(body.only_proven)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/api/bills/{bill_id}")
     async def get_bill(bill_id: str):

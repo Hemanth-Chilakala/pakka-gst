@@ -1721,6 +1721,30 @@ kbd {
   color: var(--ink);
 }
 
+.proven-switch[hidden] {
+  display: none;
+}
+
+.proven-switch.is-locked {
+  cursor: not-allowed;
+}
+
+.proven-switch.is-locked .proven-track {
+  opacity: 0.5;
+}
+
+.proven-group {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+
+.proven-reason {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
 .proven-checkbox {
   position: absolute;
   opacity: 0;

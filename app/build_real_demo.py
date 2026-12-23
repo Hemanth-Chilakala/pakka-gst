@@ -1,7 +1,7 @@
 """Build app/demo/ from real Patram 1.5 cached output on 12 fit GST bills.
 
 Usage:
-    python -m app.build_real_demo --cache CACHE --policy SIGNAL.json --out app/demo
+    python -m app.build_real_demo --policy results/policies/gst_ours.json      # released answers in cache/, writes app/demo
 
 Runs the real Pakka Pipeline strictly from cached model and OCR outputs
 (ReplayReader + TesseractWitness(live=False) + RapidWitness(live=False);
@@ -11,6 +11,7 @@ falling back to sample data). Refuses any bill whose role/split is not "fit".
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -21,7 +22,7 @@ from typing import Any
 
 from PIL import Image
 
-from pakka.pipeline import Config, Pipeline, config_from
+from pakka.pipeline import Pipeline, config_from, setup_of
 from pakka.reader import ReplayReader
 from pakka.signals.witness import TesseractWitness
 from pakka.signals.witness_rapid import RapidWitness
@@ -29,6 +30,7 @@ from pakka.trust import Policy
 from pakka.trust.model import by_signal
 
 from .models import doc_result_to_dict, sanitize_display_name
+from .policy_adapter import LABELS, STATES, describe, load_plan
 from .rebuild_demo import rebuild_demo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -64,13 +66,6 @@ SHOWCASE_BILLS: list[str] = [
     # Honest failure case on a blurred bilingual bill: Pakka accepts one wrong invoice number (WH/3010/25-26 vs WH/8010/25-26).
     "g7c57d8e4596",
 ]
-
-
-def _policy_version_label(policy: Policy, config: Config) -> str:
-    mode_name = "SIGNAL" if by_signal(policy.model.system) else "GATE"
-    adopt_tag = "ADOPT" if getattr(config, "adopt_crop", False) else "NO-ADOPT"
-    status_tag = "certified" if policy.certified else (policy.note or "not certified")
-    return f"{mode_name} (gate {policy.gate}, {adopt_tag}, {status_tag})"
 
 
 def _resolve_images_root(explicit: Path | None, manifest_path: Path) -> Path:
@@ -185,8 +180,7 @@ def build_real_demo(
     img_root = _resolve_images_root(images_root, manifest_path)
 
     policy = Policy.load(policy_path, task="gst")
-    config = config_from(policy.setup) if getattr(policy, "setup", None) else Config(adopt_crop=True)
-    policy_label = _policy_version_label(policy, config)
+    config = config_from(policy.setup)
     mode_name = "SIGNAL" if by_signal(policy.model.system) else "GATE"
 
     reader = ReplayReader(cache_dir)
@@ -196,6 +190,7 @@ def build_real_demo(
         RapidWitness(witness_dir, live=False),
     ]
     pipeline = Pipeline(reader, witnesses, policy=policy, config=config)
+    version = describe(policy, setup=setup_of(config, witnesses), plan=load_plan())
 
     with tempfile.TemporaryDirectory(prefix="pakka_real_demo_") as tmp:
         tmp_path = Path(tmp)
@@ -207,6 +202,11 @@ def build_real_demo(
         for row in rows:
             doc_id = str(row["id"])
             img_src = img_root / row["image"]
+            if not img_src.is_file() and row.get("sha256"):
+                # The demo already holds the original files of its bills, so a rebuild needs no data folder.
+                kept = DEFAULT_OUT_DIR / "images" / img_src.name
+                if kept.is_file() and hashlib.sha256(kept.read_bytes()).hexdigest() == row["sha256"]:
+                    img_src = kept
             if not img_src.is_file():
                 raise FileNotFoundError(f"Fit bill image not found for {doc_id!r}: {img_src}")
 
@@ -218,14 +218,14 @@ def build_real_demo(
             doc_dict = doc_result_to_dict(
                 doc_result,
                 simulated=False,
-                policy_note=policy_label,
+                policy_note=version.technical,
                 meta={
                     "condition": str(row.get("condition", "")),
                     "family": str(row.get("family", "")),
-                    "policy_certified": bool(policy.certified),
+                    **version.as_meta(),
+                    "policy_certified": doc_result.certified,
                     "policy_gate": int(policy.gate),
                     "policy_mode": mode_name,
-                    "policy_version": policy_label,
                     "role": "fit",
                     "source": DEMO_SOURCE_TAG,
                 },
@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="python -m app.build_real_demo",
         description="Build app/demo/ from real cached Patram 1.5 outputs on 12 fit GST bills.",
     )
-    ap.add_argument("--cache", type=Path, required=True, help="Read-only cache directory containing Patram 1.5 and OCR answers")
+    ap.add_argument("--cache", type=Path, default=REPO_ROOT / "cache", help="Read-only cache directory containing Patram 1.5 and OCR answers")
     ap.add_argument("--policy", type=Path, required=True, help="Policy JSON file (e.g. SIGNAL.json or a frozen-plan policy)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT_DIR, help="Output demo folder (default: app/demo)")
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help="Fit GST manifest JSONL (must contain only role='fit' bills)")
@@ -264,7 +264,11 @@ def main(argv: list[str] | None = None) -> int:
         manifest_path=args.manifest,
         images_root=args.images_root,
     )
+    meta = json.loads((args.out / entries[0]["result"]).read_text(encoding="utf-8"))["meta"]
     print(f"Built {len(entries)} real Patram 1.5 demo bills in {args.out} (simulated=false)")
+    print(f"Version shown: {LABELS[meta['policy_kind']]}. {STATES[meta['policy_state']]}. [{meta['policy_version']}]")
+    if meta["policy_kind"] != "main":
+        print("WARNING: this policy is not the main version in evals/frozen_plan.json.")
     return 0
 
 

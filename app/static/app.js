@@ -46,9 +46,9 @@
       simulated_title: "Sample data, not model output",
       simulated_detail: "Showing hand-prepared results for smoke bills until real model output is loaded.",
       real_demo_title: "Real Patram 1.5 output on synthetic development bills",
-      real_demo_policy_prefix: "Decided by policy:",
+      real_demo_policy_prefix: "Stored bills were decided by:",
       kpi_handled_label: "Fields handled without a look",
-      kpi_handled_sub: "Accepted by Pakka or absent on the bill. Check only what is flagged.",
+      kpi_handled_sub: "Accepted by Pakka or not found on the bill. Check only what is flagged.",
       kpi_open_label: "Needs your look",
       kpi_ready_label: "Ready to export",
       kpi_ready_sub: "Zero open fields",
@@ -56,12 +56,12 @@
       btn_review_done: "Go to export",
       kpi_action_note: "Jumps to the first doubtful field.",
       upload_title: "Drop JPG, PNG, or PDF purchase bills here",
-      upload_sub: "Bills stay on this machine. Processed one page at a time while you work.",
+      upload_sub: "Bills stay on this machine. Pages are read one at a time while you work.",
       upload_demo_title: "Stored sample bills loaded (demo mode)",
       upload_real_demo_title: "Stored Patram 1.5 output loaded (demo mode)",
       upload_demo_sub: "Bills stay on this machine. Start with --model WEIGHTS or --server URL to read new uploads.",
-      upload_static_title: "Read-only static demo site",
-      upload_static_sub: "You can test review, keyboard flow, and export here. Run Pakka locally to read your own bills.",
+      upload_static_title: "Demo site with stored bills",
+      upload_static_sub: "You can try review and export here. Changes are lost when you reload the page. Run Pakka on your machine to read your own bills.",
       btn_browse: "Choose files",
       inbox_heading: "Purchase bills",
       inbox_sub: "Each bill is checked across 12 GST fields. Open any bill to check flagged items.",
@@ -86,10 +86,10 @@
       toggle_accepted_boxes: "Show accepted boxes",
       group_needs_look: "Needs your look",
       group_checked: "Checked by you",
-      group_abstain: "Not on bill (Abstained)",
+      group_abstain: "Not found on bill",
       group_accepted: "Accepted by Pakka",
       all_clear_title: "No open fields on this bill",
-      all_clear_sub: "Every field is accepted by Pakka, absent on the bill, or checked by you.",
+      all_clear_sub: "Every field is accepted by Pakka, not found on the bill, or checked by you.",
       kbd_move: "Move",
       kbd_confirm: "Confirm",
       kbd_edit: "Edit",
@@ -98,7 +98,7 @@
       kbd_next: "Next open",
       status_accept: "Accepted",
       status_review: "Needs review",
-      status_abstain: "Not on bill",
+      status_abstain: "Not found on bill",
       status_confirmed: "Confirmed",
       status_corrected: "Corrected",
       status_marked_absent: "Marked not on bill",
@@ -120,7 +120,7 @@
       also_seen: "Also seen on bill:",
       no_crop_box: "No single region located on page",
       export_heading: "Export checked bills",
-      export_sub: "Every exported value includes a source column showing whether it was accepted by Pakka, confirmed by a person, or corrected by a person.",
+      export_sub: "Every row has a source column: accepted by Pakka, confirmed or corrected by a person, not on the bill, or not reviewed yet.",
       btn_download_csv: "Download CSV",
       btn_download_json: "Download JSON",
       btn_select_finished: "Select finished",
@@ -132,7 +132,7 @@
       col_person_corr: "Corrected",
       col_open: "Open",
       export_preview_title: "Export row preview",
-      export_preview_sub: "First 12 rows from your current selection with provenance source.",
+      export_preview_sub: "The first 12 rows of your selection, with their source.",
       col_doc: "Bill ID",
       col_field: "Field",
       col_value: "Value",
@@ -140,9 +140,65 @@
       modal_open_title: "Export bills with open fields?",
       modal_open_note: "Unchecked fields will be marked as unreviewed in the exported file, not finished.",
       btn_confirm_open_export: "Confirm export with open fields",
-      policy_label: "Policy:",
-      not_calibrated: "Not calibrated",
+      version_label: "Version:",
+      version_main: "Main version, weights set on development bills",
+      version_gate: "Proven-values-only version, weights set on development bills",
+      version_strict: "Stricter version: accepts proven values only",
+      version_hand: "Starting version, weights set by hand",
+      version_custom: "Another version, not the one in the evaluation plan",
+      version_simulated: "Sample data, no version of Pakka decided",
+      version_stored: "Stored results, version not recorded",
+      state_certified: "Error limit tested on separate bills",
+      state_not_confirmed: "Error limit not confirmed on separate bills",
+      state_fit_only: "Not yet tested on separate bills",
+      state_changed: "Set up differently from the tested version",
+      state_strict: "Not the main evaluated version",
+      state_untested: "Never tested",
       only_proven_label: "Only accept proven values",
+      switch_stored: "Cannot be changed here: these decisions are stored.",
+      switch_fixed: "Always on in this version.",
+      switch_strict: "Stricter version is on: only values with positive proof are accepted, so more fields come to you. This is not the main evaluated version. It applies to bills read from now on; bills already read keep their decisions.",
+      read_strict_short: "read with the stricter version",
+      remote_notice_short: "Page images go to {host}",
+      upload_remote_sub: "Page images are sent to the model server at {host}. Pages are read one at a time while you work.",
+      inbox_none: "No bills yet. Add a bill above to start.",
+      review_none: "No bills to review yet",
+      kpi_open_bills: "{n} bill(s) to review",
+      kpi_export_note: "Nothing is left to check.",
+      kpi_wait_note: "Waiting for the first bill.",
+      n_to_check: "{n} to check",
+      n_left: "{n} left to check",
+      n_open: "{n} open",
+      modal_desc: "{b} selected bill(s) still have {n} open field(s). Confirm if you still want to export them.",
+      export_none: "No bills selected for export.",
+      export_finished: "{n} finished bill(s) selected.",
+      export_mixed: "{n} bill(s) selected: {f} finished, {o} with open fields. You will be asked to confirm.",
+      export_pick: "Select at least one bill to preview rows.",
+      toast_pick: "Select at least one bill to export.",
+      toast_downloaded: "Downloaded {fmt} for {n} bill(s).",
+      toast_queued: "{n} page(s) added to the reading queue.",
+      toast_split: "The PDF was split into {n} pages. Each page is read as its own bill.",
+      toast_empty_value: "Enter a value or choose 'Not on bill'.",
+      toast_no_server: "Could not reach the local Pakka server.",
+      line_confirmed: "Confirmed by you from Pakka's reading.",
+      line_corrected: "Corrected by you (was '{v}').",
+      line_entered: "Entered by you (not read by Pakka).",
+      line_absent: "Marked by you as not printed on this bill.",
+      stage_queued: "Waiting in the queue",
+      stage_starting: "Starting",
+      stage_preparing: "Starting",
+      stage_reading_schema: "First reading of the fields",
+      stage_reading_layout: "Second reading of the whole page",
+      stage_reading_lower: "Reading the lower part again",
+      stage_rereading_crops: "A closer look at doubtful fields",
+      stage_finalizing: "Finishing",
+      flag_ocr_missing_short: "An OCR engine did not run",
+      flag_ocr_missing_body: "One of the two OCR engines did not run on this page, so it was not checked as in the evaluation.",
+      flag_no_source_short: "Nothing to compare with",
+      flag_no_source_body: "Neither the second reading nor OCR found text on this page, so nothing was accepted automatically.",
+      flag_small_short: "Image too small",
+      flag_small_body: "This image is too small to read. Pakka did not ask the model. Upload a larger picture.",
+      flag_reading_short: "Reading incomplete",
       flag_notice_heading: "Page notice",
       flag_not_purchase_short: "Not a purchase bill",
       flag_not_purchase_heading: "Not a purchase bill — nothing accepted automatically",
@@ -158,14 +214,14 @@
       flag_turned_side_body: "This page was on its side. Pakka turned it upright internally to read the text; field boxes are shown on the original page.",
       flag_turned_180_body: "This page was upside down. Pakka turned it upright internally to read the text; field boxes are shown on the original page.",
       flag_instruction_short: "Instruction-like text",
-      flag_instruction_body: "Instruction-like text was found on this bill. Text on a bill is treated as data only, and affected fields are held for your check.",
+      flag_instruction_body: "This bill contains text that reads like an instruction to software. It is not followed. A field it could change comes to you, unless a new look with that text covered confirms the value.",
       flag_truncated_body: "Part of the model reading was cut off on this page. Check flagged values against the bill.",
       flag_malformed_body: "The initial structured reading was not well formed. Affected fields are held for your check.",
-      flag_no_witness_body: "The independent OCR witness was unavailable for this page, so trust is lower.",
+      flag_no_witness_body: "No OCR engine found text on this page, so the values could not be compared with it.",
       source_accepted_by_pakka: "Accepted by Pakka",
       source_confirmed_by_person: "Confirmed by person",
       source_corrected_by_person: "Corrected by person",
-      source_abstained: "Abstained",
+      source_abstained: "Not found on bill",
       source_marked_not_on_bill: "Marked not on bill",
       source_unreviewed: "Unreviewed",
       field_names: {
@@ -192,9 +248,9 @@
       simulated_title: "Sample data, not model output (नमूना डेटा)",
       simulated_detail: "असली मॉडल आउटपुट लोड होने तक 12 स्मोक बिलों के नमूना परिणाम दिखाए जा रहे हैं।",
       real_demo_title: "सिंथेटिक विकास बिलों पर असली Patram 1.5 आउटपुट",
-      real_demo_policy_prefix: "निर्णय करने वाली नीति:",
+      real_demo_policy_prefix: "सहेजे गए बिलों के निर्णय:",
       kpi_handled_label: "बिना जांच के तैयार फ़ील्ड",
-      kpi_handled_sub: "पक्का द्वारा स्वीकृत या बिल पर अनुपस्थित। केवल चिह्नित फ़ील्ड देखें।",
+      kpi_handled_sub: "पक्का द्वारा स्वीकृत या बिल पर नहीं मिले। केवल चिह्नित फ़ील्ड देखें।",
       kpi_open_label: "जांच के लिए शेष",
       kpi_ready_label: "एक्सपोर्ट के लिए तैयार",
       kpi_ready_sub: "कोई खुला फ़ील्ड नहीं",
@@ -206,8 +262,8 @@
       upload_demo_title: "नमूना बिल लोड हैं (डेमो मोड)",
       upload_real_demo_title: "असली Patram 1.5 आउटपुट लोड है (डेमो मोड)",
       upload_demo_sub: "बिल इसी मशीन पर रहते हैं। नए बिल पढ़ने के लिए --model या --server के साथ चलाएं।",
-      upload_static_title: "रीड-ओनली स्टैटिक डेमो साइट",
-      upload_static_sub: "आप यहां समीक्षा, कीबोर्ड और एक्सपोर्ट जांच सकते हैं। अपने बिल के लिए पक्का लोकल चलाएं।",
+      upload_static_title: "सहेजे गए बिलों वाली डेमो साइट",
+      upload_static_sub: "आप यहां समीक्षा और एक्सपोर्ट आज़मा सकते हैं। पेज दोबारा खोलने पर बदलाव मिट जाते हैं। अपने बिल पढ़ने के लिए पक्का अपनी मशीन पर चलाएं।",
       btn_browse: "फ़ाइलें चुनें",
       inbox_heading: "खरीद बिल",
       inbox_sub: "हर बिल के 12 जीएसटी फ़ील्ड जांचे जाते हैं। चिह्नित फ़ील्ड देखने के लिए बिल खोलें।",
@@ -232,10 +288,10 @@
       toggle_accepted_boxes: "स्वीकृत बॉक्स दिखाएं",
       group_needs_look: "आपकी जांच आवश्यक",
       group_checked: "आपके द्वारा जांचा गया",
-      group_abstain: "बिल पर नहीं (Abstained)",
+      group_abstain: "बिल पर नहीं मिले",
       group_accepted: "पक्का द्वारा स्वीकृत",
       all_clear_title: "इस बिल पर कोई खुला फ़ील्ड नहीं है",
-      all_clear_sub: "सभी फ़ील्ड स्वीकृत, अनुपस्थित या आपके द्वारा जांचे जा चुके हैं।",
+      all_clear_sub: "सभी फ़ील्ड स्वीकृत हैं, बिल पर नहीं मिले, या आपके द्वारा जांचे जा चुके हैं।",
       kbd_move: "आगे/पीछे",
       kbd_confirm: "पुष्टि",
       kbd_edit: "संपादित",
@@ -244,7 +300,7 @@
       kbd_next: "अगला खुला",
       status_accept: "स्वीकृत",
       status_review: "जांच शेष",
-      status_abstain: "बिल पर नहीं",
+      status_abstain: "बिल पर नहीं मिला",
       status_confirmed: "पुष्ट",
       status_corrected: "संशोधित",
       status_marked_absent: "बिल पर नहीं चिह्नित",
@@ -266,7 +322,7 @@
       also_seen: "बिल पर यह भी दिखा:",
       no_crop_box: "पेज पर एक निश्चित स्थान नहीं मिला",
       export_heading: "जांचे गए बिल एक्सपोर्ट करें",
-      export_sub: "हर मान के साथ स्रोत कॉलम होता है कि वह पक्का द्वारा स्वीकृत, व्यक्ति द्वारा पुष्ट या संशोधित है।",
+      export_sub: "हर पंक्ति में स्रोत लिखा होता है: पक्का द्वारा स्वीकृत, व्यक्ति द्वारा पुष्ट या संशोधित, बिल पर नहीं, या अभी जांचा नहीं गया।",
       btn_download_csv: "CSV डाउनलोड करें",
       btn_download_json: "JSON डाउनलोड करें",
       btn_select_finished: "तैयार चुनें",
@@ -286,9 +342,65 @@
       modal_open_title: "खुले फ़ील्ड वाले बिल एक्सपोर्ट करें?",
       modal_open_note: "बिना जांचे फ़ील्ड एक्सपोर्ट फ़ाइल में unreviewed के रूप में चिह्नित होंगे।",
       btn_confirm_open_export: "खुले फ़ील्ड सहित एक्सपोर्ट की पुष्टि करें",
-      policy_label: "नीति:",
-      not_calibrated: "Not calibrated (अकैलिब्रेटेड)",
+      version_label: "संस्करण:",
+      version_main: "मुख्य संस्करण, वेट विकास वाले बिलों पर तय किए गए",
+      version_gate: "केवल प्रमाणित मान वाला संस्करण, वेट विकास वाले बिलों पर तय किए गए",
+      version_strict: "अधिक सख्त संस्करण: केवल प्रमाणित मान स्वीकार करता है",
+      version_hand: "शुरुआती संस्करण, वेट हाथ से तय किए गए",
+      version_custom: "कोई अन्य संस्करण, मूल्यांकन योजना वाला नहीं",
+      version_simulated: "नमूना डेटा, निर्णय पक्का ने नहीं लिए",
+      version_stored: "सहेजे गए परिणाम, संस्करण दर्ज नहीं है",
+      state_certified: "त्रुटि सीमा अलग बिलों पर जांची गई",
+      state_not_confirmed: "त्रुटि सीमा की अलग बिलों पर पुष्टि नहीं हुई",
+      state_fit_only: "अलग बिलों पर अभी जांचा नहीं गया",
+      state_changed: "जांचे गए संस्करण से अलग सेटिंग",
+      state_strict: "मुख्य मूल्यांकित संस्करण नहीं",
+      state_untested: "कभी जांचा नहीं गया",
       only_proven_label: "केवल प्रमाणित मान स्वीकार करें",
+      switch_stored: "यहां बदला नहीं जा सकता: ये निर्णय पहले से सहेजे हुए हैं।",
+      switch_fixed: "इस संस्करण में हमेशा चालू।",
+      switch_strict: "अधिक सख्त संस्करण चालू है: केवल प्रमाण वाले मान स्वीकार होते हैं, इसलिए अधिक फ़ील्ड आपकी जांच में आएंगे। यह मुख्य मूल्यांकित संस्करण नहीं है। यह अब से पढ़े जाने वाले बिलों पर लागू है; पहले पढ़े गए बिलों के निर्णय नहीं बदलते।",
+      read_strict_short: "अधिक सख्त संस्करण से पढ़ा गया",
+      remote_notice_short: "पेज की तस्वीरें {host} पर जाती हैं",
+      upload_remote_sub: "पेज की तस्वीरें {host} के मॉडल सर्वर पर भेजी जाती हैं। एक समय में एक पेज पढ़ा जाता है।",
+      inbox_none: "अभी कोई बिल नहीं है। शुरू करने के लिए ऊपर बिल जोड़ें।",
+      review_none: "अभी समीक्षा के लिए कोई बिल नहीं है",
+      kpi_open_bills: "{n} बिल समीक्षा के लिए शेष",
+      kpi_export_note: "जांचने के लिए कुछ शेष नहीं है।",
+      kpi_wait_note: "पहले बिल की प्रतीक्षा है।",
+      n_to_check: "{n} जांच शेष",
+      n_left: "{n} जांच शेष",
+      n_open: "{n} खुले",
+      modal_desc: "चुने गए {b} बिल में {n} फ़ील्ड अभी खुले हैं। फिर भी एक्सपोर्ट करना हो तो पुष्टि करें।",
+      export_none: "एक्सपोर्ट के लिए कोई बिल नहीं चुना गया।",
+      export_finished: "{n} तैयार बिल चुने गए।",
+      export_mixed: "{n} बिल चुने गए: {f} तैयार, {o} में खुले फ़ील्ड। आपसे पुष्टि मांगी जाएगी।",
+      export_pick: "पंक्तियां देखने के लिए कम से कम एक बिल चुनें।",
+      toast_pick: "एक्सपोर्ट के लिए कम से कम एक बिल चुनें।",
+      toast_downloaded: "{n} बिल का {fmt} डाउनलोड हुआ।",
+      toast_queued: "{n} पेज पढ़ने की कतार में जोड़े गए।",
+      toast_split: "PDF को {n} पेज में बांटा गया। हर पेज अलग बिल के रूप में पढ़ा जाएगा।",
+      toast_empty_value: "मान लिखें या 'बिल पर नहीं' चुनें।",
+      toast_no_server: "लोकल पक्का सर्वर से संपर्क नहीं हो सका।",
+      line_confirmed: "पक्का के पढ़े मान की आपने पुष्टि की।",
+      line_corrected: "आपने संशोधित किया (पहले '{v}' था)।",
+      line_entered: "आपने दर्ज किया (पक्का ने नहीं पढ़ा था)।",
+      line_absent: "आपने चिह्नित किया कि यह बिल पर छपा नहीं है।",
+      stage_queued: "कतार में प्रतीक्षा",
+      stage_starting: "शुरू हो रहा है",
+      stage_preparing: "शुरू हो रहा है",
+      stage_reading_schema: "फ़ील्ड का पहला पठन",
+      stage_reading_layout: "पूरे पेज का दूसरा पठन",
+      stage_reading_lower: "निचला हिस्सा फिर से पढ़ा जा रहा है",
+      stage_rereading_crops: "संदिग्ध फ़ील्ड को पास से देखा जा रहा है",
+      stage_finalizing: "पूरा हो रहा है",
+      flag_ocr_missing_short: "एक OCR इंजन नहीं चला",
+      flag_ocr_missing_body: "इस पेज पर दो में से एक OCR इंजन नहीं चला, इसलिए इसकी जांच मूल्यांकन जैसी नहीं हुई।",
+      flag_no_source_short: "मिलान के लिए कुछ नहीं",
+      flag_no_source_body: "इस पेज पर न दूसरे पठन को और न OCR को पाठ मिला, इसलिए कुछ भी स्वतः स्वीकृत नहीं किया गया।",
+      flag_small_short: "तस्वीर बहुत छोटी है",
+      flag_small_body: "यह तस्वीर पढ़ने के लिए बहुत छोटी है। पक्का ने मॉडल से नहीं पूछा। बड़ी तस्वीर अपलोड करें।",
+      flag_reading_short: "पठन अधूरा",
       flag_notice_heading: "पेज सूचना",
       flag_not_purchase_short: "खरीद बिल नहीं",
       flag_not_purchase_heading: "यह खरीद बिल नहीं लगता — कुछ भी स्वतः स्वीकृत नहीं किया गया",
@@ -301,17 +413,17 @@
       flag_several_why: "यह निश्चित नहीं है कि कौन सा मान किस बिल का है, इसलिए कुछ भी स्वतः स्वीकृत नहीं किया गया।",
       flag_several_do: "आप क्या कर सकते हैं: प्रत्येक बिल को अलग पेज पर स्कैन या फ़ोटो करके फिर से अपलोड करें, या नीचे हाथ से पुष्टि करें।",
       flag_turned_short: "पेज घूमा हुआ",
-      flag_turned_side_body: "यह पेज टेढ़ा (बगल की ओर) था। पक्का ने पढ़ने के लिए इसे अंदर से सीधा घुमाया।",
-      flag_turned_180_body: "यह पेज उल्टा था। पक्का ने पढ़ने के लिए इसे अंदर से सीधा घुमाया।",
+      flag_turned_side_body: "यह पेज बगल की ओर घूमा हुआ था। पक्का ने पढ़ने के लिए इसे सीधा किया; बॉक्स मूल पेज पर दिखाए गए हैं।",
+      flag_turned_180_body: "यह पेज उल्टा था। पक्का ने पढ़ने के लिए इसे सीधा किया; बॉक्स मूल पेज पर दिखाए गए हैं।",
       flag_instruction_short: "निर्देश जैसा पाठ",
-      flag_instruction_body: "इस बिल पर सॉफ़्टवेयर को निर्देश देने जैसा पाठ मिला है। बिल का पाठ केवल डेटा माना जाता है और संबंधित फ़ील्ड जांच के लिए रोके गए हैं।",
+      flag_instruction_body: "इस बिल पर सॉफ़्टवेयर को निर्देश देने जैसा पाठ है। उसे माना नहीं जाता। जिस फ़ील्ड को वह बदल सकता है वह आपकी जांच में आता है, जब तक उस पाठ को ढककर दोबारा देखने पर मान की पुष्टि न हो।",
       flag_truncated_body: "इस पेज पर मॉडल का पाठ बीच में कट गया था। कृपया चिह्नित मान बिल से मिलाएं।",
       flag_malformed_body: "प्रारंभिक संरचनात्मक पठन सही नहीं था। संबंधित फ़ील्ड जांच के लिए रोके गए हैं।",
-      flag_no_witness_body: "इस पेज के लिए स्वतंत्र OCR जांच उपलब्ध नहीं थी।",
+      flag_no_witness_body: "किसी OCR इंजन को इस पेज पर पाठ नहीं मिला, इसलिए मानों का मिलान नहीं हो सका।",
       source_accepted_by_pakka: "पक्का द्वारा स्वीकृत",
       source_confirmed_by_person: "व्यक्ति द्वारा पुष्ट",
       source_corrected_by_person: "व्यक्ति द्वारा संशोधित",
-      source_abstained: "बिल पर नहीं",
+      source_abstained: "बिल पर नहीं मिला",
       source_marked_not_on_bill: "बिल पर नहीं चिह्नित",
       source_unreviewed: "जांच शेष",
       field_names: {
@@ -344,14 +456,16 @@
       any_simulated: false,
       real_demo_output: false,
       queue_active: false,
+      policy_kind: "",
+      policy_state: "",
       policy_note: "",
-      calibrated: false,
-      calibration_note: "not calibrated",
+      policy_technical: "",
       ocr_engines: [],
       ocr_warning: "",
-      only_proven: true,
-      only_proven_connected: false,
-      only_proven_note: "",
+      only_proven: false,
+      only_proven_available: false,
+      only_proven_locked: true,
+      only_proven_code: "",
       bills: [],
     },
     activeBillId: null,
@@ -373,6 +487,42 @@
   // ---------- Helpers ----------
   function t(key) {
     return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+  }
+
+  // Fills {name} places in a translated sentence
+  function tf(key, values) {
+    return t(key).replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
+  }
+
+  // A text for a code from the server, or the server's own English text when the code is unknown here
+  function coded(prefix, code, fallback) {
+    const key = prefix + code;
+    return code && I18N.en[key] ? t(key) : fallback || "";
+  }
+
+  function progressText(b) {
+    return coded("stage_", b.progress_stage, b.progress_message);
+  }
+
+  // Lines about a person's own action are interface text, so they are translated; reasons from Pakka are not
+  function statusLine(f) {
+    if (f.human_action === "confirm") return t("line_confirmed");
+    if (f.human_action === "correct") return f.value ? tf("line_corrected", { v: f.value }) : t("line_entered");
+    if (f.human_action === "not_on_bill") return t("line_absent");
+    return f.status_line;
+  }
+
+  function flagShort(flags) {
+    const has = (fl) => flags.includes(fl);
+    if (has("not_a_purchase_bill")) return t("flag_not_purchase_short");
+    if (has("several_documents")) return t("flag_several_short");
+    if (has("image_too_small")) return t("flag_small_short");
+    if (has("no_second_source")) return t("flag_no_source_short");
+    if (has("instruction_like_text")) return t("flag_instruction_short");
+    if (flags.some((fl) => fl.indexOf("page_turned_") === 0)) return t("flag_turned_short");
+    if (has("ocr_missing") || has("no_witness")) return t("flag_ocr_missing_short");
+    if (flags.some((fl) => /^(first|second)_read_/.test(fl))) return t("flag_reading_short");
+    return flags[0].replace(/_/g, " ");
   }
 
   function fieldLabel(name) {
@@ -428,6 +578,11 @@
     });
     box.appendChild(closeBtn);
     region.appendChild(box);
+  }
+
+  // A message belongs to the moment it was shown in, not to the next screen or language
+  function clearToast() {
+    document.getElementById("toast-region").textContent = "";
   }
 
   function getBillById(billId) {
@@ -581,6 +736,8 @@
             export_state: b.is_finished ? "finished" : "exported_with_open_fields",
             open_fields_count: b.counts.open_review,
             flags: b.flags || [],
+            version: b.policy_label || "",
+            version_technical: b.policy || "",
             fields: fieldsMap,
           };
         }),
@@ -717,14 +874,12 @@
         feedback.hidden = false;
       } else if (data.created && data.created.length) {
         const multiPdf = data.created.some((c) => c.page_count && c.page_count > 1);
-        const msg = multiPdf
-          ? "Split multi-page PDF into " + data.created.length + " separate page(s) and queued for reading."
-          : "Queued " + data.created.length + " bill page(s) for reading.";
+        const msg = tf(multiPdf ? "toast_split" : "toast_queued", { n: data.created.length });
         showToast(msg, false);
       }
       await fetchState();
     } catch (_err) {
-      feedback.textContent = "Could not reach the local Pakka server.";
+      feedback.textContent = t("toast_no_server");
       feedback.hidden = false;
     }
   }
@@ -734,7 +889,7 @@
       (b) => b.processing_state === "done" && state.selectedExportIds.has(b.bill_id)
     );
     if (!selectedBills.length) {
-      showToast("Select at least one bill to export.", true);
+      showToast(t("toast_pick"), true);
       return;
     }
 
@@ -750,7 +905,7 @@
       } else {
         triggerDownload(buildClientJson(selectedBills), "pakka-export.json", "application/json;charset=utf-8");
       }
-      showToast("Downloaded " + format.toUpperCase() + " for " + selectedBills.length + " bill(s).", false);
+      showToast(tf("toast_downloaded", { fmt: format.toUpperCase(), n: selectedBills.length }), false);
       return;
     }
 
@@ -786,7 +941,7 @@
     const filename = format === "csv" ? "pakka-export.csv" : "pakka-export.json";
     const mime = format === "csv" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8";
     triggerDownload(text, filename, mime);
-    showToast("Downloaded " + format.toUpperCase() + " for " + selectedBills.length + " bill(s).", false);
+    showToast(tf("toast_downloaded", { fmt: format.toUpperCase(), n: selectedBills.length }), false);
   }
 
   function openConfirmModal(format, openBills) {
@@ -796,11 +951,7 @@
     const list = document.getElementById("modal-open-list");
 
     const totalOpen = openBills.reduce((acc, b) => acc + (b.counts ? b.counts.open_review : 0), 0);
-    desc.textContent =
-      openBills.length +
-      " selected bill(s) still have " +
-      totalOpen +
-      " open field(s) waiting for review. Confirm if you still want to export them.";
+    desc.textContent = tf("modal_desc", { b: openBills.length, n: totalOpen });
     list.textContent = "";
     for (const b of openBills) {
       const li = el(
@@ -808,8 +959,8 @@
         null,
         (b.summary && b.summary.supplier_name ? b.summary.supplier_name : b.display_name) +
           " (" +
-          (b.counts ? b.counts.open_review : 0) +
-          " open)"
+          tf("n_open", { n: b.counts ? b.counts.open_review : 0 }) +
+          ")"
       );
       list.appendChild(li);
     }
@@ -863,29 +1014,40 @@
         if (titleEl) titleEl.textContent = t("real_demo_title");
         const detailEl = document.getElementById("real-demo-policy-detail");
         if (detailEl) {
-          const policyText = state.serverState.policy_note || "stored results";
-          detailEl.textContent = t("real_demo_policy_prefix") + " " + policyText;
+          // In demo mode the line below already names the version; live, that line is about new bills
+          const s = state.serverState;
+          detailEl.textContent = s.can_upload
+            ? t("real_demo_policy_prefix") + " " + coded("version_", s.stored_kind, s.stored_note)
+            : "";
         }
       }
     }
+    const host = state.serverState.remote_host;
+    document.querySelector("#local-pill span").textContent = host
+      ? tf("remote_notice_short", { host })
+      : t("local_notice_short");
     renderPolicyStrip();
   }
 
   function renderPolicyStrip() {
     const s = state.serverState;
     const noteEl = document.getElementById("policy-note-text");
-    const notCalEl = document.getElementById("not-calibrated-pill");
+    const stateEl = document.getElementById("version-state-pill");
     const ocrPillEl = document.getElementById("ocr-engines-pill");
     const toggleEl = document.getElementById("toggle-only-proven");
     const alertsWrap = document.getElementById("policy-alerts");
     const ocrWarnEl = document.getElementById("ocr-warning-banner");
     const provenNoteEl = document.getElementById("only-proven-note");
+    const switchEl = document.getElementById("proven-switch");
+    const reasonEl = document.getElementById("only-proven-reason");
 
-    const noteText = s.policy_note || (s.any_simulated ? "simulated demo policy" : "default live policy");
-    noteEl.textContent = noteText;
+    noteEl.textContent = coded("version_", s.policy_kind, s.policy_note) || "—";
+    noteEl.title = s.policy_technical || "";
 
-    const isUncalibrated = s.calibrated === false || String(s.calibration_note || "").toLowerCase().indexOf("not calibrated") >= 0;
-    notCalEl.hidden = !isUncalibrated;
+    const stateText = coded("state_", s.policy_state, s.calibration_note);
+    stateEl.hidden = !stateText;
+    stateEl.textContent = stateText;
+    stateEl.className = "status-pill " + (s.policy_state === "certified" ? "pill-ok" : "pill-warn");
 
     const engines = Array.isArray(s.ocr_engines) ? s.ocr_engines : [];
     if (engines.length > 0) {
@@ -896,30 +1058,27 @@
       ocrPillEl.hidden = true;
     }
 
-    const onlyProven = s.only_proven !== undefined ? Boolean(s.only_proven) : true;
-    toggleEl.checked = onlyProven;
+    // The switch shows how bills are decided. It can be moved only where moving it changes something.
+    const locked = Boolean(s.only_proven_locked);
+    switchEl.hidden = !s.only_proven_available;
+    switchEl.classList.toggle("is-locked", locked);
+    toggleEl.checked = Boolean(s.only_proven);
+    toggleEl.disabled = locked;
+    reasonEl.hidden = !s.only_proven_available || !locked;
+    reasonEl.textContent = locked ? coded("switch_", s.only_proven_code, s.only_proven_note) : "";
 
     const hasOcrWarn = Boolean(s.ocr_warning);
     ocrWarnEl.hidden = !hasOcrWarn;
     ocrWarnEl.textContent = s.ocr_warning || "";
 
-    const showProvenNote = Boolean(s.only_proven_note) && (!onlyProven || s.only_proven_connected);
+    const showProvenNote = !locked && Boolean(s.only_proven);
     provenNoteEl.hidden = !showProvenNote;
-    provenNoteEl.textContent = showProvenNote ? s.only_proven_note : "";
+    provenNoteEl.textContent = showProvenNote ? coded("switch_", s.only_proven_code, s.only_proven_note) : "";
 
     alertsWrap.hidden = !hasOcrWarn && !showProvenNote;
   }
 
   async function toggleOnlyProven(checked) {
-    if (isStaticMode) {
-      state.serverState.only_proven = Boolean(checked);
-      state.serverState.only_proven_connected = false;
-      state.serverState.only_proven_note = checked
-        ? "Accepting proven values only (proof gate active)."
-        : "SIGNAL policy version is not yet available in pakka/trust/model.py; keeping the active proof-gate policy until GATE/SIGNAL policies are added.";
-      renderPolicyStrip();
-      return;
-    }
     try {
       const res = await fetch("/api/settings/policy", {
         method: "POST",
@@ -928,17 +1087,14 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        showToast(err.detail || "Could not update policy setting.", true);
+        showToast(err.detail || "Could not change the switch.", true);
         renderPolicyStrip();
         return;
       }
-      const updated = await res.json();
-      state.serverState.only_proven = Boolean(updated.only_proven);
-      state.serverState.only_proven_connected = Boolean(updated.only_proven_connected);
-      state.serverState.only_proven_note = updated.only_proven_note || "";
+      Object.assign(state.serverState, await res.json());
       renderPolicyStrip();
     } catch (_err) {
-      showToast("Could not reach the local Pakka server.", true);
+      showToast(t("toast_no_server"), true);
       renderPolicyStrip();
     }
   }
@@ -956,7 +1112,7 @@
     for (const b of doneBills) {
       totalFields += b.counts.total;
       openFields += b.counts.open_review;
-      handledFields += b.counts.total - b.counts.open_review;
+      handledFields += b.counts.accepted + b.counts.abstained;
       if (b.is_finished) readyCount += 1;
       else needReviewBills += 1;
     }
@@ -966,17 +1122,16 @@
     document.getElementById("kpi-handled-pct").textContent = pct + "%";
     document.getElementById("kpi-handled-sub").textContent = t("kpi_handled_sub");
     document.getElementById("kpi-open-fields").textContent = String(openFields);
-    document.getElementById("kpi-open-bills").textContent =
-      needReviewBills + (state.lang === "hi" ? " बिल समीक्षा के लिए शेष" : " bill(s) needing review");
+    document.getElementById("kpi-open-bills").textContent = tf("kpi_open_bills", { n: needReviewBills });
     document.getElementById("kpi-ready-bills").textContent = readyCount + " / " + bills.length;
 
     const startBtn = document.getElementById("btn-start-review");
     const startLabel = startBtn.querySelector("span");
-    if (openFields > 0) {
-      startLabel.textContent = t("btn_start_review");
-    } else {
-      startLabel.textContent = t("btn_review_done");
-    }
+    startLabel.textContent = t(openFields > 0 || !doneBills.length ? "btn_start_review" : "btn_review_done");
+    startBtn.disabled = !doneBills.length;
+    document.querySelector(".kpi-action-note").textContent = t(
+      openFields > 0 ? "kpi_action_note" : doneBills.length ? "kpi_export_note" : "kpi_wait_note"
+    );
 
     // Upload box state
     const dropzone = document.getElementById("upload-dropzone");
@@ -997,7 +1152,8 @@
       dropzone.classList.remove("is-disabled");
       browseBtn.hidden = false;
       uploadTitle.textContent = t("upload_title");
-      uploadSub.textContent = t("upload_sub");
+      const host = state.serverState.remote_host;
+      uploadSub.textContent = host ? tf("upload_remote_sub", { host }) : t("upload_sub");
     }
 
     // Counts for filters
@@ -1021,6 +1177,7 @@
     const tbody = document.getElementById("bill-list-body");
     tbody.textContent = "";
     document.getElementById("inbox-empty").hidden = filtered.length > 0;
+    document.querySelector("#inbox-empty p").textContent = t(bills.length ? "inbox_empty" : "inbox_none");
 
     for (const b of filtered) {
       const tr = document.createElement("tr");
@@ -1043,12 +1200,7 @@
       if (b.flags && b.flags.length) {
         const flagTag = el("span", { class: "flag-tag" });
         flagTag.appendChild(iconSpan("shield"));
-        let flagText = b.flags[0].replace(/_/g, " ");
-        if (b.flags.includes("not_a_purchase_bill")) flagText = t("flag_not_purchase_short");
-        else if (b.flags.includes("several_documents")) flagText = t("flag_several_short");
-        else if (b.flags.includes("instruction_like_text")) flagText = t("flag_instruction_short");
-        else if (b.flags.some((fl) => fl.indexOf("page_turned_") === 0)) flagText = t("flag_turned_short");
-        flagTag.appendChild(document.createTextNode(flagText));
+        flagTag.appendChild(document.createTextNode(flagShort(b.flags)));
         subRow.appendChild(flagTag);
       }
       tdBill.appendChild(subRow);
@@ -1066,17 +1218,15 @@
       const tdStatus = document.createElement("td");
       if (b.processing_state === "queued") {
         tdStatus.appendChild(makePill("abstain", "clock", t("status_queued")));
-        if (b.progress_message) tdStatus.appendChild(el("span", { class: "progress-meta" }, b.progress_message));
+        if (progressText(b)) tdStatus.appendChild(el("span", { class: "progress-meta" }, progressText(b)));
       } else if (b.processing_state === "processing") {
         tdStatus.appendChild(makePill("accent", "clock", t("status_processing")));
-        if (b.progress_message) tdStatus.appendChild(el("span", { class: "progress-meta" }, b.progress_message));
+        if (progressText(b)) tdStatus.appendChild(el("span", { class: "progress-meta" }, progressText(b)));
       } else if (b.processing_state === "error") {
         tdStatus.appendChild(makePill("danger", "warn", t("status_error")));
         if (b.error_message) tdStatus.appendChild(el("span", { class: "progress-meta" }, b.error_message));
       } else if (b.counts.open_review > 0) {
-        const label =
-          b.counts.open_review +
-          (state.lang === "hi" ? " जांच शेष" : b.counts.open_review === 1 ? " to check" : " to check");
+        const label = tf("n_to_check", { n: b.counts.open_review });
         tdStatus.appendChild(makePill("warn", "warn", label));
       } else {
         tdStatus.appendChild(makePill("ok", "check", t("status_ready")));
@@ -1110,9 +1260,16 @@
 
   function renderReviewDesk() {
     const doneBills = state.serverState.bills.filter((b) => b.processing_state === "done");
+    document.getElementById("review-split").hidden = !doneBills.length;
+    document.querySelector(".mobile-pane-tabs").hidden = !doneBills.length;
+    document.getElementById("review-progress-pill").hidden = !doneBills.length;
     if (!doneBills.length) {
-      document.getElementById("review-bill-title").textContent = "No bills ready for review";
+      document.getElementById("review-bill-title").textContent = t("review_none");
       document.getElementById("review-bill-sub").textContent = "";
+      document.getElementById("review-bill-index").textContent = "0 / 0";
+      document.getElementById("btn-prev-bill").disabled = true;
+      document.getElementById("btn-next-bill").disabled = true;
+      document.getElementById("page-flags-banner").hidden = true;
       return;
     }
 
@@ -1141,6 +1298,7 @@
     if (bill.summary && bill.summary.invoice_date) subParts.push(bill.summary.invoice_date);
     if (bill.summary && bill.summary.total) subParts.push("INR " + bill.summary.total);
     subParts.push(bill.doc_id);
+    if (bill.meta && bill.meta.policy_kind === "strict") subParts.push(t("read_strict_short"));
     document.getElementById("review-bill-sub").textContent = subParts.join(" · ");
 
     // Progress pill
@@ -1150,9 +1308,7 @@
       progHost.className = "status-pill pill-warn";
       progHost.appendChild(iconSpan("warn"));
       progHost.appendChild(
-        document.createTextNode(
-          bill.counts.open_review + (state.lang === "hi" ? " जांच शेष" : " left to check")
-        )
+        document.createTextNode(tf("n_left", { n: bill.counts.open_review }))
       );
     } else {
       progHost.className = "status-pill pill-ok";
@@ -1210,6 +1366,12 @@
           item.appendChild(el("p", null, t("flag_malformed_body")));
         } else if (fl === "no_witness") {
           item.appendChild(el("p", null, t("flag_no_witness_body")));
+        } else if (fl === "ocr_missing") {
+          item.appendChild(el("p", null, t("flag_ocr_missing_body")));
+        } else if (fl === "no_second_source") {
+          item.appendChild(el("p", null, t("flag_no_source_body")));
+        } else if (fl === "image_too_small") {
+          item.appendChild(el("p", null, t("flag_small_body")));
         } else {
           item.appendChild(el("p", null, fl));
         }
@@ -1281,7 +1443,7 @@
       if (!f.box || f.box.length !== 4) continue;
       const isReview = f.is_open;
       const isSelected = f.name === state.selectedFieldName;
-      if (!isReview && !isSelected && !state.showAcceptedBoxes) continue;
+      if (!isReview && !f.human_action && !isSelected && !state.showAcceptedBoxes) continue;
 
       const [x0, y0, x1, y1] = f.box;
       const leftPct = (x0 / natW) * 100;
@@ -1493,7 +1655,7 @@
         ev.preventDefault();
         const nextVal = input.value.trim();
         if (!nextVal) {
-          showToast("Enter a value or choose 'Not on bill'.", true);
+          showToast(t("toast_empty_value"), true);
           return;
         }
         saveFieldAction(bill.bill_id, f.name, "correct", nextVal, true);
@@ -1583,9 +1745,9 @@
     row.appendChild(main);
 
     if (f.status_line) {
-      row.appendChild(el("div", { class: "compact-status-line", "data-status-line": f.name }, f.status_line));
+      row.appendChild(el("div", { class: "compact-status-line", "data-status-line": f.name }, statusLine(f)));
     }
-    if (f.provenance_line) {
+    if (f.reading_source !== "person" && f.provenance_line) {
       row.appendChild(
         el("div", { class: "provenance-line provenance-compact", "data-provenance-line": f.name }, f.provenance_line)
       );
@@ -1614,7 +1776,7 @@
         ev.preventDefault();
         const nextVal = input.value.trim();
         if (!nextVal) {
-          showToast("Enter a value or mark as not on bill.", true);
+          showToast(t("toast_empty_value"), true);
           return;
         }
         saveFieldAction(bill.bill_id, f.name, "correct", nextVal, false);
@@ -1753,7 +1915,7 @@
       if (b.is_finished) {
         tdState.appendChild(makePill("ok", "check", t("status_ready")));
       } else {
-        tdState.appendChild(makePill("warn", "warn", b.counts.open_review + " open"));
+        tdState.appendChild(makePill("warn", "warn", tf("n_open", { n: b.counts.open_review })));
       }
       tr.appendChild(tdState);
 
@@ -1769,17 +1931,11 @@
     const totalSelected = selectedFinished + selectedOpen;
     const summaryEl = document.getElementById("export-summary-text");
     if (totalSelected === 0) {
-      summaryEl.textContent = "No bills selected for export.";
+      summaryEl.textContent = t("export_none");
     } else if (selectedOpen === 0) {
-      summaryEl.textContent = selectedFinished + " finished bill(s) selected.";
+      summaryEl.textContent = tf("export_finished", { n: selectedFinished });
     } else {
-      summaryEl.textContent =
-        totalSelected +
-        " bill(s) selected (" +
-        selectedFinished +
-        " finished, " +
-        selectedOpen +
-        " with open fields — confirmation required).";
+      summaryEl.textContent = tf("export_mixed", { n: totalSelected, f: selectedFinished, o: selectedOpen });
     }
 
     // Preview table (first 12 rows of selection)
@@ -1804,7 +1960,7 @@
     }
     if (shown === 0) {
       const tr = document.createElement("tr");
-      const td = el("td", { colspan: "4", class: "empty-state" }, "Select at least one bill to preview rows.");
+      const td = el("td", { colspan: "4", class: "empty-state" }, t("export_pick"));
       tr.appendChild(td);
       previewBody.appendChild(tr);
     }
@@ -1825,6 +1981,7 @@
 
   // ---------- Navigation & Selection ----------
   function setView(viewName) {
+    clearToast();
     state.view = viewName;
     state.editingFieldName = null;
     renderAll();
@@ -1834,6 +1991,7 @@
   function openBillInReview(billId) {
     const bill = getBillById(billId);
     if (!bill || bill.processing_state !== "done") return;
+    clearToast();
     state.activeBillId = billId;
     const firstOpen = bill.fields.find((f) => f.is_open);
     state.selectedFieldName = firstOpen ? firstOpen.name : bill.fields[0].name;
@@ -2045,10 +2203,12 @@
 
     document.getElementById("lang-en").addEventListener("click", () => {
       state.lang = "en";
+      clearToast();
       renderAll();
     });
     document.getElementById("lang-hi").addEventListener("click", () => {
       state.lang = "hi";
+      clearToast();
       renderAll();
     });
 

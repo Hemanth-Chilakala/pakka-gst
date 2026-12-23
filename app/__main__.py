@@ -35,8 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tokenizer", type=Path, default=None, help="Path to tokenizer.json (needed for --server)")
     ap.add_argument("--server-model", default="patram", help="Model name served by --server (default: patram)")
     ap.add_argument("--cache", type=Path, default=Path("cache"), help="Cache folder for Patram & witness calls")
-    ap.add_argument("--policy", type=Path, default=None, help="Optional calibrated policy.json path")
-    ap.add_argument("--plan", type=Path, default=None, help="Optional frozen_plan.json path for pipeline settings")
+    ap.add_argument("--policy", type=Path, default=None, help="Policy file, e.g. results/policies/gst_ours.json (default: hand-set weights that were never measured)")
+    ap.add_argument("--plan", type=Path, default=None, help="Evaluation plan with the pipeline settings (default: evals/frozen_plan.json)")
     ap.add_argument("--rapid-models", type=Path, default=None, help="Optional folder with RapidOCR ONNX models")
     return ap
 
@@ -107,7 +107,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {friendly_error_message(exc)}", file=sys.stderr)
         return 2
 
-    print(f"Pakka Review Desk [{mode_label}] -> http://{args.host}:{args.port} (bills stay on this machine)")
+    remote = "" if args.demo else runner.remote_host
+    where = f"page images are sent to {remote}" if remote else "bills stay on this machine"
+    if not args.demo:
+        print(f"Version: {runner.version.as_state()['policy_note']}. {runner.version.as_state()['calibration_note']}. [{runner.version.technical}]")
+        if runner.ocr_warning:
+            print(f"Warning: {runner.ocr_warning}")
+    print(f"Pakka Review Desk [{mode_label}] -> http://{args.host}:{args.port} ({where})")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
 

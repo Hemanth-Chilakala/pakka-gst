@@ -1,112 +1,178 @@
-"""Adapter between the app's 'Only accept proven values' switch and pakka.trust.model policy modes.
+"""Which version of Pakka decides, in plain words, and the 'Only accept proven values' switch.
 
-`pakka.trust.model` exposes two policy modes via `Policy.with_mode(mode)`:
-  - `GATE`:   only accept values that pass the positive-proof gate
-  - `SIGNAL`: use proof as a continuous signal in the score (contradictions still veto)
+The switch starts where the loaded policy stands: off for a SIGNAL policy, on for a GATE policy. Turning it on over a SIGNAL
+policy gives `Policy.with_mode(GATE)`: stricter, and not the version that was evaluated. A GATE policy cannot be loosened.
 
-When a loaded policy was fitted with `SIGNAL` (`by_signal(system)` is True), toggling the switch
-calls `Policy.with_mode(GATE)` (adds the `"proof"` veto and marks the narrowed policy uncertified)
-or `Policy.with_mode(SIGNAL)` (restores the fitted SIGNAL policy). A policy fitted with the `"proof"`
-veto keeps that veto in both modes, and the adapter states this clearly.
+`kind` and `state` are codes. The page translates them; `LABELS` and `STATES` hold the English text for the API and the command line.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, Iterable
+
+from pakka.trust.model import GATE, SIGNAL, Policy, by_signal
+
+DEFAULT_PLAN = Path(__file__).resolve().parent.parent / "evals" / "frozen_plan.json"
+
+LABELS = {
+    "main": "Main version, weights set on development bills",
+    "gate": "Proven-values-only version, weights set on development bills",
+    "strict": "Stricter version: accepts proven values only",
+    "hand": "Starting version, weights set by hand",
+    "custom": "Another version, not the one in the evaluation plan",
+    "simulated": "Sample data, no version of Pakka decided",
+    "stored": "Stored results, version not recorded",
+}
+STATES = {
+    "certified": "Error limit tested on separate bills",
+    "not_confirmed": "Error limit not confirmed on separate bills",
+    "fit_only": "Not yet tested on separate bills",
+    "changed": "Set up differently from the tested version",
+    "strict": "Not the main evaluated version",
+    "untested": "Never tested",
+    "": "",
+}
+SWITCH_NOTES = {
+    "strict": (
+        "Stricter version is on: only values with positive proof are accepted, so more fields come to you. "
+        "This is not the main evaluated version. It applies to bills read from now on; bills already read keep their decisions."
+    ),
+    "stored": "Cannot be changed here: these decisions are stored.",
+    "fixed": "Always on in this version.",
+    "": "",
+}
+
+
+@dataclass(frozen=True)
+class VersionInfo:
+    kind: str
+    state: str
+    technical: str
+
+    def as_state(self) -> dict[str, Any]:
+        return {
+            "policy_kind": self.kind,
+            "policy_state": self.state,
+            "policy_note": LABELS.get(self.kind, self.kind),
+            "policy_technical": self.technical,
+            "calibrated": self.state == "certified",
+            "calibration_note": STATES.get(self.state, self.state),
+        }
+
+    def as_meta(self) -> dict[str, Any]:
+        return {"policy_kind": self.kind, "policy_state": self.state, "policy_version": self.technical}
+
+
+def load_plan(path: str | Path | None = None) -> dict[str, Any] | None:
+    """The frozen evaluation plan. A plan that was asked for and cannot be read is an error; a missing default one is None."""
+    target = Path(path) if path is not None else DEFAULT_PLAN
+    if path is None and not target.is_file():
+        return None
+    if not target.is_file():
+        raise FileNotFoundError(f"Evaluation plan not found: {target}")
+    try:
+        plan = json.loads(target.read_text(encoding="utf-8"))
+        plan["sets"]["gst"]["version"]["config"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"This file is not a Pakka evaluation plan: {target}") from exc
+    return plan
+
+
+def _plan_entry(policy: Policy, plan: dict[str, Any] | None) -> str | None:
+    """Name of the frozen system that this policy is, compared by its content and not by its name."""
+    system, model = policy.model.system, policy.model
+    for name, e in ((plan or {}).get("sets", {}).get("gst", {}).get("systems") or {}).items():
+        if (
+            e
+            and (e["stage"], list(e["signals"]), list(e["vetoes"])) == (system.stage, list(system.features), list(system.blocks))
+            and list(e["weights"]) == list(model.weights)
+            and e["target"] == policy.target
+            and policy.threshold in {None, *e["thresholds"], *e["candidates"]}
+        ):
+            return name
+    return None
+
+
+def technical_name(policy: Policy, adopt_crop: bool) -> str:
+    mode = "SIGNAL" if by_signal(policy.model.system) else "GATE"
+    status = "certified" if policy.certified else (policy.note or "not certified")
+    return f"{mode} (gate {policy.gate}, {'ADOPT' if adopt_crop else 'NO-ADOPT'}, {status})"
+
+
+def describe(base: Policy, *, setup: dict[str, Any], plan: dict[str, Any] | None = None, strict: bool = False, setup_ok: bool = True) -> VersionInfo:
+    """`base`: the policy as loaded. `setup`: `pakka.pipeline.setup_of` of this run. `setup_ok`: False when the run is known to differ from the plan."""
+    used = (base.with_mode(GATE) if strict else base).check("gst").under(setup)
+    technical = technical_name(used, bool(setup.get("adopt_crop")))
+    if strict and by_signal(base.model.system):
+        return VersionInfo("strict", "strict", technical)
+    entry = _plan_entry(base, plan)
+    kind = {"ours": "main", "ours_gate": "gate"}.get(entry or "", "hand" if base.task is None and base.plan is None else "custom")
+    if kind == "hand":
+        state = "untested"
+    elif not setup_ok or (base.setup is not None and base.setup != setup):
+        state = "changed"
+    elif used.certified:
+        state = "certified"
+    elif base.certified:
+        state = "changed"
+    elif base.certificate is not None:
+        state = "not_confirmed"
+    else:
+        state = "fit_only"
+    return VersionInfo(kind, state, technical)
 
 
 @dataclass(frozen=True)
 class PolicySelection:
-    policy: Any
+    policy: Policy
     only_proven: bool
-    connected: bool
-    mode_label: str
-    note: str
+    locked: bool            # the switch cannot change anything
+    code: str               # key of SWITCH_NOTES
+
+    @property
+    def note(self) -> str:
+        return SWITCH_NOTES[self.code]
 
 
-def has_dual_policy_support() -> bool:
-    """Return True when pakka.trust.model exposes GATE, SIGNAL, and Policy.with_mode."""
-    try:
-        from pakka.trust import model as trust_model
-    except Exception:
-        return False
-    return (
-        hasattr(trust_model, "GATE")
-        and hasattr(trust_model, "SIGNAL")
-        and hasattr(trust_model.Policy, "with_mode")
-    )
-
-
-def select_policy_for_mode(
-    base_policy: Any,
-    *,
-    only_proven: bool = True,
-    gate_policy: Any | None = None,
-    signal_policy: Any | None = None,
-) -> PolicySelection:
-    """Select the policy matching the 'Only accept proven values' switch."""
-    if gate_policy is not None and signal_policy is not None:
-        chosen = gate_policy if only_proven else signal_policy
-        label = "GATE (proven only)" if only_proven else "SIGNAL (score-based)"
-        return PolicySelection(
-            policy=chosen,
-            only_proven=bool(only_proven),
-            connected=True,
-            mode_label=label,
-            note=f"Policy mode: {label}.",
-        )
-
-    if has_dual_policy_support() and base_policy is not None and hasattr(base_policy, "with_mode"):
-        from pakka.trust import model as trust_model
-
-        target_kind = trust_model.GATE if only_proven else trust_model.SIGNAL
-        chosen = base_policy.with_mode(target_kind)
-        is_signal_base = bool(
-            hasattr(trust_model, "by_signal")
-            and hasattr(base_policy, "model")
-            and trust_model.by_signal(base_policy.model.system)
-        )
-        if only_proven:
-            note = (
-                "Policy mode: GATE (proven values only; narrowed from the SIGNAL policy, so no longer certified)."
-                if is_signal_base
-                else "Policy mode: GATE (accepting proven values only)."
-            )
-            return PolicySelection(
-                policy=chosen,
-                only_proven=True,
-                connected=True,
-                mode_label="GATE (proven only)",
-                note=note,
-            )
-        if is_signal_base:
-            return PolicySelection(
-                policy=chosen,
-                only_proven=False,
-                connected=True,
-                mode_label="SIGNAL (score-based)",
-                note="Policy mode: SIGNAL (proof lowers trust when missing; contradictions still veto).",
-            )
-        return PolicySelection(
-            policy=chosen,
-            only_proven=False,
-            connected=True,
-            mode_label="GATE (fitted with proof veto)",
-            note="This policy was fitted with the proof veto (GATE) and keeps it; load a SIGNAL-fitted policy to accept unproven values.",
-        )
-
+def select_policy(base: Policy, only_proven: bool | None = None) -> PolicySelection:
+    """`only_proven=None`: the position of the loaded policy."""
+    if not by_signal(base.model.system):
+        if "proof" in base.model.system.blocks:
+            return PolicySelection(base, True, True, "fixed")
+        return PolicySelection(base, False, True, "")
     if only_proven:
-        return PolicySelection(
-            policy=base_policy,
-            only_proven=True,
-            connected=False,
-            mode_label="GATE (proven only)",
-            note="Accepting proven values only (GATE mode) when running live.",
-        )
-    return PolicySelection(
-        policy=base_policy,
-        only_proven=False,
-        connected=False,
-        mode_label="SIGNAL (demo / no live policy loaded)",
-        note="No live SIGNAL policy is loaded in this mode; stored results stay unchanged.",
-    )
+        return PolicySelection(base.with_mode(GATE), True, False, "strict")
+    return PolicySelection(base.with_mode(SIGNAL), False, False, "")
+
+
+def stored_version(doc: dict[str, Any]) -> VersionInfo:
+    """The version that made a stored result. Results written before `policy_kind` existed only carry the technical name."""
+    meta = doc.get("meta") or {}
+    technical = str(meta.get("policy_version") or doc.get("policy") or "")
+    if doc.get("simulated"):
+        return VersionInfo("simulated", "", technical)
+    if meta.get("policy_kind"):
+        return VersionInfo(str(meta["policy_kind"]), str(meta.get("policy_state") or ""), technical)
+    kind = {"SIGNAL": "main", "GATE": "gate"}.get(str(meta.get("policy_mode")))
+    if kind is None:
+        return VersionInfo("stored", "", technical)
+    state = "certified" if meta.get("policy_certified") else "fit_only" if "fitted on fit" in technical else "not_confirmed"
+    return VersionInfo(kind, state, technical)
+
+
+def stored_state(bills: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """The part of the app state that describes stored decisions. The switch shows how they were made and cannot be moved."""
+    info = next((stored_version(b) for b in bills), VersionInfo("stored", "", ""))
+    known = info.kind in ("main", "gate", "strict")
+    return {
+        **info.as_state(),
+        "only_proven": info.kind in ("gate", "strict"),
+        "only_proven_available": known,
+        "only_proven_locked": True,
+        "only_proven_code": "stored" if known else "",
+        "only_proven_note": SWITCH_NOTES["stored"] if known else "",
+        "ocr_engines": [],
+        "ocr_warning": "",
+    }
