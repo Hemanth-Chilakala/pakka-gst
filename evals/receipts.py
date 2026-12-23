@@ -46,6 +46,10 @@ ROUNDING = re.compile(r"\bround|\bpembulatan\b", re.I)
 BARE = re.compile(r"[\s\W]*((rp|idr)\b\.?\s*)?-?[\d.,\s]*\d[\d.,\s]*(\s*(idr|,-))?[\s\W]*", re.I)
 
 
+OTHER_MONEY = re.compile(r"\b(ribu|rb|juta|jt|k|usd|sgd|myr|eur|inr|rs|lakhs?)\b|[$€£¥₹]|\d(rb|k|jt)\b", re.I)
+E_MONEY = re.compile(r"\b(upi|qris|go-?pay|ovo|dana|shopee\s?pay|link\s?aja|e-?money|e-?wallet|transfer|flazz|t-?cash|paytm|phonepe)\b", re.I)
+
+
 def _name(text: str) -> str | None:
     if ITEMS_SUM.match(text):
         return "subtotal"
@@ -124,6 +128,19 @@ def look(field: str, value: Decimal, segs: list[Seg], sure: float = 0.0) -> tupl
         elif name == field and (found := cord_amounts(row[-1].text)) and _conf(row[-1]) >= sure:
             rivals.append(max(found))
     return best, rivals, where
+
+
+def not_that(field: str, value: str, amount: Decimal, sources: list[list[Seg]]) -> str | None:
+    """What makes this another amount than the bare figure that the sums compare: a minus (only a discount has one), another currency, a unit
+    such as "ribu", or a payment by phone or transfer that is no cash."""
+    if m := OTHER_MONEY.search(value):
+        return f"This is not a plain amount in rupiah: '{m[0]}'."
+    if field != "discount" and re.search(r"[-−–(]\s*((rp|idr)\b\.?\s*)?\d", value, re.I):
+        return "This amount is negative."
+    at = [[row for name, row in _rows(segs) if name == field and any(amount in cord_amounts(s.text) for s in row)] for segs in sources]
+    if field == "cash_paid" and any(rows and all(E_MONEY.search(" ".join(s.text for s in row)) for row in rows) for rows in at):
+        return "This was not paid in cash."
+    return None
 
 
 def _between(segs: list[Seg]) -> tuple[Decimal, bool]:
@@ -252,6 +269,8 @@ class Receipts:
         proven, checkable = proofs(amounts, shown, _items(text_segs), *between)
         paid = paid_exactly(amounts, shown)
 
+        asked: dict[str, set[str]] = {}                 # vetoes that ask for a closer look
+
         def view(n: str, value: str, crop: Decimal | None = None) -> tuple[View, Seg | None, str | None]:
             amount = _one(value)
             seen, rivals, _ = look(n, amount, text_segs) if amount is not None else (0.0, [], None)
@@ -297,6 +316,12 @@ class Receipts:
                 v.blocks["against"] = [f"Two values stand at this label: '{value}' and '{other[0]:f}'." if here else f"The page seems to show '{other[0]:f}' at this label."]
             if "instruction_like_text" in flags:
                 v.blocks["injection"] = ["The page has a line that gives instructions to software, so this needs a closer look."]
+            asked[n] = set(v.blocks)
+            if amount is not None and (odd := not_that(n, value, amount, [text_segs, *pages])):
+                v.blocks["against"] = [odd]
+                for k in ("proof", "proof_loose"):
+                    v.blocks.setdefault(k, [odd])
+                v.signals["proven"] = v.signals["proven_loose"] = 0.0
             return v, spot, next((f"{x:f}" for x in rivals), value if seen == OWN else None)
 
         rows, aims = [], {}
@@ -310,7 +335,7 @@ class Receipts:
                 r.after = r.before
                 s = r.before.signals
                 first = look(n, _one(value), page_segs, self.config.witness_sure) if _one(value) is not None and page_segs is not None else (nan, [], None)
-                r.doubtful = not error and (bool(r.before.blocks.keys() - {"proof", "proof_loose"}) or bool(first[1]) or s["agree"] < OWN or s["rule_fail"] > 0
+                r.doubtful = not error and (bool(asked[n] - {"proof", "proof_loose"}) or bool(first[1]) or s["agree"] < OWN or s["rule_fail"] > 0
                                             or not first[0] >= self.config.doubt_evidence       # a second engine changes no request
                                             or not s["belief"] >= log_odds(log(self.config.doubt_belief)))
                 aim = spot or next((row[-1] for name, row in _rows(page_segs or []) if name == n), None)     # else the amount at its label
