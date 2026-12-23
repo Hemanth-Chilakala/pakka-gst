@@ -36,9 +36,9 @@ from PIL.Image import Image
 
 from .prompts import CROP_TOKENS, LOWER_TOKENS, READ_A, READ_A_TOKENS, READ_B, READ_B_TOKENS, crop_question
 from .reader.views import lower_part
-from .rules import RuleResult, blame, blocked, clean_gstin, format_ok, gstin_ok, parse_amount, parse_amount_words, parse_state, passes, run_rules, state_in
+from .rules import Adjustment, RuleResult, blame, blocked, clean_gstin, format_ok, gstin_ok, parse_amount, parse_amount_words, parse_state, passes, run_rules, state_in
 from .signals.closed import SURE, around, marked, page_says, without_time
-from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile
+from .signals.block import contradictions, misread, no_figure, numbers, pulled_apart, rate_against, reconcile, unheard
 from .signals.beliefs import JsonValue, belief, field_matches, is_abstention, json_values, log_odds
 from .signals.compare import close, covered, fragment, garbled, overlaps, printed, real_rivals, rupee
 from .signals.context import rule_context
@@ -49,7 +49,7 @@ from .signals.injection import instruction_like, locate, touched
 from .signals.layout import Page, Seg, finished_part, level, segments_from_transcript, segments_from_words, tilt
 from .signals.party import edits, link, other_firm, seller_name
 from .signals.normalise import FIELD_TYPE, look_alike, normalise, same
-from .signals.prints import Source, confirmed, lost_digits, placed, rate_conflict, restated, round_offs
+from .signals.prints import Source, another_gstin, confirmed, glued, in_print, longer, joined, lost_digits, names_the_supply, not_the_supplier, placed, rate_conflict, restated, round_offs
 from .signals.quality import clarity
 from .signals.suggest import suggest
 from .signals.upright import turn_back, turn_needed, turned
@@ -245,7 +245,7 @@ class _Sheet:
         if len(pages) < len(pipe.witnesses):            # an engine that could not run: the page is not examined as it was in the measurement
             self.flags.append("ocr_missing")
         self.complete = not b.truncated and bool(text_segs)
-        self.context = rule_context(text_segs) if self.complete else None
+        self.context = rule_context(text_segs) if self.complete else None      # what Read B says between the amounts
         if b.truncated:
             self.flags.append("second_read_truncated")
 
@@ -339,14 +339,29 @@ class _Sheet:
 
     def check(self, values) -> list[RuleResult]:
         """The rules of the bill. When Read B was cut off, nobody looked for the printed rates; then a tax without a rate is no question if the sum works."""
-        rules = run_rules(values, self.context, self.cfg.today)
+        rules = run_rules(values, self.paper, self.cfg.today)
         if self.context and any(r.rule == "parts_sum" and r.outcome is not RuleOutcome.PASS for r in rules):
             # The round-off line may be misread, or a transcript that lists the labels first gives it the figure of another row. The sum is
             # right without it when the total is the sum rounded to the rupee. A round-off that an OCR engine shows too is printed like that.
-            other = run_rules(values, replace(self.context, adjustments=tuple(a for a in self.context.adjustments if a.kind != "round_off" or abs(a.amount) in self.round_offs)), self.cfg.today)
+            other = run_rules(values, replace(self.paper, adjustments=tuple(a for a in self.paper.adjustments if a.kind != "round_off" or abs(a.amount) in self.round_offs)), self.cfg.today)
             rules = other if any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in other) else rules
         works = self.context is None and any(r.rule == "parts_sum" and r.outcome is RuleOutcome.PASS for r in rules)
         return [replace(r, unresolved=False) if works and r.rule == "taxable_x_rate" else r for r in rules]
+
+    @cached_property
+    def paper(self):
+        """What stands between the amounts of the bill: as Read B says, and each charge or discount that only an OCR engine shows. A line that
+        Patram overlooked twice is still printed, so it counts in every sum, before a sum corrects or proves anything."""
+        if self.context is None:
+            return None
+        more = {}
+        for p in self.pages:
+            base = min((s.seg.box[1] for s in evidence("taxable_value", self.first["taxable_value"], p).spots if s.score == OWN), default=None)
+            for kind, amount, explicit, y in unheard(self.text_segs, p, self.cfg.line_sure):
+                more.setdefault((kind, amount), Adjustment(amount, kind, None if base is None else y[0] > base, explicit=explicit))
+        # What is printed after the taxable value belongs in the sum, with or without the word "Add".
+        every = tuple(replace(a, explicit=a.explicit or bool(a.outside) and a.kind in ("charge", "discount")) for a in (*self.context.adjustments, *more.values()))
+        return replace(self.context, adjustments=every)
 
     @cached_property
     def round_offs(self) -> frozenset:
@@ -365,7 +380,8 @@ class _Sheet:
         """When a sum fails: find the amount that was misread, so that only that one is held. True when there is exactly one way.
 
         Another reading of an amount comes from Read B or from the closer look. What only an OCR engine shows frees nothing: it is a reason to
-        look again. A tax that nobody else shows may also be none at all. The words can point at a misread total, and the sum at misread words. An
+        look again. A tax that nobody else shows may also be none at all. The words can point at a misread total, and the sum at misread words, but
+        what Patram reads twice alike at its label is no misreading unless an engine shows the other version. An
         amount that stands on the page stays as it is: then the bill itself is printed wrong, and nothing is settled."""
         doubt = SUM_FIELDS & blocked(self.checks).keys()
         if not doubt:
@@ -378,14 +394,20 @@ class _Sheet:
             ways = {}
             for text in self.other_readings(n, value):
                 ways.setdefault(_figure(n, text), text)
-            if value is not None and n in TAXES:
+            agreed = value is not None and any(evidence(n, value, s.segs).score == OWN for s in self.sources if not s.ocr)      # read twice, so no misreading
+            if value is not None and n in TAXES and not agreed:
                 ways.setdefault(0, None)
-            elif value is not None and n == "amount_in_words":
+            elif value is not None and n == "amount_in_words" and (not agreed or self.total_in_words):
                 ways.setdefault("other words", None)
-            elif n == "total" and (said := _figure("amount_in_words", self.values["amount_in_words"])) is not None:
+            elif n == "total" and (said := _figure("amount_in_words", self.values["amount_in_words"])) is not None and (
+                    not agreed or any(in_print("total", f"{said}", p, self.first) for p in self.pages)):
                 ways.setdefault(said, f"{said}")
             ways.pop(_figure(n, value), None)
             ways.pop(None, None)
+            if value is not None and same(n, self.crops.get(n), value) and not (n in TAXES and abs(parse_amount(value) or 0) in self.round_offs):
+                # Read alike on a closer look: only what every engine shows stands against that. (A tax that is printed as the round-off is that.)
+                ways = {k: t for k, t in ways.items() if (n != "amount_in_words" and self.print_backs(n, None) if t is None else
+                                                          bool(self.pages) and all(evidence(n, t, p).score == OWN for p in self.pages))}
             if ways:
                 options[n] = list(ways.values())
         for size in (1, 2, 3):
@@ -509,7 +531,8 @@ class _Sheet:
             if text and not same(n, text, self.values[n]) and not (self.values[n] and fragment(n, self.values[n], text) or lost_digits(self.values[n], text)):
                 printed_values[n] = text
         out = {n: r[0] for n, r in blocked(self.check(printed_values)).items()} if printed_values != self.values else {}
-        for tax, line in rate_conflict(self.values, self.sources, self.context.adjustments if self.context else (), self.cfg.line_sure).items():
+        taxed = {n: v if v is not None else printed_values[n] for n, v in self.values.items()}
+        for tax, line in rate_conflict(taxed, self.sources, self.paper.adjustments if self.paper else (), self.cfg.line_sure).items():
             for n in ("taxable_value", tax, "total"):
                 out.setdefault(n, f"The printed rate does not give the tax: '{line.strip()[:60]}'.")
         return out
@@ -520,10 +543,14 @@ class _Sheet:
             self.places[name, value] = any(placed(name, value, p, self.text_flat, self.first) for p in self.pages)
         return self.places[name, value]
 
-    def nowhere(self, name: str, value: str) -> bool:
-        """No engine shows this value where it could belong to this field, on a page where they find most of the others."""
+    def well_read(self, name: str) -> bool:
+        """The engines find most of the other values of this page."""
         others = [self.in_place(n, v) for n, v in self.first.items() if n != name and v is not None]
-        return bool(self.pages) and len(others) > 1 and sum(others) >= WELL_READ * len(others) and not self.in_place(name, value)
+        return bool(self.pages) and len(others) > 1 and sum(others) >= WELL_READ * len(others)
+
+    def nowhere(self, name: str, value: str) -> bool:
+        """No engine shows this value where it could belong to this field, on a page that they read well."""
+        return self.well_read(name) and not self.in_place(name, value)
 
     def speaks_against(self, name: str, value: str) -> str | None:
         """The checks that ask for no closer look: the page itself settles them."""
@@ -535,12 +562,29 @@ class _Sheet:
         if FIELD_TYPE[name] == "amount" and (rest := next((m for e, p in ((evidence(name, value, p), p) for p in self.pages) for s in e.spots if s.score == OWN
                                                            and (m := marked(s, p)) and re.search(r"[A-Za-z]{2}|[$€£¥]", m)), None)):
             return f"This amount is printed with '{rest}'."
+        if FIELD_TYPE[name] == "amount" and (rest := next(filter(None, (glued(value, p) for p in self.pages)), None)):
+            return f"This amount is printed with '{rest}'."
         for s in self.sources:
             if other := next((r for r in restated(name, s.segs) if r.conf >= self.cfg.line_sure and r.norm != normalise(name, value)), None):
                 return f"The page corrects this value itself: '{other.seg.text.strip()[:60]}'."
         if name == "place_of_supply":
             if not any(evidence(name, value, s.segs).score == OWN for s in self.sources):
                 return "Nothing on the page calls this the place of supply. A state in an address, or where the goods go, is not one."
+            if self.well_read(name) and not any(evidence(name, value, p).score == OWN or names_the_supply(p) for p in self.pages):
+                return "Only Patram sees a place of supply here. The OCR reads this page well and finds no such label."
+        if FIELD_TYPE[name] in ("id", "date") and not any(evidence(name, value, s.segs).score == OWN for s in self.sources):
+            return "Nothing on the page says that this is the " + ("invoice number." if name == "invoice_no" else "invoice date.")
+        if FIELD_TYPE[name] == "id" and self.pages and all(evidence(name, value, p).spot is None for p in self.pages) and (whole := next(filter(None, (longer(value, p) for p in self.pages)), None)):
+            return f"The page shows more than this: '{whole}'."
+        if name == "supplier_name" and (seen := [x for p in self.pages if (x := not_the_supplier(value, self.values["supplier_gstin"], p)) is not None]) and all(seen):
+            return "The page shows this name, but not as the supplier's."
+        if FIELD_TYPE[name] == "gstin":
+            seen = [evidence(name, value, p) for p in self.pages]
+            if len(seen) > 1 and all(e.spot is None and e.near for e in seen) and len({normalise(name, e.near.text) for e in seen}) == 1:
+                return f"Every OCR engine shows '{seen[0].near.text}' here."       # two engines do not misread it alike
+            party = "buyer_gstin" if name == "supplier_gstin" else "supplier_gstin"
+            if other := next(filter(None, (another_gstin(name, value, self.values[party], p, self.values["supplier_name"], self.cfg.line_sure) for p in self.pages)), None):
+                return f"Another GSTIN stands in this party's block: '{other}'."
         if self.nowhere(name, value):
             return "The OCR finds the other values of this page, but not this one at a place where it could belong to this field."
         return None
@@ -647,6 +691,13 @@ class _Sheet:
                                              for pick in product(*({ours[n]} | seen[n] for n in seen)) if pick != tuple(ours[n] for n in seen)):
             return frozenset()
         return frozenset(out)
+
+    @property
+    def total_in_words(self) -> bool:
+        """An OCR engine reads words that name the total as it was read."""
+        total = parse_amount(self.values["total"])
+        said = [parse_amount_words(s.text) for p in self.pages for s in find_spots("amount_in_words", p) if s.score == OWN]
+        return total is not None and any(w is not None and abs(w - total) < 1 for w in said)
 
     @property
     def other_words(self) -> str | None:
@@ -912,7 +963,7 @@ class _Sheet:
         if first is None or name == "place_of_supply" and parse_state(first) is None:
             return both
         broken = {r.rule for r in self.check(self.first) if name in r.fields and (r.unresolved or r.outcome is RuleOutcome.FAIL and r.hard)}
-        if broken or not exact or any(printed(name, first, p) for p in self.pages):
+        if broken or not exact or in_text.spot is None or in_text.score < UNLABELLED or any(printed(name, first, p) for p in self.pages):
             return False
         return self.against(name, text)[0] is None
 
@@ -923,7 +974,7 @@ class _Sheet:
             return False
         if FIELD_TYPE[name] == "amount" and any(n != name and same(n, v, first) and any(evidence(n, v, p).score == OWN for p in self.pages) for n in AMOUNT_FIELDS if (v := self.first[n])):
             return False
-        return any((e := evidence(name, first, p)).spot is not None and e.score >= UNLABELLED for p in self.pages)
+        return any((e := evidence(name, first, p)).spot is not None and e.score >= UNLABELLED or FIELD_TYPE[name] == "amount" and joined(first, p) for p in self.pages)
 
     def mended(self, name: str, crop: str) -> bool:
         """The first reading is no GSTIN at all: wrong pattern or wrong check digit. The crop gives one that is, and the OCR engine shows
@@ -1046,9 +1097,8 @@ class _Sheet:
         if clean and "injection" in view.blocks and "only in" not in view.blocks["injection"][0]:
             del view.blocks["injection"]
         slip = on_page and on_page.slip
-        if slip and len(self.pages) > 1 and all(evidence(name, view.value, p).slip for p in self.pages) \
-                and not (passes(self.checks, "amount_in_words") and self.confirmed("amount_in_words")):
-            return                                      # every engine reads that digit, and no amount in words says otherwise
+        if slip and len(self.pages) > 1 and all(evidence(name, view.value, p).slip for p in self.pages):
+            return                                      # every engine reads that digit
         if slip and all(r.text == slip.text for r in on_page.rivals) and not rupee(slip.seg.text, slip.text) \
                 and (rupee(reply, view.value) or in_text.spot and rupee(in_text.spot.seg.text, view.value)):
             view.blocks.pop("against", None)

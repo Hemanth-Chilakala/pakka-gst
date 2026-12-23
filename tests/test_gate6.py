@@ -70,10 +70,10 @@ def test_one_engine_alone_contradicts_nothing_when_another_shows_our_value():
 
 
 def test_a_missing_proof_is_no_veto_for_signal_and_is_one_for_gate():
-    text = BILL.replace("Invoice No: AT/26/001", "Memo\nAT/26/001")
-    assert see(b=text, pages=(text, text))["invoice_no"].status is Status.ACCEPT
+    text = BILL.replace("Invoice No: AT/26/001", "Memo\nAT/26/001")                                    # Read B lost the label
+    assert see(b=text)["invoice_no"].status is Status.ACCEPT
     gate = replace(SIGNAL.with_mode("GATE"), threshold=-1e9)
-    got = see(b=text, pages=(text, text), policy=gate)["invoice_no"]
+    got = see(b=text, policy=gate)["invoice_no"]
     assert got.status is Status.REVIEW and got.signals["proven"] == 0
 
 

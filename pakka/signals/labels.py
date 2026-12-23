@@ -21,13 +21,13 @@ _PATTERNS = {
     # amounts
     "taxable": r"(total\s*)?taxable(\s*(value|amount|amt))?|assessable\s*value|(amount|total|value)\s*before\s*tax|कर\s*योग्य(\s*(मूल्य|राशि))?",
     "subtotal": r"sub[\s\-]*total|gross\s*(total|amount|amt|value)|सकल\s*(राशि|योग)|उप\s*योग",
-    "cgst": r"(add\s*:?\s*|total\s*)?c\.?\s?gst(\s*(amount|amt))?|central\s*(gst|tax)(\s*amount)?|सीजीएसटी|केंद्रीय\s*कर|केन्द्रीय\s*कर",
-    "sgst": r"(add\s*:?\s*|total\s*)?(s|ut)\.?\s?gst(\s*/\s*utgst)?(\s*(amount|amt))?|state\s*(gst|tax)(\s*amount)?|एसजीएसटी|राज्य\s*कर",
-    "igst": r"(add\s*:?\s*|total\s*)?i\.?\s?gst(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी|एकीकृत\s*कर",
+    "cgst": r"(add\s*:?\s*|total\s*)?c\.?\s?g\.?\s?s\.?\s?t(\s*(amount|amt))?|central\s*(gst|tax)(\s*amount)?|सीजीएसटी|केंद्रीय\s*कर|केन्द्रीय\s*कर",
+    "sgst": r"(add\s*:?\s*|total\s*)?(s|ut)\.?\s?g\.?\s?s\.?\s?t(\s*/\s*utgst)?(\s*(amount|amt))?|state\s*(gst|tax)(\s*amount)?|एसजीएसटी|राज्य\s*कर",
+    "igst": r"(add\s*:?\s*|total\s*)?i\.?\s?g\.?\s?s\.?\s?t(\s*(amount|amt))?|integrated\s*(gst|tax)(\s*amount)?|आईजीएसटी|एकीकृत\s*कर",
     "total_tax": r"total\s*(gst|tax)(\s*(amount|amt))?|tax\s*(amount|amt|total)|gst\s*(amount|amt|total)|कुल\s*(जीएसटी|कर(?!\s*योग्य))",
     "cess": r"(gst\s*)?(compensation\s*)?cess",
     "charge": r"freight|packing|forwarding|transport(ation)?\s*charges?|loading|insurance|handling|courier|delivery\s*charges?|cartage|hamali|postage"
-              r"|other\s*charges|\btcs\b|\btds\b|भाड़ा|हमाली|ढुलाई|पैकिंग",
+              r"|(shipping|shipment|carriage|service|other|misc\w*\.?|extra|additional)\s*(charges?|fees?)|\btcs\b|\btds\b|भाड़ा|हमाली|ढुलाई|पैकिंग",
     "discount": r"(less\s*:?\s*)?(trade\s*|cash\s*)?discount|rebate|छूट",
     "round_off": r"round(ed|ing)?[\s\-]*off|rounding|\br\s*/\s*off|र\S*\s*ऑफ|पूर्णांक(न)?",
     "total": r"grand\s*total|total\s*(invoice\s*)?(amount|amt|value|payable|due)?(\s*(after|incl\w*|with)\s*(of\s*)?(tax|gst))?"
@@ -40,20 +40,20 @@ _PATTERNS = {
     # numbers and dates
     "invoice_no": r"(tax\s*)?(invoice|inv|bill)\s*\.?\s*((number|num|no|n०|id)\b\.?|#)|(document|doc|memo)\s*(number|no)\b\.?|invoice\s*#"
                   r"|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?",
-    "other_no": r"(previous|prev\.?|prior|last|earlier|old|against|linked|पिछल[ाीे]|पुरान[ाीे])\s*((tax\s*)?(invoice|inv|bill)\s*\.?\s*((number|num|no|id)\b\.?|#)|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?)"
+    "other_no": r"(previous|prev\.?|prior|last|earlier|old|against|linked|पिछल[ाीे]|पुरान[ाीे])\s*((tax\s*)?(invoice|inv|bill|document|doc|memo)\s*\.?\s*((number|num|no|id)\b\.?|#)|(बिल|इनवॉइस|चालान|बीजक)\s*(नंबर|नं|संख्या|सं)\.?)"
                 r"|(p\.?\s?o\.?|purchase\s*order|order|challan|dc|delivery\s*note|l\.?r\.?|lorry\s*receipt|e[\s\-]*way\s*bill|ewb|ack\w*|irn"
                 r"|reference|ref|vehicle|truck|a[/l|1]?c|account|bank|phone|mobile|mob|tel|contact|pan|cin|fssai|ifsc|customer|quotation|quote"
                 r"|batch|serial|sr|sl|s|transport\w*\s*doc\w*|eway\s*bill)\s*\.?\s*(number|no|#|id)\b\.?|\bphone\b|\bmobile\b|\bifsc\b"
                 r"|(delivery\s*)?challan|डिलीवरी\s*चालान|d\.?\s?c\.?\s*no\b\.?|order\s*ref\w*\.?|\bpan\b|\birn\b|\bpin(\s*code)?\b|(आदेश|वाहन|खाता|फोन|मोबाइल|ई-वे\s*बिल)\s*(नंबर|नं|संख्या|सं)\.?|buyer'?s?\s*order\s*(no\.?)?|delivery\s*note|(payment\s*)?terms|despatch\w*\s*(doc\w*|through)?",
     "invoice_date": r"(tax\s*)?(invoice|inv|bill|document|doc|memo)\s*\.?\s*(date|dt)|date\s*of\s*(issue|invoice)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "date": r"\bdated?\b|\bdt\b\.?|दिनांक|तारीख|तिथि",
-    "other_date": r"(previous|prev\.?|prior|last|earlier|old|पिछल[ाीे]|पुरान[ाीे])\s*((tax\s*)?(invoice|inv|bill)\s*\.?\s*(date|dt)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि))"
+    "other_date": r"(previous|prev\.?|prior|last|earlier|old|पिछल[ाीे]|पुरान[ाीे])\s*((tax\s*)?(invoice|inv|bill|document|doc|memo)\s*\.?\s*(date|dt)|(बिल|इनवॉइस|बीजक)\s*(की\s*)?(दिनांक|तारीख|तिथि))"
                   r"|(due|p\.?\s?o\.?|purchase\s*order|order|challan|delivery|supply|ack\w*|e[\s\-]*way\s*bill|dispatch|despatch|payment"
                   r"|valid\w*|expiry|exp|mfg|print\w*|lr|(transport|des?patch|dispatch|delivery|ship\w*|export|ref\w*)\w*\.?\s*doc\w*)\s*\.?\s*(date|dt|dated|on|until|till|upto)\b|date\s*of\s*(supply|payment|delivery|des?patch|dispatch)|(due|pay)\s*by"
                   r"|(आदेश|भुगतान|देय|डिलीवरी|चालान\s*डिलीवरी|आपूर्ति|नियत)\s*(की\s*)?(दिनांक|तारीख|तिथि)",
     "place_of_supply": r"place\s*of\s*supply|state\s*of\s*supply|supply\s*state|\bp\.?o\.?s\.?(?=\s*([:\-/|]|$)|\s+(\d\d?\s*[-–(]|" + _STATE + r"))|आपूर्ति\s*(का\s*)?स्थान",
-    "words": r"(amount|total|value|rupees)?\s*(chargeable\s*)?\(?\s*in\s*words\s*\)?|शब्दों\s*में",
-    "tax_words": r"tax\s*(amount)?\s*\(?\s*in\s*words\s*\)?",
+    "words": r"((grand|net|gross|invoice|bill|amount|amt|total|value|sum|rupees|payable|chargeable)\W{0,3})*\(?\s*in\s*words\s*\)?|((grand|net|gross|invoice|bill|amount|amt|total|value|sum|rupees|payable|chargeable)\s*)+\(\s*words\s*\)|शब्दों\s*में",
+    "tax_words": r"(total\s*)?(gst|tax)\s*(amount|amt|value)?\s*\(?\s*in\s*words\s*\)?",
     # parties
     "gstin": r"gst\s*in(\s*/\s*uin)?|gst\s*(reg\w*\.?\s*)?(no|number)\b\.?|जीएसटीआईएन|जीएसटी\s*(नं|नंबर|संख्या)\.?",
     "seller": r"(seller|supplier|(sold|issued|supplied|billed)\s*by|bill(ed)?\s*from|vendor|consignor|from\s*:(?!.{0,60}\bto\s*:)|विक्रेता|आपूर्तिकर्ता)" + _ABOUT +
@@ -139,6 +139,18 @@ def left_label(segs: Sequence[Seg], seg: Seg, start: int, box: Box, keys: frozen
 
 
 _FIGURE = re.compile(r"(?<![\d.,])\d[\d,]*(\.\d+)?(?![\d.,]|\s?%)")
+
+
+_OPENS = re.compile(r"\W*(e[\s\-]*way|eway|due|previous|prev\.?|prior|last|earlier|old|linked|against|p\.?\s?o\.?|purchase(\s*order)?|sales?\s*order|order|challan|delivery(\s*(note|challan))?|dispatch|despatch"
+                    r"|shipping|transport\w*|l\.?r\.?|ack\w*|payment|expiry|valid\w*|(previous|prev\.?|prior|last|earlier|old|due)\s*(invoice|bill|doc\w*)|पिछल[ाीे]|पुरान[ाीे]|ई[\s\-]*वे|देय|आदेश|भुगतान|डिलीवरी)\W*", re.I)
+
+
+def opened_above(segs: Sequence[Seg], label: Box) -> str | None:
+    """A label that was wrapped: "E-Way" on the line before "Bill No:", "Due" before "Date:". The word that says whose number or date it is, or None."""
+    line = label[3] - label[1]
+    above = [s for s in segs if s.box[3] <= label[1] + 0.3 * line and label[1] - s.box[3] < 1.2 * line and (_wide(label) or _wide(s.box) or abs(s.box[0] - label[0]) < 2 * line)]
+    near = max(above, key=lambda s: (s.box[3], s.box[1]), default=None)
+    return near.text.strip() if near and _OPENS.fullmatch(near.text) else None
 
 
 def above_label(segs: Sequence[Seg], seg: Seg, box: Box, keys: frozenset[str], *, reach: float | None = None):

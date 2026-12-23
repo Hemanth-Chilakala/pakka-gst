@@ -24,7 +24,7 @@ from typing import Sequence
 
 from ..rules import checksum_ok, format_ok, grouping_ok, parse_amount, parse_amount_words, parse_state, state_in
 from ..rules.gstin import clean_gstin
-from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, PARTY_KEYS, above_label, classify, headings, left_label, party_of, same_column, same_row, total_rank
+from .labels import AMOUNT_KEYS, DATE_KEYS, NUMBER_KEYS, PARTY_KEYS, above_label, classify, headings, left_label, opened_above, party_of, same_column, same_row, total_rank
 from .layout import Box, Page, Seg, union
 from .normalise import _COMPANY, FIELD_TYPE, normalise
 
@@ -147,6 +147,8 @@ def amount_label(segs, seg, a, box):
             re.search(r"(₹|\brs\.?|\binr)\s*$", seg.text[:a], re.I) or re.match(r"\d[\d,]*,\d{3}\.\d\d(?!\d)|[\d,]+\s*/-", seg.text[a:])):
         above = None                                   # money below "Quantity": the columns are printed too close together
     lk, ak = left and left[0], above and above[0]
+    if lk in _TAXES and _names_a_rate(segs, seg, a, left) or lk in (None, "amount", "rate") and ak in _TAXES and _names_a_rate(segs, seg, 0, above):
+        return "rate", left if lk in _TAXES else above, False
     if lk is None and ak not in (None, "amount", "rate") and _own_line(segs, seg, box, above[1]):
         return ak, above, True
     if lk in (None, "amount", "rate"):
@@ -158,6 +160,19 @@ def amount_label(segs, seg, a, box):
     if lk in ("cgst", "sgst", "igst") and ak in ("taxable", "rate"):
         return ak, above, False
     return lk, left, True
+
+
+_TAXES = ("cgst", "sgst", "igst", "total_tax")
+_RATE_AFTER = re.compile(r"[\s(\[]*(%|rate\b|percent)[^\w%]*", re.I)
+_RATE_BEFORE = re.compile(r"((^|[^\d\s])\s*%|\brate(\s*of)?|\bpercent(age)?(\s*of)?)[^\w%]*$", re.I)
+
+
+def _names_a_rate(segs, seg, a, hit) -> bool:
+    """The label asks for a rate and not for money: "IGST (%) 18.00", "IGST Rate", "% IGST". "CGST @ 9% 90.00" does not: that rate has its own figure."""
+    inline = classify(seg.text[:a], AMOUNT_KEYS)
+    places = [(seg.text[:inline[-1][1]], seg.text[inline[-1][2]:a])] if inline else \
+        [(s.text[:i], s.text[i + len(hit[2]):]) for s in segs if s is not seg and (i := s.text.find(hit[2])) >= 0 and s.span_box(i, i + len(hit[2])) == hit[1]]
+    return any(_RATE_AFTER.fullmatch(after) or not after.strip(" :-|.@") and _RATE_BEFORE.search(before) for before, after in places)
 
 
 def _in_list(segs, seg, box, above) -> bool:
@@ -220,6 +235,8 @@ def _find_spots(field: str, segs: Sequence[Seg], every: bool) -> list[Spot]:
                 hit = left_label(segs, seg, a, box, keys) or \
                     above_label(segs, seg, box, keys, reach=2.5 * (box[3] - box[1]) if seg.words is not None else 3)
                 label, lab_box = hit[:2] if hit else (None, None)
+                if hit and label in ("invoice_no", "invoice_date", "date") and opened_above(segs, lab_box):
+                    label = "other_no" if kind == "id" else "other_date"
                 own = {"date": ("invoice_date", "date"), "id": ("invoice_no",)}[kind]
                 score = OWN if label in own else OTHER if label else UNLABELLED
             out.append(Spot(text, norm, score, label, union([box, lab_box]) if lab_box else box, box, seg, (a, b), lab_box))
@@ -659,7 +676,7 @@ def _text_spot(field, segs, seg, text, a, b, box=None) -> Spot:
     if kind == "id":
         reach = 2.5 * (box[3] - box[1]) if seg.words is not None else 3
         hit = left_label(segs, seg, a, box, NUMBER_KEYS) or above_label(segs, seg, box, NUMBER_KEYS, reach=reach)
-        label = hit[0] if hit else None
+        label = "other_no" if hit and hit[0] == "invoice_no" and opened_above(segs, hit[1]) else hit[0] if hit else None
         score = OWN if label == "invoice_no" else OTHER if label else UNLABELLED
         return Spot(text[a:b], normalise(field, text[a:b]), score, label, union([box, hit[1]]) if hit else box, box, seg, (a, b))
     return Spot(text[a:b], normalise(field, text[a:b]), OWN, None, box, box, seg, (a, b))

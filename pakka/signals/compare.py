@@ -85,13 +85,25 @@ def visible(name: str, value: str, segs: Sequence[Seg], known: str) -> bool:
     if kind == "amount":
         want = re.sub(r"\D", "", value)
         if parse_amount(value) == 0:
-            return any(re.search(r"(?<![\d.,])0(\.\s?0+)?(?![\d.,])", s.text) for s in segs)
-        seen, enough = [re.sub(r"\D", "", m[0].replace("|", "1")) for s in segs for m in re.finditer(r"[\d|][\d.,/| ]*", ascii_digits(s.text))], 0.8 if len(want) >= 5 else 1.0
+            return any(re.search(r"(?<![\d.,])0([.,]\s?0+)?(?![\d.,])", s.text) for s in segs)
+        seen, enough = [re.sub(r"\D", "", m[0].replace("|", "1")) for s in segs for m in re.finditer(r"[\d|][\d.,/| ]*", ascii_digits(s.text)) if not _another(m[0], value, s.text[:m.start()])], 0.8 if len(want) >= 5 else 1.0
         return any(want == t or len(want) >= 5 and want in t or t not in known and (_window(want, t) >= enough or _same_shape(want, t)) for t in seen)
     want = re.sub(r"\W", "", value).casefold().translate(_ALIKE)
     known = known.translate(_ALIKE).replace(want, "")
     return any(_window(want, t) >= 0.6 and (want in t or not any(t[i:i + 12] in known for i in range(max(1, len(t) - 11)))) for s in segs
                if len(t := re.sub(r"[^A-Za-z0-9]", "", s.text).casefold().translate(_ALIKE)) >= 10)
+
+
+_CODE = re.compile(r"\b(hsn|sac|code|product|item|sku|batch|a/?c|account|phone|ph|mob(ile)?|tel|contact|ref\w*|qty|quantity|pin|serial)\b[^\d]*$", re.I)
+
+
+def _another(figure: str, value: str, before: str) -> bool:
+    """This figure says something else: a well-formed amount of another size (1,18,000 for 1,180.00), a number whose label is no
+    amount, or a long number in which ours is only a piece."""
+    figure = figure.strip(" .,/|")
+    if "," in figure and grouping_ok(figure) and (d := parse_amount(figure)) is not None and re.sub(r"\D", "", figure) == re.sub(r"\D", "", value) and d != parse_amount(value):
+        return True
+    return bool(_CODE.search(before)) or bool(re.fullmatch(r"\d+", figure)) and len(figure) > len(re.sub(r"\D", "", value)) + 2
 
 
 def _same_shape(want: str, text: str) -> bool:

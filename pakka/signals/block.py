@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Mapping, Sequence
 
-from ..rules import parse_amount
+from ..rules import grouping_ok, parse_amount
 from .closed import _CURRENCIES, _FURNITURE, _RATE, CONTACT, REFERENCE, address_like
 from .evidence import _DATE, AMOUNT, OWN, amount_label, evidence, signed
 from .labels import AMOUNT_KEYS, NUMBER_KEYS, classify, same_column, same_row
@@ -292,13 +292,32 @@ def contradictions(values: Mapping[str, str | None], text: Sequence[Seg], page: 
         if f.key is None or f.key in ("not_amount", "amount", "rate") or not f.value or conf < sure or label_rest(f.label):
             continue
         run = next(m for m in _RUN.finditer(f.seg.text) if m.start() <= f.at < m.end())[0]      # "52,142. 79" is one figure
-        if paise and not re.search(r"[.,]\s?\d\d$", run.rstrip(" .,")) and (f.key != "total" or f.value < 100):
+        if paise and not re.search(r"[.,]\s?\d\d$", run.rstrip(" .,")) and (f.key != "total" or f.value < 100) and f.key not in ("charge", "discount"):
             continue                                     # "SGST 39": on a bill with paise this is "@ 9%" or "(IGST)", misread
         n = _digits(run)
         if n in mine or any(_alike(n, m) or len(n) >= 3 and (m.endswith(n) or m.startswith(n)) for m in free):
             continue
         return f.text
     return None
+
+
+def unheard(text: Sequence[Seg], page: Sequence[Seg], sure: float) -> list[tuple[str, Decimal, bool, tuple]]:
+    """(kind, signed amount, "Add" or "Less" is printed, place) of the charges and discounts that the OCR engine shows for certain and Read B does not."""
+    mine, theirs = Counter(m for s in text for m in _all_numbers(s.text)), Counter(m for s in page for m in _all_numbers(s.text))
+    free, every, out = [n for n, k in mine.items() if k > theirs[n]], figures(page), []
+    kept = {f.value for f in figures(text) if f.key in ("charge", "discount", "cess") or f.seg.table is None and not re.search(r"[^\W\d_]", f.seg.text)}
+    for f in every:
+        if f.key not in ("charge", "discount", "cess") or not f.value or f.problem or label_rest(f.label) or _summary(f, every) or classify(f.label, NUMBER_KEYS):
+            continue
+        run = next(m for m in _RUN.finditer(f.seg.text) if m.start() <= f.at < m.end())
+        conf = min((f.seg.words[i].conf for i in {i for i in f.seg.src[run.start():run.end()] if i >= 0}), default=0.0) if f.seg.words is not None else 100.0
+        n = _digits(run[0])
+        if "," in run[0] and not grouping_ok(run[0].strip(" .,")) or conf < sure or f.value in kept or len(n) > 4 and n in mine or any(abs(len(n) - len(m)) < 2 and _alike(n, m) or len(n) > 3 and (m.endswith(n) or m.startswith(n)) for m in free):
+            continue                                     # a digit misread, or a piece of a figure that Read B has
+        line = " ".join([s.text for s in page if s is not f.seg and same_row(s.box, f.seg.box) and s.box[0] < f.seg.box[0]] + [f.seg.text[:f.at]])
+        less = f.key == "discount" or bool(_LESS.search(line)) or -1 in f.signs
+        out.append((f.key, -f.value if less else f.value, bool(_ADD.search(line) or _LESS.search(line)), (f.seg.box[1], f.seg.box[0])))
+    return out
 
 
 def rate_against(values: Mapping[str, str | None], text: Sequence[Seg], page: Sequence[Seg], sure: float) -> str | None:

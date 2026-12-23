@@ -163,6 +163,17 @@ def _goods_from(segs: Sequence[Seg]) -> float:
     return min(rows, default=float("inf"))
 
 
+_OF_THIS = r"((this|the)\s+)?((tax\s*)?invoice|bill|irn|e-?\s*invoice|document)?"
+_STATUS = re.compile(r"\W*" + _OF_THIS + r"\s*(status|स्थिति)\W*", re.I)
+_CANCELLED = re.compile(r"\W*" + _OF_THIS + r"\s*(status|स्थिति)\W*(cancell?ed|रद्द)\W*(on\b.{0,30})?"
+                        r"|\W*" + _OF_THIS + r"\s*((is|was|stands|has\s+been)\s+)?cancell?ed\s*(on|dated|dt\.?|vide|w\.?e\.?f\.?)\b.{0,40}", re.I)
+
+
+def _right_of(segs: Sequence[Seg], seg: Seg) -> str:
+    row = [s for s in segs if s is not seg and same_row(s.box, seg.box) and s.box[0] >= seg.box[2] - 1]
+    return min(row, key=lambda s: s.box[0]).text if row else ""
+
+
 def other_document(segs: Sequence[Seg], beside: Sequence[Seg] = ()) -> str | None:
     """The kind of document this page says it is, when that is not a purchase bill.
 
@@ -172,6 +183,8 @@ def other_document(segs: Sequence[Seg], beside: Sequence[Seg] = ()) -> str | Non
         return "something other than a purchase bill"
     if kind := _type_cell(segs, texts):
         return kind
+    if any(_CANCELLED.fullmatch(t) for t in texts) or any(_STATUS.fullmatch(s.text) and re.fullmatch(r"\W*cancell?ed\W*|\W*रद्द\W*", _right_of(segs, s), re.I) for s in segs):
+        return "cancelled bill"
     head, goods = None, None
     for i, (s, text) in enumerate(zip(segs, texts)):
         if sum(c.isalpha() for c in text) < 3:
