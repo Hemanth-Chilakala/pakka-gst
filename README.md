@@ -73,10 +73,10 @@ python -m app --model weights --device cuda --dtype fp16 --policy results/polici
 On the command line (one image, result as JSON):
 
 ```bash
-python -m pakka.pipeline my_bill.jpg --model weights --device cuda --policy results/policies/gst_ours.json
+python -m pakka.pipeline my_bill.jpg --model weights --device cuda --policy results/policies/gst_ours.json --cache local/my_bills
 ```
 
-Without `--policy`, Pakka uses hand-set weights that were never measured, and says so. Bills stay on your machine: the app listens on `127.0.0.1` only.
+Without `--policy`, Pakka uses hand-set weights that were never measured, and says so. Bills stay on your machine: the app listens on `127.0.0.1` only. What the model reads on them is kept in `local/`, which git ignores; keep it out of `cache/`, which holds the released answers.
 Pakka is built for single-page GST purchase bills in English or in Hindi and English. On another kind of document, such as a quotation or a credit note, it should hold every field.
 
 ## How a decision is made

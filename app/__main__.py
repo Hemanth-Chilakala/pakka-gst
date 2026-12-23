@@ -2,8 +2,8 @@
 
 Modes:
     python -m app --demo
-    python -m app --model WEIGHTS [--device cpu|cuda] [--cache cache] [--policy policy.json]
-    python -m app --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache cache]
+    python -m app --model WEIGHTS [--device cpu|cuda] [--cache local/app_cache] [--policy policy.json]
+    python -m app --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache local/app_cache]
     python -m app --cache-only [--cache cache]
 """
 from __future__ import annotations
@@ -13,6 +13,9 @@ import sys
 from pathlib import Path
 
 DEFAULT_DEMO_DIR = Path(__file__).resolve().parent / "demo"
+
+
+OWN_CACHE = Path("local") / "app_cache"       # never cache/: a private bill must not end up among the released answers
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--dtype", default="bf16", help="Model dtype for --model / --server (default: bf16)")
     ap.add_argument("--tokenizer", type=Path, default=None, help="Path to tokenizer.json (needed for --server)")
     ap.add_argument("--server-model", default="patram", help="Model name served by --server (default: patram)")
-    ap.add_argument("--cache", type=Path, default=Path("cache"), help="Cache folder for Patram & witness calls")
+    ap.add_argument("--cache", type=Path, default=None, help="Folder for Patram and OCR answers. Default: local/app_cache for your own bills "
+                    "(ignored by git, apart from the released answers); with --cache-only the released answers in cache/")
     ap.add_argument("--policy", type=Path, default=None, help="Policy file, e.g. results/policies/gst_ours.json (default: hand-set weights that were never measured)")
     ap.add_argument("--plan", type=Path, default=None, help="Evaluation plan with the pipeline settings (default: evals/frozen_plan.json)")
     ap.add_argument("--rapid-models", type=Path, default=None, help="Optional folder with RapidOCR ONNX models")
@@ -43,6 +47,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.cache is None:
+        args.cache = Path("cache") if args.cache_only else OWN_CACHE
 
     import uvicorn
 

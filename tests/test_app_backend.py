@@ -817,3 +817,19 @@ def test_one_line_status_and_provenance_for_adopted_and_reviewed_fields():
     assert inv["reading_source"] == "page_text"
     assert "page text" in inv["provenance_line"].lower()
     assert "ocr at this label" in inv["provenance_line"].lower()
+
+
+@pytest.mark.parametrize("args, folder", [(["--model", "weights"], "local/app_cache"), (["--cache-only"], "cache"), (["--model", "weights", "--cache", "mine"], "mine")])
+def test_own_bills_stay_out_of_the_released_answers(monkeypatch, args, folder):
+    import app.__main__ as cli
+    import app.runner as runner
+
+    seen = []
+
+    def stop(*a, **k):
+        seen.append(Path(k["cache_dir"]).as_posix())
+        raise FileNotFoundError("stopped by the test")
+
+    monkeypatch.setattr(runner, "PipelineRunner", stop)
+    assert cli.main(args) == 2
+    assert seen == [folder]
