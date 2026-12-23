@@ -39,9 +39,9 @@ def test_the_words_decide_only_if_one_page_stands_out():
     assert I.nearest({"7356", "maruti", "date"}, pages)[0] == "P01"
     assert I.nearest({"date"}, pages)[0] is None and I.nearest(set(), pages)[0] is None
     assert I.nearest({"7356", "maruti", "vishram", "kochi"}, pages)[0] is None
-    # many words against a misread code: the words. Few words against it: a person
+    # many words against a misread code: the words. Few words against it: a person, who answers with the name of the file
     assert placed(photo("P03A.jpg", "P08", "P03", share=.4))[0] == {"P03A": "P03A.jpg"}
-    assert not placed(photo("P03A.jpg", "P08", "P03", share=.2))[0] and not placed(photo("P08A.jpg", "P08", "P03", share=.9))[0]
+    assert not placed(photo("IMG_3.jpg", "P08", "P03", share=.2))[0] and placed(photo("P03A.jpg", "P08", "P03", share=.2))[0] and not placed(photo("P08A.jpg", "P08", "P03", share=.9))[0]
 
 
 def test_the_earlier_photo_is_a_and_nothing_is_guessed():
@@ -356,3 +356,13 @@ def test_the_photo_run_comes_after_the_main_results_and_never_with_them(photo_se
     assert "photo" not in evaluate.ORDER
     with pytest.raises(SystemExit):
         evaluate.main(["--only", "photo"])
+
+
+@pytest.mark.parametrize("name, code, words, share, page", [
+    ("P07B.jpg", "P01", "P07", .18, "P07"),      # name and words agree: the code was misread
+    ("P07B.jpg", "P01", None, 0, None),          # a name alone does not outweigh a code
+    ("P07B.jpg", "P07", "P01", .18, None),       # words that say another page still stop it
+    ("IMG1.jpg", "P01", "P07", .18, None),       # without a name, weak words and a code that differ settle nothing
+    ("IMG1.jpg", "P01", "P07", .4, "P07")])      # many words of one page outweigh the code, as before
+def test_name_and_words_together_outweigh_a_misread_code(name, code, words, share, page):
+    assert I.page_of({"path": Path(name), "code": code, "text": words, "share": share})[0] == page

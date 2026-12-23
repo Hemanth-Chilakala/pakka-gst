@@ -170,6 +170,8 @@ def page_of(s: dict) -> tuple[str | None, str | None, str]:
     if s["text"] and s["share"] >= CERTAIN and s["code"] not in (None, s["text"]):
         says["words against the code"] = says.pop("words")
         del says["code"]
+    if named and named == s["text"] and s["code"] not in (None, named):      # a person's name for the file and the words agree: the code was misread
+        says.pop("code", None)
     if len(set(says.values())) > 1:
         return None, None, "says two different pages: " + ", ".join(f"{k} {v}" for k, v in says.items())
     return (next(iter(says.values()), None)), slot, "+".join(says) or "shows no page code and no page that can be told from its words"
