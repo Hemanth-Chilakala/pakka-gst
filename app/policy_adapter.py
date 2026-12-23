@@ -99,14 +99,14 @@ def select_policy_for_mode(
         return PolicySelection(
             policy=base_policy,
             only_proven=True,
-            connected=has_dual_policy_support(),
+            connected=False,
             mode_label="GATE (proven only)",
-            note="Accepting proven values only (GATE mode).",
+            note="Accepting proven values only (GATE mode) when running live.",
         )
     return PolicySelection(
         policy=base_policy,
         only_proven=False,
-        connected=has_dual_policy_support(),
+        connected=False,
         mode_label="SIGNAL (demo / no live policy loaded)",
-        note="No live SIGNAL policy is loaded in this mode; stored sample results stay unchanged.",
+        note="No live SIGNAL policy is loaded in this mode; stored results stay unchanged.",
     )

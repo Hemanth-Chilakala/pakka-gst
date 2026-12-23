@@ -274,6 +274,28 @@ input:focus-visible,
   color: var(--ink-secondary);
 }
 
+/* ---------- Real Demo Output Banner ---------- */
+.real-demo-banner {
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent-border);
+  color: var(--accent-hover);
+}
+
+.real-demo-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 7px 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.real-demo-detail {
+  color: var(--ink-secondary);
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
@@ -1530,7 +1552,8 @@ kbd {
     font-size: 13px;
   }
 
-  .simulated-inner {
+  .simulated-inner,
+  .real-demo-inner {
     padding: 7px 12px;
     font-size: 12.5px;
   }

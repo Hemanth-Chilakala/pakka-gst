@@ -1,0 +1,640 @@
+{
+  "doc_id": "g7c57d8e4596",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Swarnanetra Balaji Saree Emporium",
+      "status": "accept",
+      "trust": 0.9881,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "A closer look gave the same value."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": 1.5631,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.2078,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 2.2266,
+        "lp_mean": -0.0334,
+        "lp_min": -0.1902,
+        "n_tokens": 13.0,
+        "proven": 1.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        71,
+        291,
+        505,
+        332
+      ],
+      "read_a": "Swarnanetra Balaji Saree Emporium",
+      "read_b": "Swarnanetra Balaji Saree Emporium",
+      "read_crop": "Swarnanetra Balaji Saree Emporium",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "Raa (supplier)"
+      ],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "06AHHXW7957Q2ZM",
+      "status": "accept",
+      "trust": 0.9971,
+      "reasons": [
+        "Two different readings agree.",
+        "It fits the GST checks.",
+        "A closer look gave the same value."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": -0.1286,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.1882,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 0.6,
+        "lp_margin": 0.6113,
+        "lp_mean": -0.1355,
+        "lp_min": -0.7595,
+        "n_tokens": 11.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        141,
+        411,
+        546,
+        447
+      ],
+      "read_a": "06AHHXW7957Q2ZM",
+      "read_b": "06AHHXW7957Q2ZM",
+      "read_crop": "06AHHXW7957Q2ZM",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "32QZDXE7096N2Z4 (buyer)"
+      ],
+      "rules": {
+        "gstins_differ": "pass",
+        "supplier_gstin:checksum": "pass",
+        "supplier_gstin:format": "pass",
+        "supplier_gstin:holder_type": "not_applicable",
+        "supplier_gstin:state": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "32QZDXE7096N2Z4",
+      "status": "accept",
+      "trust": 0.9973,
+      "reasons": [
+        "Two different readings agree.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 0.3856,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.1922,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 0.9053,
+        "lp_mean": -0.0947,
+        "lp_min": -0.5188,
+        "n_tokens": 11.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        794,
+        383,
+        1192,
+        419
+      ],
+      "read_a": "32QZDXE7096N2Z4",
+      "read_b": "32QZDXE7096N2Z4",
+      "read_crop": null,
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "06AHHXW7957Q2ZM (supplier)"
+      ],
+      "rules": {
+        "buyer_gstin:checksum": "pass",
+        "buyer_gstin:format": "pass",
+        "buyer_gstin:holder_type": "not_applicable",
+        "buyer_gstin:state": "pass",
+        "gstins_differ": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "WH/3010/25-26",
+      "status": "accept",
+      "trust": 0.9027,
+      "reasons": [
+        "Two different readings agree."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": -0.2171,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1686,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 0.4844,
+        "lp_mean": -0.1285,
+        "lp_min": -0.8076,
+        "n_tokens": 8.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        250,
+        193,
+        409,
+        234
+      ],
+      "read_a": "WH/3010/25-26",
+      "read_b": "WH/3010/25-26",
+      "read_crop": "WH/8010/25-26",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "29.06.2025 (invoice date)",
+        "DC-7249 (another number)",
+        "06AHHXW7957Q2ZM (gstin)",
+        "32QZDXE7096N2Z4 (gstin)",
+        "1 (another number)"
+      ],
+      "rules": {
+        "invoice_no_format": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "29.06.2025",
+      "status": "accept",
+      "trust": 0.9933,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 4.8758,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1804,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 5.9473,
+        "lp_mean": -0.0021,
+        "lp_min": -0.0076,
+        "n_tokens": 6.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        784,
+        193,
+        897,
+        234
+      ],
+      "read_a": "29.06.2025",
+      "read_b": "29.06.2025",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "3010/25-26 (invoice no)"
+      ],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "Karnal",
+      "status": "review",
+      "trust": 0.1346,
+      "reasons": [
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "On a closer look, Patram could not read it.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.0,
+        "belief": 0.3286,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1333,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.4504,
+        "lp_mean": -0.3033,
+        "lp_min": -0.5423,
+        "n_tokens": 3.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "Karnal",
+      "read_b": "(State) / आयुक्त का स्थान : केरल",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "(State) / आयुक्त का स्थान : केरल (place of supply)"
+      ],
+      "rules": {
+        "place_consistent": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "2,02,509.88",
+      "status": "accept",
+      "trust": 0.9907,
+      "reasons": [
+        "Two different readings agree.",
+        "It fits the GST checks.",
+        "A closer look gave the same value."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": 3.3673,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 3.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 0.6,
+        "lp_margin": 3.752,
+        "lp_mean": -0.0129,
+        "lp_min": -0.0339,
+        "n_tokens": 7.0,
+        "proven": 1.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 3.0,
+        "twins": 0.0
+      },
+      "box": [
+        1227,
+        1097,
+        1352,
+        1140
+      ],
+      "read_a": "2,02,509.88",
+      "read_b": "2,02,509.88",
+      "read_crop": "2,02,509.88",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "2,13,167.88 (subtotal)"
+      ],
+      "rules": {
+        "lines_sum": "pass",
+        "parts_sum": "pass",
+        "taxable_value:format": "pass",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "0.00",
+      "status": "accept",
+      "trust": 0.9976,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 7.6007,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.1847,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 8.76,
+        "lp_mean": -0.0002,
+        "lp_min": -0.0005,
+        "n_tokens": 3.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        1301,
+        1140,
+        1351,
+        1185
+      ],
+      "read_a": "0.00",
+      "read_b": "0.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst:format": "pass",
+        "cgst_equals_sgst": "not_applicable",
+        "parts_sum": "pass",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": "0.00",
+      "status": "accept",
+      "trust": 0.9977,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 8.1116,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 8.2805,
+        "lp_mean": -0.0001,
+        "lp_min": -0.0003,
+        "n_tokens": 3.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        1300,
+        1187,
+        1348,
+        1230
+      ],
+      "read_a": "0.00",
+      "read_b": "0.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst_equals_sgst": "not_applicable",
+        "parts_sum": "pass",
+        "sgst:format": "pass",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "10,125.49",
+      "status": "accept",
+      "trust": 0.9939,
+      "reasons": [
+        "Two different readings agree.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 5.8076,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.1608,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.3,
+        "lp_margin": 6.3803,
+        "lp_mean": -0.0012,
+        "lp_min": -0.003,
+        "n_tokens": 5.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        1249,
+        1230,
+        1349,
+        1275
+      ],
+      "read_a": "10,125.49",
+      "read_b": "10,125.49",
+      "read_crop": "10,125.49",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "igst:format": "pass",
+        "parts_sum": "pass",
+        "tax_type": "unavailable",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "2,12,635.00",
+      "status": "accept",
+      "trust": 0.9928,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks.",
+        "A closer look gave the same value."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 0.0691,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.1961,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 0.132,
+        "lp_mean": -0.0963,
+        "lp_min": -0.6592,
+        "n_tokens": 7.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        1199,
+        1327,
+        1347,
+        1370
+      ],
+      "read_a": "2,12,635.00",
+      "read_b": "2,12,635.00",
+      "read_crop": "2,12,635.00",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "parts_sum": "pass",
+        "total:format": "pass",
+        "words_equal_figures": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "रुपये दो लाख बारह हजार छह सौ पैसे नांव",
+      "status": "review",
+      "trust": 0.3125,
+      "reasons": [
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "On a closer look, Patram could not read it.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.206,
+        "belief": -1.4723,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1333,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.1133,
+        "lp_mean": -0.2575,
+        "lp_min": -1.6788,
+        "n_tokens": 40.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "रुपये दो लाख बारह हजार छह सौ पैसे नांव",
+      "read_b": "सप्तवें दो सालख बारह हजार छह सौ पैसे सात मात्र",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "सप्तवें दो सालख बारह हजार छह सौ पैसे सात मात्र (words)"
+      ],
+      "rules": {
+        "words_equal_figures": "unavailable"
+      },
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 11,
+  "tokens": 18104,
+  "seconds": 0.0,
+  "simulated": false,
+  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "meta": {
+    "condition": "blur",
+    "family": "bilingual_trader",
+    "policy_certified": false,
+    "policy_gate": 8,
+    "policy_mode": "SIGNAL",
+    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+    "role": "fit",
+    "source": "patram_1_5_synthetic_dev",
+    "display_name": "Swarnanetra Balaji Saree Emporium - WH-3010-25-26"
+  }
+}

@@ -276,18 +276,22 @@ class BillStore:
             else:
                 first_policy = next((b.get("policy", "") for b in bills if b.get("policy")), "")
                 policy_note = first_policy or ("simulated demo policy" if any_sim else "stored results")
-                calibrated = False
-                calibration_note = "not calibrated"
+                calibrated = any(bool((b.get("meta") or {}).get("policy_certified")) for b in bills)
+                calibration_note = "" if calibrated else "not calibrated"
                 ocr_engines = []
                 ocr_warning = ""
                 sel = select_policy_for_mode(None, only_proven=self._only_proven)
                 only_proven = sel.only_proven
                 only_proven_connected = sel.connected
                 only_proven_note = sel.note
+            real_demo_output = (not any_sim) and any(
+                (b.get("meta") or {}).get("source") == "patram_1_5_synthetic_dev" for b in bills
+            )
             return {
                 "mode": self.mode,
                 "can_upload": self.can_upload,
                 "any_simulated": any_sim,
+                "real_demo_output": real_demo_output,
                 "queue_active": queue_active,
                 "policy_note": policy_note,
                 "calibrated": calibrated,

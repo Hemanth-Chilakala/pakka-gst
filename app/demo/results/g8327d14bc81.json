@@ -1,0 +1,619 @@
+{
+  "doc_id": "g8327d14bc81",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "HIMNETRA TYRES & BATTERIES PVT. LTD.",
+      "status": "accept",
+      "trust": 0.9245,
+      "reasons": [
+        "The value is printed next to the right label.",
+        "A closer look gave the same value."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.6,
+        "belief": 2.8379,
+        "both": 0.2912,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.2275,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 3.2344,
+        "lp_mean": -0.007,
+        "lp_min": -0.0569,
+        "n_tokens": 15.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        80,
+        73,
+        554,
+        143
+      ],
+      "read_a": "HIMNETRA TYRES & BATTERIES PVT. LTD.",
+      "read_b": "HIMNETRA TYRES & BATTERIES PVT. LTD",
+      "read_crop": "HIMNETRA TYRES & BATTERIES PVT. LTD.",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "27EPCU078221",
+      "status": "review",
+      "trust": 0.0005,
+      "reasons": [
+        "The supplier's GSTIN does not have the 15-character GSTIN pattern.",
+        "The page seems to show '32RZCXK2216Q2ZG' at this label.",
+        "A closer look gave '32RZCXXK2236Q2ZG' instead of '27EPCU078221'.",
+        "A second reading of the page did not find this value.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 2.0,
+        "agree": 0.0,
+        "belief": -3.9026,
+        "both": 0.0,
+        "check_fail": 1.0,
+        "check_pass": 0.0,
+        "clarity": 0.1412,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.018,
+        "lp_mean": -2.3868,
+        "lp_min": -3.9226,
+        "n_tokens": 6.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 1.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "27EPCU078221",
+      "read_b": null,
+      "read_crop": "32RZCXXK2236Q2ZG",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "32RZCXK2216Q2ZG (supplier)",
+        "32RZCXX2216Q2ZG (buyer)"
+      ],
+      "rules": {
+        "gstins_differ": "pass",
+        "supplier_gstin:checksum": "not_applicable",
+        "supplier_gstin:format": "fail",
+        "supplier_gstin:state": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "32RZCXX2216Q2ZG",
+      "status": "review",
+      "trust": 0.0056,
+      "reasons": [
+        "The buyer's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
+        "A closer look gave '32RZCXK2216Q2ZG' instead of '32RZCXX2216Q2ZG'.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": -0.812,
+        "both": 0.0,
+        "check_fail": 1.0,
+        "check_pass": 0.0,
+        "clarity": 0.1451,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.28,
+        "lp_margin": 0.9482,
+        "lp_mean": -0.3608,
+        "lp_min": -1.1794,
+        "n_tokens": 11.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 1.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        110,
+        218,
+        246,
+        255
+      ],
+      "read_a": "32RZCXX2216Q2ZG",
+      "read_b": "32RZCXX2216Q2ZG",
+      "read_crop": "32RZCXK2216Q2ZG",
+      "status_before_crop": "review",
+      "suggestion": "32RZCXK2216Q2ZG",
+      "competing": [],
+      "rules": {
+        "buyer_gstin:checksum": "fail",
+        "buyer_gstin:format": "pass",
+        "buyer_gstin:holder_type": "not_applicable",
+        "buyer_gstin:state": "pass",
+        "gstins_differ": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "7243",
+      "status": "review",
+      "trust": 0.675,
+      "reasons": [
+        "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
+        "On a closer look, Patram could not read it.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": -1.5827,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1412,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.1494,
+        "lp_mean": -0.8952,
+        "lp_min": -1.7695,
+        "n_tokens": 2.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "7243",
+      "read_b": "7243",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "27EPCU078221 (gstin)",
+        "03-01-2026 (date)",
+        "32 (place of supply)",
+        "32RZCXX2216Q2ZG (gstin)"
+      ],
+      "rules": {
+        "invoice_no_format": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "01-01-2026",
+      "status": "review",
+      "trust": 0.1005,
+      "reasons": [
+        "Nothing on the page says that this is the invoice date.",
+        "A closer look gave '03-01-2026' instead of '01-01-2026'.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 2.0,
+        "agree": 0.27,
+        "belief": 0.4745,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1412,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.606,
+        "lp_mean": -0.1058,
+        "lp_min": -0.4838,
+        "n_tokens": 6.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "01-01-2026",
+      "read_b": "03-01-2026",
+      "read_crop": "03-01-2026",
+      "status_before_crop": "review",
+      "suggestion": "03-01-2026",
+      "competing": [
+        "03-01-2026 (date)"
+      ],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "32 - Kerala",
+      "status": "review",
+      "trust": 0.2676,
+      "reasons": [
+        "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
+        "A closer look gave '32 - Kozhikode' instead of '32 - Kerala'.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": 1.8793,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.1412,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 2.4804,
+        "lp_mean": -0.0924,
+        "lp_min": -0.1421,
+        "n_tokens": 3.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "32 - Kerala",
+      "read_b": "32 - Kerala",
+      "read_crop": "32 - Kozhikode",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "place_consistent": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "50383.65",
+      "status": "accept",
+      "trust": 0.2743,
+      "reasons": [
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.0,
+        "belief": 0.5991,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.0863,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 1.156,
+        "lp_mean": -0.2366,
+        "lp_min": -0.4378,
+        "n_tokens": 4.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0833,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        515,
+        481,
+        584,
+        512
+      ],
+      "read_a": "50383.65",
+      "read_b": null,
+      "read_crop": "50383.63",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "lines_sum": "unavailable",
+        "parts_sum": "pass",
+        "taxable_value:format": "pass",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "4534.53",
+      "status": "accept",
+      "trust": 0.6689,
+      "reasons": [
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": -0.9135,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 3.0,
+        "clarity": 0.0941,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 1.4557,
+        "lp_mean": -0.437,
+        "lp_min": -1.2508,
+        "n_tokens": 4.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.3333,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        527,
+        504,
+        584,
+        529
+      ],
+      "read_a": "4534.53",
+      "read_b": null,
+      "read_crop": "534.53",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst:format": "pass",
+        "cgst_equals_sgst": "pass",
+        "parts_sum": "pass",
+        "tax_type": "unavailable",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": "4534.53",
+      "status": "accept",
+      "trust": 0.6935,
+      "reasons": [
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 0.4376,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 3.0,
+        "clarity": 0.0941,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 1.7475,
+        "lp_mean": -0.2146,
+        "lp_min": -0.4981,
+        "n_tokens": 4.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.3333,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        527,
+        504,
+        584,
+        529
+      ],
+      "read_a": "4534.53",
+      "read_b": null,
+      "read_crop": "0.24",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst_equals_sgst": "pass",
+        "parts_sum": "pass",
+        "sgst:format": "pass",
+        "tax_type": "unavailable",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "0.24",
+      "status": "review",
+      "trust": 0.003,
+      "reasons": [
+        "The other amounts of the bill add up only without this value.",
+        "On a closer look, Patram could not read it.",
+        "A second reading of the page did not find this value.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 1.3089,
+        "both": 0.0,
+        "check_fail": 1.0,
+        "check_pass": 0.0,
+        "clarity": 0.102,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 1.8481,
+        "lp_mean": -0.1033,
+        "lp_min": -0.2391,
+        "n_tokens": 3.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.3333,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        554,
+        540,
+        586,
+        569
+      ],
+      "read_a": "0.24",
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": "0.00",
+      "competing": [],
+      "rules": {
+        "igst:format": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "59453/-",
+      "status": "accept",
+      "trust": 0.2612,
+      "reasons": [
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.0,
+        "belief": 0.6545,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.1412,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 1.6001,
+        "lp_mean": -0.2424,
+        "lp_min": -0.4185,
+        "n_tokens": 3.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0833,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "59453/-",
+      "read_b": null,
+      "read_crop": "54953",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "parts_sum": "pass",
+        "total:format": "pass",
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Indian Rupees Fifty Nine Thousand Four Hundred Fifty Three Only",
+      "status": "accept",
+      "trust": 0.6159,
+      "reasons": [
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 2.9727,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.0902,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.2727,
+        "lp_margin": 3.54,
+        "lp_mean": -0.0147,
+        "lp_min": -0.0499,
+        "n_tokens": 11.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0833,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        518,
+        563,
+        574,
+        592
+      ],
+      "read_a": "Indian Rupees Fifty Nine Thousand Four Hundred Fifty Three Only",
+      "read_b": null,
+      "read_crop": "Indian Rupees Fifty Nine Thousand Four Hundred Fifty Three Only",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "Iedon Rupees Fifty Nise (no label)",
+        "Thoosand Four Howdred Fifty (no label)"
+      ],
+      "rules": {
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    }
+  ],
+  "flags": [
+    "second_read_truncated"
+  ],
+  "calls": 15,
+  "tokens": 18827,
+  "seconds": 0.0,
+  "simulated": false,
+  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "meta": {
+    "condition": "phone",
+    "family": "billbook_ruled",
+    "policy_certified": false,
+    "policy_gate": 8,
+    "policy_mode": "SIGNAL",
+    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+    "role": "fit",
+    "source": "patram_1_5_synthetic_dev",
+    "display_name": "HIMNETRA TYRES & BATTERIES PVT. LTD. - 7243"
+  }
+}

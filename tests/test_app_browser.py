@@ -86,33 +86,38 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
 
             # 1. Inbox at 1280px
             page.goto(base_url, wait_until="networkidle")
-            assert page.locator("#simulated-banner").is_visible()
-            assert "Sample data, not model output" in page.locator("#simulated-banner").inner_text()
+            assert page.locator("#simulated-banner").is_hidden()
+            assert page.locator("#real-demo-banner").is_visible()
+            real_banner_en = page.locator("#real-demo-banner").inner_text()
+            assert "Real Patram 1.5 output on synthetic development bills" in real_banner_en
+            assert "SIGNAL" in real_banner_en
+            assert "gate 8" in real_banner_en
+            assert "Sample data, not model output" not in page.locator("body").inner_text()
             assert "Bills stay on this machine" in page.locator("body").inner_text()
             assert "guaranteed" not in page.locator("body").inner_text().lower()
             assert page.locator("#bill-list-body tr").count() == 12
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
 
-            # 2. Open printed-wrong bill (g25011283013) -> Review Desk
-            page.locator("#bill-list-body tr", has_text="Ratnasagar Cargo Movers").click()
-            page.wait_for_selector('[data-field-card="total"]')
+            # 2. Open printed-wrong bill (ge941a83be20) -> Review Desk
+            page.locator("#bill-list-body tr", has_text="Shree Rudrapushp Textiles").click()
+            page.wait_for_selector('[data-field-card="sgst"]')
 
             # Accepted fields start collapsed
             assert page.locator("#toggle-accept").get_attribute("aria-expanded") == "false"
             assert page.locator("#list-accept").is_hidden()
 
             # Suggestion and verbatim reasons from the result are visible, NOT auto-applied
-            bill_math = page.evaluate("async () => (await fetch('/api/bills/g25011283013')).json()")
-            total_field = next(f for f in bill_math["fields"] if f["name"] == "total")
-            total_card = page.locator('[data-field-card="total"]')
-            assert total_field["value"] in total_card.inner_text()
-            assert total_field["suggestion"] in total_card.inner_text()
-            for expected_reason in total_field["reasons"]:
-                assert expected_reason in total_card.inner_text()
+            bill_math = page.evaluate("async () => (await fetch('/api/bills/ge941a83be20')).json()")
+            sgst_field = next(f for f in bill_math["fields"] if f["name"] == "sgst")
+            sgst_card = page.locator('[data-field-card="sgst"]')
+            assert sgst_field["value"] in sgst_card.inner_text()
+            assert sgst_field["suggestion"] in sgst_card.inner_text()
+            for expected_reason in sgst_field["reasons"]:
+                assert expected_reason in sgst_card.inner_text()
 
             # Enlarged crop canvas is drawn with positive size
-            crop_w = page.locator('canvas[data-crop-field="total"]').evaluate("c => c.width")
-            crop_h = page.locator('canvas[data-crop-field="total"]').evaluate("c => c.height")
+            crop_w = page.locator('canvas[data-crop-field="sgst"]').evaluate("c => c.width")
+            crop_h = page.locator('canvas[data-crop-field="sgst"]').evaluate("c => c.height")
             assert crop_w > 0 and crop_h > 0
 
             # Clicking a box on the bill selects that field (and expands Accepted if needed)
@@ -120,54 +125,49 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             assert page.locator("#toggle-accept").get_attribute("aria-expanded") == "true"
             assert "is-selected" in (page.locator('[data-field-card="supplier_gstin"]').get_attribute("class") or "")
 
-            # Select total again, test keyboard flow: S applies suggestion and advances to amount_in_words!
-            page.locator('[data-field-card="total"]').click()
+            # Select sgst, test keyboard flow: S applies suggestion (982.14) and advances to next open field (taxable_value)
+            page.locator('[data-field-card="sgst"]').click()
             page.keyboard.press("s")
-            page.wait_for_selector('#group-resolved [data-field-card="total"]')
-            assert "2,516.94" in page.locator('#group-resolved [data-field-card="total"]').inner_text()
-            # Focus advanced to remaining open field: amount_in_words
-            assert "is-selected" in (page.locator('[data-field-card="amount_in_words"]').get_attribute("class") or "")
+            page.wait_for_selector('#group-resolved [data-field-card="sgst"]')
+            assert "982.14" in page.locator('#group-resolved [data-field-card="sgst"]').inner_text()
+            assert "is-selected" in (page.locator('[data-field-card="taxable_value"]').get_attribute("class") or "")
+
+            # Confirm taxable_value ('c'), advance to cgst, mark cgst not_on_bill ('x'), then edit total ('e') -> Ready!
+            page.keyboard.press("c")
+            page.wait_for_selector('#group-resolved [data-field-card="taxable_value"]')
+            assert "is-selected" in (page.locator('[data-field-card="cgst"]').get_attribute("class") or "")
+            page.keyboard.press("x")
+            page.wait_for_selector('#group-resolved [data-field-card="cgst"]')
+            assert "Marked not on bill" in page.locator('#group-resolved [data-field-card="cgst"]').inner_text()
+            assert "is-selected" in (page.locator('[data-field-card="total"]').get_attribute("class") or "")
 
             # Keyboard 'e' opens inline editor, type corrected value + Enter saves it
             page.keyboard.press("e")
             edit_input = page.locator("#active-edit-input")
             assert edit_input.is_visible()
-            edit_input.fill("Indian Rupees Two Thousand Five Hundred Sixteen and Ninety Four Paise Only")
+            edit_input.fill("41,250.00")
             edit_input.press("Enter")
             page.wait_for_selector("#all-clear-card:not([hidden])")
             assert "Ready" in page.locator("#review-progress-pill").inner_text()
 
-            # Navigate to next bill via ']' or inbox -> check blur bill (gfb3c9161756) for Confirm ('c') and Not on bill ('x')
+            # 3. Check injection bill (gb86b82fca13) -> Page Notice banner + Hindi switch (banner translates, reasons do NOT!)
             page.locator("#nav-inbox").click()
-            page.locator("#bill-list-body tr", has_text="Suryavrat Saree Emporium").click()
-            page.wait_for_selector('[data-field-card="supplier_gstin"]')
-            # Press 'j' to move to taxable_value, press 'c' to confirm it
-            page.keyboard.press("j")
-            assert "is-selected" in (page.locator('[data-field-card="taxable_value"]').get_attribute("class") or "")
-            page.keyboard.press("c")
-            page.wait_for_selector('#group-resolved [data-field-card="taxable_value"]')
-            # Remaining open field is supplier_gstin; press 'x' to mark as not on bill
-            page.keyboard.press("x")
-            page.wait_for_selector("#all-clear-card:not([hidden])")
-            assert "Marked not on bill" in page.locator('#group-resolved [data-field-card="supplier_gstin"]').inner_text()
-
-            # 3. Check injection bill (ga00b22eb5d5) -> Page Notice banner + Hindi switch (chrome only, not reasons!)
-            page.locator("#nav-inbox").click()
-            page.locator("#bill-list-body tr", has_text="Kanakpath Consulting").click()
+            page.locator("#bill-list-body tr", has_text="Vedarath Surgicals").click()
             page.wait_for_selector("#page-flags-banner:not([hidden])")
             assert "Instruction-like text" in page.locator("#page-flags-banner").inner_text()
-            bill_flag = page.evaluate("async () => (await fetch('/api/bills/ga00b22eb5d5')).json()")
-            buyer_field = next(f for f in bill_flag["fields"] if f["name"] == "buyer_gstin")
-            reason_before = page.locator('[data-field-card="buyer_gstin"] .reason-list').inner_text()
-            for expected_reason in buyer_field["reasons"]:
+            bill_flag = page.evaluate("async () => (await fetch('/api/bills/gb86b82fca13')).json()")
+            tot_field = next(f for f in bill_flag["fields"] if f["name"] == "total")
+            reason_before = page.locator('[data-field-card="total"] .reason-list').inner_text()
+            for expected_reason in tot_field["reasons"]:
                 assert expected_reason in reason_before
 
             # Switch to Hindi
             page.locator("#lang-hi").click()
+            assert "सिंथेटिक विकास बिलों पर असली Patram 1.5 आउटपुट" in page.locator("#real-demo-banner").inner_text()
             assert "समीक्षा डेस्क" in page.locator("#nav-review").inner_text()
             assert "आपकी जांच आवश्यक" in page.locator("#group-review").inner_text()
             # Reasons MUST NOT be translated by the Hindi switch
-            reason_after = page.locator('[data-field-card="buyer_gstin"] .reason-list').inner_text()
+            reason_after = page.locator('[data-field-card="total"] .reason-list').inner_text()
             assert reason_after == reason_before
             # Switch back to EN
             page.locator("#lang-en").click()
@@ -175,8 +175,8 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             # 4. Export screen guardrail: selecting an open bill triggers confirmation modal
             page.locator("#nav-export").click()
             page.wait_for_selector("#export-bill-list tr")
-            # Select an unfinished bill (ga00b22eb5d5 still has 1 open field)
-            page.locator('input[data-export-bill="ga00b22eb5d5"]').check()
+            # Select an unfinished bill (gb86b82fca13 still has 2 open fields)
+            page.locator('input[data-export-bill="gb86b82fca13"]').check()
             page.locator("#btn-export-csv").click()
             assert page.locator("#open-confirm-modal").is_visible()
             # Confirm export with open fields
@@ -287,15 +287,19 @@ def test_browser_static_export_site_works_standalone(tmp_path: Path):
             page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
 
             page.goto(static_url + "/index.html", wait_until="networkidle")
-            assert page.locator("#simulated-banner").is_visible()
+            assert page.locator("#simulated-banner").is_hidden()
+            assert page.locator("#real-demo-banner").is_visible()
+            assert "Real Patram 1.5 output on synthetic development bills" in page.locator("#real-demo-banner").inner_text()
+            assert "SIGNAL" in page.locator("#real-demo-banner").inner_text()
             assert page.locator("#bill-list-body tr").count() == 12
 
             # Open bill in Review Desk and verify crop + keyboard action work offline
-            page.locator("#bill-list-body tr", has_text="Ratnasagar Cargo Movers").click()
-            page.wait_for_selector('[data-field-card="total"]')
-            assert page.locator('canvas[data-crop-field="total"]').evaluate("c => c.width") > 0
+            page.locator("#bill-list-body tr", has_text="Shree Rudrapushp Textiles").click()
+            page.wait_for_selector('[data-field-card="sgst"]')
+            assert page.locator('canvas[data-crop-field="sgst"]').evaluate("c => c.width") > 0
+            page.locator('[data-field-card="sgst"]').click()
             page.keyboard.press("s")
-            page.wait_for_selector('#group-resolved [data-field-card="total"]')
+            page.wait_for_selector('#group-resolved [data-field-card="sgst"]')
 
             # Export works in static mode
             page.locator("#nav-export").click()

@@ -153,7 +153,7 @@ def test_pipeline_runner_passes_real_today_to_config(monkeypatch):
     assert captured["config"].today != REFERENCE_DATE
 
 
-def test_demo_loads_12_simulated_bills_and_sets_security_headers():
+def test_demo_loads_12_real_patram_bills_and_sets_security_headers():
     app = create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)
     with TestClient(app) as client:
         r_idx = client.get("/")
@@ -166,12 +166,18 @@ def test_demo_loads_12_simulated_bills_and_sets_security_headers():
         assert r.status_code == 200
         data = r.json()
         assert data["mode"] == "demo"
-        assert data["any_simulated"] is True
+        assert data["any_simulated"] is False
+        assert data["real_demo_output"] is True
+        assert "SIGNAL" in data["policy_note"]
+        assert "gate 8" in data["policy_note"]
         assert len(data["bills"]) == 12
-        assert all(b["simulated"] is True for b in data["bills"])
-        # Injection smoke bill has page flag
-        inj = next(b for b in data["bills"] if b["doc_id"] == "ga00b22eb5d5")
+        assert all(b["simulated"] is False for b in data["bills"])
+        # Injection bill has instruction_like_text flag; combined bill has several_documents page hold
+        inj = next(b for b in data["bills"] if b["doc_id"] == "gb86b82fca13")
         assert "instruction_like_text" in inj["flags"]
+        hold = next(b for b in data["bills"] if b["doc_id"] == "g37db5b416c2")
+        assert "several_documents" in hold["flags"]
+        assert hold["page_hold"] is True
 
 
 def test_upload_validation_rejects_bad_types_sizes_broken_files_and_too_many_pages(tmp_path: Path):
@@ -270,9 +276,8 @@ def test_upload_keeps_filename_out_of_paths_and_runs_one_bill_at_a_time(tmp_path
 def test_export_states_provenance_and_open_fields_guardrail():
     app = create_app(mode="demo", demo_dir=DEFAULT_DEMO_DIR)
     with TestClient(app) as client:
-        state = client.get("/api/state").json()
-        clean_id = "g036cc3e5731"     # 0 open fields -> finished
-        wrong_id = "g25011283013"     # 2 open fields (total, amount_in_words)
+        clean_id = "g89fdcc2884b"     # 0 open fields -> finished, with abstained CGST/SGST
+        wrong_id = "ge941a83be20"     # 4 open fields (taxable_value, cgst, sgst with suggestion 982.14, total)
 
         # 1. Finished bill exports CSV & JSON without extra confirmation
         r_csv = client.post("/api/export", json={"bill_ids": [clean_id], "format": "csv", "confirm_open_fields": False})
@@ -300,16 +305,21 @@ def test_export_states_provenance_and_open_fields_guardrail():
         assert r_force.status_code == 200
         forced = r_force.json()
         assert forced["bills"][0]["export_state"] == "exported_with_open_fields"
-        assert forced["bills"][0]["fields"]["total"]["source"] == "unreviewed"
-        # Suggestion was NOT applied automatically
-        assert forced["bills"][0]["fields"]["total"]["value"] == "2,515.00"
+        assert forced["bills"][0]["fields"]["sgst"]["source"] == "unreviewed"
+        # Suggestion (982.14) was NOT applied automatically
+        assert forced["bills"][0]["fields"]["sgst"]["value"] == "582.14"
 
-        # 4. Correct one field, confirm the other -> bill becomes finished with accurate provenance!
-        r1 = client.post(f"/api/bills/{wrong_id}/fields/total", json={"action": "correct", "value": "2,516.94"})
+        # 4. Correct sgst and confirm the other three open fields -> bill becomes finished with accurate provenance!
+        r1 = client.post(f"/api/bills/{wrong_id}/fields/sgst", json={"action": "correct", "value": "982.14"})
         assert r1.status_code == 200
         assert r1.json()["is_finished"] is False
 
-        r2 = client.post(f"/api/bills/{wrong_id}/fields/amount_in_words", json={"action": "confirm"})
+        for fname in ("taxable_value", "cgst"):
+            rx = client.post(f"/api/bills/{wrong_id}/fields/{fname}", json={"action": "confirm"})
+            assert rx.status_code == 200
+            assert rx.json()["is_finished"] is False
+
+        r2 = client.post(f"/api/bills/{wrong_id}/fields/total", json={"action": "confirm"})
         assert r2.status_code == 200
         assert r2.json()["is_finished"] is True
 
@@ -321,19 +331,55 @@ def test_export_states_provenance_and_open_fields_guardrail():
         assert r_done.status_code == 200
         done_rows = {row["field"]: row for row in csv.DictReader(io.StringIO(r_done.text))}
         assert done_rows["supplier_name"]["source"] == "accepted_by_pakka"
-        assert done_rows["total"]["source"] == "corrected_by_person"
-        assert done_rows["total"]["value"] == "2,516.94"
-        assert done_rows["amount_in_words"]["source"] == "confirmed_by_person"
+        assert done_rows["sgst"]["source"] == "corrected_by_person"
+        assert done_rows["sgst"]["value"] == "982.14"
+        assert done_rows["total"]["source"] == "confirmed_by_person"
         assert done_rows["total"]["export_state"] == "finished"
 
         # 5. Mark a field as not_on_bill -> provenance is marked_not_on_bill and value is empty
-        r3 = client.post(f"/api/bills/{wrong_id}/fields/amount_in_words", json={"action": "not_on_bill"})
+        r3 = client.post(f"/api/bills/{wrong_id}/fields/total", json={"action": "not_on_bill"})
         assert r3.status_code == 200
         r_nb = client.post("/api/export", json={"bill_ids": [wrong_id], "format": "json", "confirm_open_fields": False})
         assert r_nb.status_code == 200
-        nb_field = r_nb.json()["bills"][0]["fields"]["amount_in_words"]
+        nb_field = r_nb.json()["bills"][0]["fields"]["total"]
         assert nb_field["source"] == "marked_not_on_bill"
         assert nb_field["value"] is None
+
+
+def test_build_real_demo_refuses_non_fit_roles_and_missing_cache(tmp_path: Path):
+    from app.build_real_demo import build_real_demo
+    from pakka.trust.model import default_policy
+    from pakka.types import MissingGeneration
+
+    # 1. Refuses any bill whose role/split is not "fit"
+    bad_manifest = tmp_path / "bad.jsonl"
+    bad_manifest.write_text(
+        json.dumps({"id": "g_cal_01", "split": "calibrate", "image": "images/calibrate/g_cal_01.jpg"}) + "\n",
+        encoding="utf-8",
+    )
+    pol_path = tmp_path / "pol.json"
+    default_policy().save(pol_path)
+    empty_cache = tmp_path / "empty_cache"
+    empty_cache.mkdir()
+
+    with pytest.raises(ValueError, match="Refusing non-fit bill"):
+        build_real_demo(empty_cache, pol_path, tmp_path / "out", manifest_path=bad_manifest, bill_ids=["g_cal_01"])
+
+    # 2. Refuses P05..P20 IDs even if listed
+    fit_manifest = tmp_path / "fit.jsonl"
+    img_dir = tmp_path / "images" / "fit"
+    img_dir.mkdir(parents=True)
+    Image.new("RGB", (300, 400), (255, 255, 255)).save(img_dir / "g_fit_01.jpg", format="JPEG")
+    fit_manifest.write_text(
+        json.dumps({"id": "g_fit_01", "split": "fit", "image": "images/fit/g_fit_01.jpg", "condition": "clean", "family": "tally_grid"}) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Refusing restricted bill ID"):
+        build_real_demo(empty_cache, pol_path, tmp_path / "out", manifest_path=fit_manifest, images_root=tmp_path, bill_ids=["P05"])
+
+    # 3. Missing cached generation raises MissingGeneration (never falls back to sample data)
+    with pytest.raises(MissingGeneration):
+        build_real_demo(empty_cache, pol_path, tmp_path / "out", manifest_path=fit_manifest, images_root=tmp_path, bill_ids=["g_fit_01"])
 
 
 def test_rebuild_demo_removes_simulated_flag_and_export_static_works(tmp_path: Path):

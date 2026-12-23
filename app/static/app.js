@@ -45,6 +45,8 @@
       local_notice_short: "Bills stay on this machine",
       simulated_title: "Sample data, not model output",
       simulated_detail: "Showing hand-prepared results for smoke bills until real model output is loaded.",
+      real_demo_title: "Real Patram 1.5 output on synthetic development bills",
+      real_demo_policy_prefix: "Decided by policy:",
       kpi_handled_label: "Fields handled without a look",
       kpi_handled_sub: "Accepted by Pakka or absent on the bill. Check only what is flagged.",
       kpi_open_label: "Needs your look",
@@ -56,6 +58,7 @@
       upload_title: "Drop JPG, PNG, or PDF purchase bills here",
       upload_sub: "Bills stay on this machine. Processed one page at a time while you work.",
       upload_demo_title: "Stored sample bills loaded (demo mode)",
+      upload_real_demo_title: "Stored Patram 1.5 output loaded (demo mode)",
       upload_demo_sub: "Bills stay on this machine. Start with --model WEIGHTS or --server URL to read new uploads.",
       upload_static_title: "Read-only static demo site",
       upload_static_sub: "You can test review, keyboard flow, and export here. Run Pakka locally to read your own bills.",
@@ -188,6 +191,8 @@
       local_notice_short: "बिल इसी मशीन पर रहते हैं",
       simulated_title: "Sample data, not model output (नमूना डेटा)",
       simulated_detail: "असली मॉडल आउटपुट लोड होने तक 12 स्मोक बिलों के नमूना परिणाम दिखाए जा रहे हैं।",
+      real_demo_title: "सिंथेटिक विकास बिलों पर असली Patram 1.5 आउटपुट",
+      real_demo_policy_prefix: "निर्णय करने वाली नीति:",
       kpi_handled_label: "बिना जांच के तैयार फ़ील्ड",
       kpi_handled_sub: "पक्का द्वारा स्वीकृत या बिल पर अनुपस्थित। केवल चिह्नित फ़ील्ड देखें।",
       kpi_open_label: "जांच के लिए शेष",
@@ -199,6 +204,7 @@
       upload_title: "JPG, PNG या PDF खरीद बिल यहां छोड़ें",
       upload_sub: "बिल इसी मशीन पर रहते हैं। एक समय में एक पेज पढ़ा जाता है।",
       upload_demo_title: "नमूना बिल लोड हैं (डेमो मोड)",
+      upload_real_demo_title: "असली Patram 1.5 आउटपुट लोड है (डेमो मोड)",
       upload_demo_sub: "बिल इसी मशीन पर रहते हैं। नए बिल पढ़ने के लिए --model या --server के साथ चलाएं।",
       upload_static_title: "रीड-ओनली स्टैटिक डेमो साइट",
       upload_static_sub: "आप यहां समीक्षा, कीबोर्ड और एक्सपोर्ट जांच सकते हैं। अपने बिल के लिए पक्का लोकल चलाएं।",
@@ -336,6 +342,7 @@
       mode: isStaticMode ? "static" : "demo",
       can_upload: false,
       any_simulated: false,
+      real_demo_output: false,
       queue_active: false,
       policy_note: "",
       calibrated: false,
@@ -845,7 +852,22 @@
       btn.classList.toggle("is-active", btn.getAttribute("data-view") === state.view);
     }
 
-    document.getElementById("simulated-banner").hidden = !state.serverState.any_simulated;
+    const showSim = Boolean(state.serverState.any_simulated);
+    const showRealDemo = !showSim && Boolean(state.serverState.real_demo_output);
+    document.getElementById("simulated-banner").hidden = !showSim;
+    const realBanner = document.getElementById("real-demo-banner");
+    if (realBanner) {
+      realBanner.hidden = !showRealDemo;
+      if (showRealDemo) {
+        const titleEl = document.getElementById("real-demo-banner-title");
+        if (titleEl) titleEl.textContent = t("real_demo_title");
+        const detailEl = document.getElementById("real-demo-policy-detail");
+        if (detailEl) {
+          const policyText = state.serverState.policy_note || "stored results";
+          detailEl.textContent = t("real_demo_policy_prefix") + " " + policyText;
+        }
+      }
+    }
     renderPolicyStrip();
   }
 
@@ -969,7 +991,7 @@
     } else if (!state.serverState.can_upload) {
       dropzone.classList.add("is-disabled");
       browseBtn.hidden = true;
-      uploadTitle.textContent = t("upload_demo_title");
+      uploadTitle.textContent = state.serverState.real_demo_output ? t("upload_real_demo_title") : t("upload_demo_title");
       uploadSub.textContent = t("upload_demo_sub");
     } else {
       dropzone.classList.remove("is-disabled");
