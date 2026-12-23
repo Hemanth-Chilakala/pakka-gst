@@ -11,7 +11,7 @@ import numpy as np
 from . import analysis, config, evidence, figures, judge, metrics as M, protocol, report, truth
 from .frame import Frame, Output, build, split
 from .summary import Scorer, difference, plain
-from .systems import (END_TO_END, LABELS, OTHER, OURS, PRIMARY_BASELINE, SHOWN, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, strict_verdict, wanted)
+from .systems import (END_TO_END, LABELS, OTHER, OURS, PRIMARY_BASELINE, SHOWN, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, setup, strict_verdict, wanted)
 
 
 def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
@@ -60,7 +60,7 @@ def submit(pool: Executor, frames: dict[str, Frame], tests: list[Frame], frozen:
     pick = frozen["version"]
     protocol.compare(f"{frames['fit'].dataset}, the version", pick, choose_version(frames["fit"]))
     f_fit, f_cal, *tests = (as_chosen(f, pick) for f in (frames["fit"], frames["calibrate"], *tests))
-    return {s.name: pool.submit(run_one, s, f_fit, f_cal, tests, frozen["systems"]) for s in wanted(TRUST, ablations, gate_of(pick), other_gate(pick))}
+    return {s.name: pool.submit(run_one, s, f_fit, f_cal, tests, frozen["systems"], setup(f_fit.dataset, pick)) for s in wanted(TRUST, ablations, gate_of(pick), other_gate(pick))}
 
 
 def reading_quality(f: Frame, scorer: Scorer) -> dict:

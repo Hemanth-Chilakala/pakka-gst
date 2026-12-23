@@ -11,10 +11,11 @@ from dataclasses import asdict, replace
 
 import numpy as np
 
+from pakka.pipeline import Config, setup_of
 from pakka.trust import SYSTEMS, Certificate, Plan, Policy, System, TrustModel, certify, fit, freeze, plan_thresholds, without
 from pakka.trust.model import FEATURES, answered, cluster_of, out_of_fold, vetoes
 
-from . import config, protocol
+from . import config, ocr, protocol
 from .frame import Frame, Output
 
 PRIMARY_BASELINE, OURS = "token_rules", "ours"
@@ -148,11 +149,18 @@ def propose(system: System, f_fit: Frame, target: float = config.TARGET) -> dict
                                   "weights": model.weights, "ridge": model.ridge, **asdict(plan)}))
 
 
-def learn(system: System, frozen: dict, f_fit: Frame, f_cal: Frame) -> Policy:
+def setup(dataset: str, pick: dict | None) -> dict | None:
+    """How the rows behind the policy for bills were made. The pipeline shows a policy as certified only when it runs in exactly this way."""
+    if dataset != "gst":
+        return None
+    return setup_of(Config(**(pick or {}).get("config", {})), ocr.witnesses(dataset, config.CACHE / "witness", live=False))
+
+
+def learn(system: System, frozen: dict, f_fit: Frame, f_cal: Frame, made: dict | None = None) -> Policy:
     """The one recipe for every system: test the frozen thresholds on `calibrate`. If none passes, `freeze` gives all systems
     alike the loosest candidate whose share of wrong accepts there is within the target, labelled "empirical, not certified"."""
     model, plan = _frozen(system, frozen, f_fit)
-    return freeze(model, plan, certify(model, plan, f_cal.rows), f_cal.rows)
+    return freeze(model, plan, certify(model, plan, f_cal.rows), f_cal.rows, setup=made)
 
 
 def strict_test(system: System, frozen: dict, f_fit: Frame, f_cal: Frame) -> Certificate:
@@ -196,15 +204,15 @@ def wanted(names=TRUST, ablations: bool = True, gate: str = "proof", other: str 
             + ([replace(gated(SYSTEMS[OURS], other), name=OTHER[other])] if other else []))
 
 
-def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame], frozen: dict[str, dict | None] | None = None) -> list[Output] | None:
-    """Certify once, then score each test frame. With `frozen`, the plan recomputed here must be the frozen one, and the frozen one is used."""
+def run_one(system: System, f_fit: Frame, f_cal: Frame, tests: list[Frame], frozen: dict[str, dict | None] | None = None, made: dict | None = None) -> list[Output] | None:
+    """Certify once, then score each test frame. `made`: see `setup`. With `frozen`, the plan recomputed here must be the frozen one, and the frozen one is used."""
     entry = propose(system, f_fit)
     if frozen is not None:
         protocol.compare(f"{f_fit.dataset}, {system.name}", frozen.get(system.name), entry)
         entry = frozen.get(system.name)
     if entry is None:
         return None
-    policy, strict = learn(system, entry, f_fit, f_cal), strict_test(system, entry, f_fit, f_cal)
+    policy, strict = learn(system, entry, f_fit, f_cal, made), strict_test(system, entry, f_fit, f_cal)
     return [apply(policy, t, strict) for t in tests]
 
 

@@ -277,7 +277,7 @@ def test_a_crop_may_replace_a_value_only_if_that_pays_on_fit():
     finally:
         mod.choose_version = old
     for j in jobs.values():
-        _, (_, f_fit, f_cal, tests, _) = j.result()
+        _, (_, f_fit, f_cal, tests, *_) = j.result()
         assert f_fit is f_cal is tests[0] is adopt.kept
     assert "ours_signal" in jobs and "ours_gate" not in jobs
 
@@ -537,6 +537,27 @@ def test_the_strict_certificate_is_published(run, tmp_path):
         got = body["policies"][k]["strict"]
         assert got["certificate"]["trials"][0]["unsafe"] == o.strict_certificate.trials[0].unsafe and got["verdict"]
     assert "strict" not in body["policies"]["accept_all"]
+
+
+def test_the_exported_policy_says_how_its_rows_were_made(tmp_path):
+    """The app calls a policy certified only when it runs in exactly the measured way."""
+    from dataclasses import replace
+
+    from evals.systems import run_one, setup
+    from pakka.pipeline import Config, setup_of
+    from pakka.signals.witness import TesseractWitness
+    from pakka.signals.witness_rapid import RapidWitness
+
+    engines, f = [TesseractWitness(tmp_path, live=False), RapidWitness(tmp_path, live=False)], frames()
+    for adopt in (True, False):
+        made = setup("gst", {"chosen": "x", "config": {"adopt_crop": adopt}})
+        assert made == setup_of(Config.live(adopt_crop=adopt), engines) != setup_of(Config(adopt_crop=not adopt), engines)
+        policy = run_one(SYSTEMS[OURS], f["fit"], f["calibrate"], [f["test"]], made=made)[0].policy
+        policy = replace(policy, certified=True)             # these made-up rows are too few for a certificate; what matters is what becomes of one
+        policy.save(tmp_path / "p.json")
+        saved = Policy.load(tmp_path / "p.json")
+        assert saved.setup == made and saved.under(made).certified and not saved.under(setup_of(Config(adopt_crop=adopt), engines[:1])).certified
+    assert setup("cord", {"chosen": "STRICT"}) is None
 
 
 def test_the_made_up_rows_carry_every_signal():
