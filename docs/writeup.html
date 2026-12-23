@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pakka: write-up</title>
+<!-- Source of docs/Pakka_writeup.pdf. Print with Chrome or Edge, from the folder docs/:
+     chrome --headless --no-pdf-header-footer --print-to-pdf=Pakka_writeup.pdf writeup.html
+     Same text as WRITEUP.md: change both. For the figure, replace the box .slot by
+     <img src="../results/gst_risk_coverage.png" alt="Accuracy on accepted values against the share sent to a person"> -->
+<style>
+@page{size:A4;margin:13mm 15mm 12mm}
+*{box-sizing:border-box}
+body{margin:0;font:10pt/1.32 "Segoe UI",Arial,"Liberation Sans",sans-serif;color:#191919}
+h1{font-size:17pt;line-height:1.15;margin:0 0 1mm}
+.by{color:#555;margin:0 0 2.5mm}
+h2{font-size:12pt;margin:2.8mm 0 .8mm;color:#0f6b5c}
+p{margin:0 0 1.5mm}
+ol,ul{margin:0 0 1.5mm;padding-left:5mm}li{margin:0 0 .6mm}
+a{color:#0f6b5c;text-decoration:none}
+table{border-collapse:collapse;width:100%;margin:1mm 0 1.5mm;break-inside:avoid}
+th,td{border-bottom:.3pt solid #bbb;padding:.7mm 1.2mm;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{font-weight:600}
+figure{display:grid;grid-template-columns:128mm 1fr;gap:4mm;margin:1.5mm 0;break-inside:avoid;align-items:start}
+figure img,.slot{width:128mm;height:84.5mm;display:block}
+.slot{border:.8pt dashed #888;display:flex;align-items:center;justify-content:center;text-align:center;padding:6mm;color:#555}
+</style></head><body>
+<h1>Pakka: which answers of Patram 1.5 to trust</h1>
+<p class="by">The Pakka team · Patram Innovision Hackathon, Track 3 · Code: [[PENDING: repository URL]]</p>
+
+<h2>Problem</h2>
+<p>A small business claims back the GST it paid on purchases. For this, someone types each purchase bill into the books. Under <a href="https://cbic-gst.gov.in/pdf/01062021-CGST-Rules-2017-Part-A-Rules.pdf">Rule 36(2) of the CGST Rules</a> (text of June 2021), a bill that lacks some details can still support the claim if it shows the tax charged, the description, the total value, the GSTINs of supplier and buyer and, between states, the place of supply. Pakka reads all of these except the description. A model that reads them well but not always leaves two choices: check every value, or let wrong ones pass unseen. Pakka marks each of 12 fields <b>accept</b>, <b>review</b> or <b>abstain</b>, so that a person checks only the doubtful ones.</p>
+
+<h2>Approach</h2>
+<p><b>Patram does all the reading.</b> Everything else only decides whether to trust it.</p>
+<ol>
+<li><b>Two reads.</b> Patram reads the page as JSON fields, then as page text. We keep the probability of every token.</li>
+<li><b>Rules.</b> GSTIN check digit, state against tax type, rate × value = tax, parts = total, words = figures, date.</li>
+<li><b>Two witnesses.</b> Tesseract and RapidOCR look for the value beside the right label. They never supply a value.</li>
+<li><b>Closer look.</b> Patram reads doubtful fields again from an enlarged crop. Another reading replaces the first only if it is confirmed independently.</li>
+<li><b>Decision.</b> Any contradiction stops a value: a failed sum, another value at the label, an instruction hidden in the page. The rest gets a trust score and is accepted only above a frozen threshold.</li>
+</ol>
+<p><b>What we learned about Patram</b> on trial and development bills. Similar prompts repeat each other's misreadings, so the second read asks for something else. Asked for a field that is not printed, Patram sometimes invents one, and does so less when the prompt offers "null". It stretches every image to a fixed grid, so we pad crops to keep their proportions. When a page transcript never ends, we read the lower part of the page once more.</p>
+<p><b>Evaluation.</b> We trained the score on 150 bills, froze everything in a committed plan, tested the threshold once on 400 other bills, and scored once on 84 bills (252 pages) with 8 templates never used before. The bills are synthetic, with blur, folds, stamps, handwriting fonts, Hindi, misprints and hidden instructions. A different AI model, which saw neither our generator nor our rules, wrote 40 challenge bills. DUDE and CORD v2 are the public benchmarks. The comparison was fixed in advance: values accepted at the threshold for 2% wrong, against <i>token_rules</i> (Patram's token probabilities plus rules, same recipe).</p>
+
+<h2>Results</h2>
+<p><b>[[RESULT: the sentence after "Result:" in the headline of results/gst.md]]</b> Difference in accepted values: [[RESULT: Pakka minus baseline, accepted, gst.json primary.coverage]] (95% interval). [[RESULT: certificate sentence, headline count, gst.json policies.ours]] With the strict count: [[RESULT: passed or not, strict count, gst.json policies.ours.strict]] None of this guarantees an error rate on new or real bills.</p>
+<table>
+<tr><th style="width:15%">Test set</th><th>Pakka: accepted</th><th>wrong (strict count)</th><th>token_rules: accepted</th><th>wrong (strict count)</th></tr>
+<tr><td>GST, new templates</td><td>[[RESULT: accepted, 95% interval, gst.json stats.ours.coverage]]</td><td>[[RESULT: wrong and strict, gst.json stats.ours.wrong_rate, strict_rate]]</td><td>[[RESULT: accepted, 95% interval, gst.json stats.token_rules.coverage]]</td><td>[[RESULT: wrong and strict, gst.json stats.token_rules.wrong_rate, strict_rate]]</td></tr>
+<tr><td>Challenge</td><td>[[RESULT: accepted, 95% interval, challenge.json stats.ours.coverage]]</td><td>[[RESULT: wrong and strict, challenge.json stats.ours.wrong_rate, strict_rate]]</td><td>[[RESULT: accepted, 95% interval, challenge.json stats.token_rules.coverage]]</td><td>[[RESULT: wrong and strict, challenge.json stats.token_rules.wrong_rate, strict_rate]]</td></tr>
+<tr><td>CORD v2 receipts</td><td>[[RESULT: accepted, 95% interval, cord.json stats.ours.coverage]]</td><td>[[RESULT: wrong and strict, cord.json stats.ours.wrong_rate, strict_rate]]</td><td>[[RESULT: accepted, 95% interval, cord.json stats.token_rules.coverage]]</td><td>[[RESULT: wrong and strict, cord.json stats.token_rules.wrong_rate, strict_rate]]</td></tr>
+<tr><td>DUDE questions</td><td>[[RESULT: accepted, 95% interval, dude.json stats.ours.coverage]]</td><td>[[RESULT: wrong and strict, dude.json stats.ours.wrong_rate, strict_rate]]</td><td>[[RESULT: accepted, 95% interval, dude.json stats.token_rules.coverage]]</td><td>[[RESULT: wrong and strict, dude.json stats.token_rules.wrong_rate, strict_rate]]</td></tr>
+</table>
+<p><b>Without any check,</b> the values that Patram gave at the first read were wrong in [[RESULT: wrong and strict, gst.json stats.accept_all.wrong_rate, strict_rate]] cases. <b>Cost:</b> [[RESULT: calls to Patram per page, Pakka and baseline, gst.json stats.*.calls_per_page]]</p>
+<p><b>Two counts.</b> <i>Wrong</i>: not as printed, nothing printed there, or the bill contradicts itself there. <i>Strict</i>: also right values that our rule calls not legible. We added the milder count after seeing development pages and before opening the calibration and test pages.</p>
+<figure><div class="slot">[[RESULT: figure results/gst_risk_coverage.png, accuracy on accepted values against the share sent to a person]]</div><figcaption><b>Accuracy on accepted values against the share sent to a person.</b> Further right: fewer values for a person. Lower: fewer wrong ones among the accepted. The dots are the thresholds frozen before the test. On the GST test Pakka sent [[RESULT: sent to a person, gst.json stats.ours.review_share]] of the values to a person, and [[RESULT: said not present, gst.json stats.ours.abstain_share]] ended as "not present".</figcaption></figure>
+
+<h2>Failures</h2>
+<ul>
+<li><b>On the test:</b> [[RESULT: number and main kinds of wrong accepts, gst.json stats.ours.misread / not_printed / printed_mistake, with examples from "Errors that got through" in gst.md]] Weakest pages: [[RESULT: condition with the most wrong accepts, both counts, gst.json conditions]] Hidden instructions that got a wrong value accepted: [[RESULT: Pakka and baseline, both counts, gst.json injection.systems.*.attack_success and attack_success_strict]]</li>
+<li><b>Our first design was behind the baseline</b> on the development pages, because it accepted only proven values. We redesigned it on those same pages, so development numbers are too kind to Pakka and are not shown here.</li>
+<li><b>Free questions.</b> On the DUDE development pages no system, ours included, accepted anything at 2% wrong.</li>
+<li><b>Patram</b> may give the buyer's GSTIN when the supplier's is missing, and may repeat empty table rows without end on bill books.</li>
+<li><b>Still silent:</b> every source misreads a character alike; a misprinted GSTIN looks like a misread and is "corrected"; a printer's name is taken for the supplier.</li>
+</ul>
+<p><b>What the numbers do not show.</b> Our bills are synthetic, without real handwriting, and the calibration mix is our guess. The same team wrote bills and rules. An early look at 72 draft test crops shaped the rule for "legible". Multi-page bills, credit notes, reverse charge and cess are not covered. All disclosures: <i>docs/notes/disclosures.md</i>.</p>
+
+<h2>Next steps</h2>
+<p>Measure on real bills, with permission, from several accountants, and calibrate on their mix. Have several people judge legibility. Add multi-page bills, credit notes and more Indian languages. Find a second kind of evidence for free questions. Measure the time a person saves.</p>
+</body></html>
