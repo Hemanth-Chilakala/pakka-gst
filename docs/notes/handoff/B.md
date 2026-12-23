@@ -1,37 +1,58 @@
 # Handoff B: rules, signals, trust, pipeline, prompts, qa (23 December 2026)
 
-State: gate version 6 is final and measured on the fit split with the released Read B wording. No answer is missing. The policies have to be fitted
-again (version 5 files are refused).
+State: gate version 7 is final and measured on the fit split. No answer is missing. The policies have to be fitted again (version 6 files are
+refused). This version only closes the silent errors of the review of 23 December; every finding is a test in `tests/test_prints.py`.
 
-## Gate version 6 in short
-- **Contradiction blocks, missing proof does not.** Blocks: `checks` (a rule fails after looking for the one misread amount), `against` (another value
-  at the label, or `Pipeline.denied`: sign, `Cr`, currency or unit at the amount, only under another label, or nowhere on a complete page), `document`,
-  `crop`, `injection`, `output`, `belief`. `rules` and `agreement` keep their old meaning and only the baselines use them.
+## Gate version 7: what the page prints, whatever Read A says (`pakka/signals/prints.py`)
+- **Sources.** `Source` is one frozen record per look at the page: Read B, its lower part, each engine that found words. Corrections live in
+  `_Sheet.values`, repairs in `_Sheet.odd`; Read B is never rewritten (`mend` is gone).
+- **`_Sheet.confirmed(field)`**: parsed values that Read B shows at the label and an engine shows where they can belong to the field, or that both
+  engines show at the label. **`print_checks`** puts them in the place of what Read A said, or left out, and applies the rules: every field of a
+  failed rule gets `checks`. It also tests each single printed tax rate, also of the lower part.
+- **`placed` / `in_print`**: a figure at the label of another field is no place for this one. It feeds `printed`, `crop_same`, `located`, `nowhere`.
+- **`speaks_against`** (block `against`): `Cr` or a currency from one engine, "Revised Total", a place of supply without a label of its own in any source, and `nowhere`
+  (engines find at least half of the other values of the page, `WELL_READ`, and not this one).
+- These vetoes ask for no crop (`_Sheet.asked`), so the set of model calls is the one of version 6.
+- **Repairs**: values come from Read B or the crop only. Two or three fields only when the page prints each new value at its label.
+- **Corrections**: never when an engine shows the first reading in a place of its own. Number, date and name need Read B, the crop and an engine.
+- **Policy.setup**: the configuration that made the rows, `setup_of(config, engines)`. `Pipeline` drops `certified` and its wording when it runs with
+  another one; `DocResult.certified` is also false when an engine did not run on the page (flag `ocr_missing`). `config_from(policy.setup)` gives the
+  configuration back; the command line uses it.
+- **Odd input**: under `MIN_SIDE` = 64 pixels no question is asked (flag `image_too_small`); without any text in Read B and the engines nothing is
+  accepted (flag `no_second_source`).
+- **Property test** (`tests/test_property.py`): plain bill and ten attack layouts, every field: another printed value, a printed contradiction, or
+  a value that stands nowhere is never accepted by SIGNAL with an open threshold.
+
+## Kept from version 6
 - **Two versions.** SIGNAL: `proven` is a feature. GATE: `proof` blocks. `Policy.with_mode("GATE")` makes the strict one out of a fitted SIGNAL policy.
 - **Two OCR engines** (`witness=[Tesseract, Rapid]`). Tesseract alone decides turning and crops. A rival counts when both show it, or when one shows
-  it surely and none shows ours.
-- **Corrections** (`Pipeline.corrected`, `may_adopt`): Read B or the crop replaces Read A only when confirmed by a check digit, sum or words and by an
-  engine at the label, and Read A is not. An OCR engine never supplies a value.
-- **Lower part**: when Read B of a bill is cut off, `lower_part(page, 0.35)` is read once more (`READ_B`, `LOWER_TOKENS`). It only confirms amounts and words.
-- **Faint print**: `FEATURES["clarity"]` saturates at `FAINT` = 0.25 and has a minimum weight of 2. Fitting on right and wrong alone gives it almost
-  none, because a value nobody can read may still be right. Cost on fit: nothing at 2% wrong on bills, at most 1.1 points on receipts.
-- **Receipts**: a payment line with the total's amount, and no change, is proof for the total.
+  it surely and none shows ours. `rules` and `agreement` are the plain forms, only for the baselines.
+- **Lower part**: when Read B of a bill is cut off, `lower_part(page, 0.35)` is read once more (`READ_B`, `LOWER_TOKENS`). It confirms amounts and
+  words, and what it prints can contradict them.
+- **Faint print**: `FEATURES["clarity"]` saturates at `FAINT` = 0.25 and has a minimum weight of 2.
+- **Receipts**: a payment line with the total's amount, and no change, is proof for the total. New: a minus, another currency, "ribu" and a payment
+  by phone (UPI, QRIS, GoPay ...) as cash are vetoes (`not_that`).
 
-## Fit split, gate version 6 (share accepted at 0.31 / 0.5 / 1 / 2% wrong; cross-validated; development numbers, not a result)
+## Fit split, gate version 7 (share accepted at 0.31 / 0.5 / 1 / 2% wrong; cross-validated; development numbers, not a result)
 | GST, 1,800 values | documents left out | whole templates left out | strict count, 2% (documents / templates) |
 |---|---|---|---|
-| token_rules | 61.7 / 62.6 / 67.8 / 71.1 | 55.6 / 57.0 / 67.8 / 71.1 | 33.6 / 25.4 |
-| GATE | 64.9 / 65.1 / 65.1 / 65.1 | 64.9 / 65.1 / 65.1 / 65.1 | 60.3 / 59.0 |
-| SIGNAL | 71.9 / 73.1 / 74.1 / 75.7 | 59.1 / 71.5 / 73.6 / 75.7 | 63.1 / 60.3 |
+| token_rules (unchanged) | 61.7 / 62.6 / 67.8 / 71.1 | 55.6 / 57.0 / 67.8 / 71.1 | 33.6 / 25.4 |
+| GATE | 63.7 / 63.7 / 63.7 / 63.7 | 63.6 / 63.7 / 63.7 / 63.7 | 59.0 / 57.8 |
+| SIGNAL | 63.4 / 72.8 / 74.1 / 74.5 | 64.4 / 72.1 / 73.9 / 74.5 | 60.6 / 51.0 |
 
-- Receipts (480 values): token_rules 13.8 / 13.8 / 24.2 / 32.3, SIGNAL 0.6 / 0.6 / 40.6 / 41.0. Below 1% one value decides: `cash_paid` of
-  cord-train-0476, which both readings show and the labels lack. Labels are frozen, so it stays wrong.
-- Corrections on bills: 52, of which 41 wrong to right, 11 empty to right, 0 broken.
-- Attacks (`tests/attack/README.md`): policies fitted on fit, 320 attacked bills each, seeds 42 / 2026, bills with a wrong accept:
-  GATE 0 / 0, SIGNAL 3 / 3, token_rules 97 / 99 with real token probabilities and 154 / 151 when attacked values look as sure as right ones. One or
-  two engines: no difference. Honest values accepted: GATE 98.9 / 97.8%, SIGNAL 100 / 100%, token_rules 99.9 / 99.8%. The vetoes in `denied` were
-  written after a look at failures of seed 42, and seed 2026 comes from the same generator, so neither counts as an unseen attack.
-- Tried without gain and removed: a signal "no engine saw it", an OCR neighbour rule, a looser closing of sums by rates, a hard floor on clarity.
+- Version 6 had SIGNAL 75.7 and GATE 65.1 at 2%. SIGNAL now accepts 18 wrong values there instead of 27.
+- Receipts (480 values): token_rules 13.8 / 13.8 / 24.2 / 32.3, SIGNAL 0.6 / 0.6 / 40.4 / 40.8.
+- Corrections on bills: 49, of which 38 wrong to right, 11 empty to right, 0 broken.
+- Public attacks (320 per seed; seeds 42, 2026, 7, 31337, 90210; attacked values as sure as right ones or as real errors): GATE 0 and SIGNAL 0
+  wrong pages, token_rules 97 to 106 (real) and 151 to 163 (worst). Honest bills there: 97.8 to 99.3% accepted; what is held is a place of supply
+  labelled only "State Name & Code", which can be any party's address.
+- Seed 31337 found a place of supply taken from the supplier's address. Since then a place of supply needs a label of its own (0 right lost, 4 wrong
+  stopped on fit). Seed 90210 was first used after that.
+- Price of the new vetoes on fit (right lost / wrong stopped): stands nowhere on a well-read page 5 / 3, place without a label 0 / 4, GSTIN printed wrong
+  alike in both engines 2 / 0, second bill on the page 1 / 2, stricter repairs and corrections 1 / 1, an engine without words has no vote 1 / 0, others 0 / 0.
+- Sensitivity of SIGNAL (documents left out; one constant changed at a time, about a quarter up and down, `FAINT`, `REACH` and the clarity weight by a factor
+  of two): 62.1 to 64.1% at 0.31%, 73.9 to 74.2% (13 wrong) at 1%, 74.3 to 74.8% (17 to 21 wrong) at 2%; now 63.4, 74.1 (13) and 74.5 (18). Tried:
+  `FAINT` .125 .5, clarity weight 1 4, `REACH` 7 28, similarity of figures .7 .9, words .45 .65, text .5 .7, closeness .7 .9, `witness_sure` 80 97, `WELL_READ` .25 .75.
 
 ## Proof, unchanged since version 5
 - Gate: `pakka/trust/proof.py`, `prove(name, Facts) -> Proof(proven, missing)`. Block group `"proof"`, `signals["proven"]` 1 or 0.
@@ -43,7 +64,7 @@ again (version 5 files are refused).
   order, receipt, statement, cancelled bill; in a title, a cell "Document Type | Quotation" or a sentence such as "not valid for input tax credit") or `several_documents` sends every field to review. The reason text in each field says why.
 - Unknown short text beside a number or date is a rival label (`strangers`). Goods rows, money and addresses are not.
 - A value must itself be found on the page by an OCR engine. A rule only adds to that. Without an OCR engine nothing is proven.
-- `GATE_VERSION` is 6: older policies are refused, refit them. A policy also carries its `task` and `gate`.
+- `GATE_VERSION` is 7: older policies are refused, refit them. A policy also carries its `task` and `gate`.
 - `Policy.load` refuses a policy file of the full system that was made before the gate.
 - `pakka/signals/normalise.py`: a value whose parts contradict each other or cannot exist is never parsed ("86-Telangana" is not 36), so it equals
   nothing else. In free answers the currency, unit, percent sign, minus and decimal point count. An impossible place fails `place_consistent`.
@@ -66,7 +87,7 @@ again (version 5 files are refused).
 - Signal `twins`: look-alike characters at a letter-digit boundary of a number (I/1, O/0, S/5, B/8, Z/2). It lowers the trust and blocks nothing.
 - `signals/upright.py`: a page on its side or upside down is turned first (flag `page_turned_90`). Boxes refer to the page as it came in.
   Bills only: receipts and free questions are not turned.
-- `_Sheet.mended`: a first reading that cannot be a GSTIN yields to the crop's GSTIN when that one passes the check digit and the OCR engine shows
+- `_Sheet.mended`: a first reading that cannot be a GSTIN yields to the one of Read B or the crop when that passes the check digit and an engine shows
   exactly it and never the first one. Not when they differ by a doubled character, because all readers drop those.
 - A crop reply that is no GSTIN counts as no answer when the first reading is a valid one.
 - Place of supply: a city from an address yields to the state that both sources and the crop show at the label.
@@ -107,4 +128,5 @@ again (version 5 files are refused).
 - App: show a page notice for the two new flags. Also use `Config.live()`, so that invoice dates are checked against today.
 
 ## Next
-Refit and certify the policies with gate version 6 (D). Nothing is open in `pakka/`.
+Refit and certify the policies with gate version 7 (D), with `freeze(..., setup=setup_of(...))`. The app should build its `Config` with
+`config_from(policy.setup, today=date.today())`. Nothing is open in `pakka/`.
