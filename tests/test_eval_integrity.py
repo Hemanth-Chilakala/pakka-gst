@@ -100,6 +100,8 @@ def setup(monkeypatch, root, pages):
     monkeypatch.setattr(config, "EVIDENCE", root / "cache" / "evidence")
     monkeypatch.setattr(config, "FROZEN", root / "frozen.json")
     monkeypatch.setattr(config, "PLAN", root / "plan.json")
+    monkeypatch.setattr(config, "AMENDED", root / "amendments.json")
+    monkeypatch.setattr(config, "RESULTS", root / "out")
     monkeypatch.setitem(truth.LOADERS, "cord", lambda tier, roles: pages)
     monkeypatch.setattr(collect, "image_of", lambda dataset, p: receipt(p.doc_id))
     monkeypatch.setattr(collect, "unpack_cord", lambda ids: None)
@@ -143,6 +145,60 @@ def test_rows_from_another_run_are_refused(site, capsys):
     out = capsys.readouterr().out
     assert "cord/test: 10 pages made again, 1 differ" in out and "cord/fit: 10 pages made again, 0 differ" in out
     assert set(evidence.note(config.EVIDENCE)["cord"]) == {"fit", "calibrate"} and run(site) == 1
+
+
+def altered(path, key, change):
+    """The stored answer to one question, changed. The question and with it the key stay as they are."""
+    recs = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    (rec,) = [r for r in recs if r["k"] == key]
+    change(rec)
+    assert record_key(rec) == key
+    path.write_text("".join(dumps(r) + "\n" for r in recs), encoding="utf-8")
+
+
+@pytest.mark.parametrize("role,stage,change", [("fit", "page", lambda r: r.update(t=[t.replace("55", "56") for t in r["t"]])),          # another amount
+                                               ("calibrate", "second", lambda r: r["l"].__setitem__(0, r["l"][0] - 1)),                # the smallest step of one probability
+                                               ("test", "crop", lambda r: r.update(why="loop"))], ids=["fit", "calibrate", "test"])
+def test_an_answer_that_changed_after_the_replay_stops_everything(site, capsys, monkeypatch, role, stage, change):
+    """Astra's case: another answer under the same question. The rows still show the old value, and the note of the replay still fits them."""
+    from evals import run as run_mod
+
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    doc, key = next((d["doc_id"], c["key"]) for d in docs.values() if d["doc_id"].startswith(role) for c in d["calls"] if c["stage"] == stage)
+    hit = [i for i, d in docs.items() if key in {c["key"] for c in d["calls"]}]          # receipts can share the crop of an empty corner
+    altered(config.CACHE / "fake.jsonl", key, change)
+    said, cache = "is not the one the evidence was made from", Cache(config.CACHE)
+    with pytest.raises(IntegrityError, match=said):
+        evidence.verify("cord", site[1], docs, cache)
+    with pytest.raises(IntegrityError, match=said):
+        run_mod.load("cord", "S", cache)
+    assert run(site) == 1 and "is not the one the evidence was made from" in capsys.readouterr().err and not (site[0] / "out" / "main_run.json").exists()
+    assert collect.check(["cord"], "S", workers=2) == 1 and f"cord/{role}: 10 pages made again, {sum(i.startswith(role) for i in hit)} differ" in capsys.readouterr().out
+    assert set(evidence.note(config.EVIDENCE)["cord"]) == {r for r in config.ROLES if not any(i.startswith(r) for i in hit)}
+    if role == "fit":                                       # nor can a plan be frozen on it
+        evidence.write(config.EVIDENCE / "cord.jsonl.gz", [d for i, d in docs.items() if i.startswith("fit")])
+        monkeypatch.setattr(protocol, "commit", lambda: "c0ffee" * 7)
+        monkeypatch.setitem(truth.LOADERS, "cord", lambda tier, roles: [p for p in site[1] if p.role in roles])
+        config.PLAN.unlink()
+        with pytest.raises(IntegrityError, match=said):
+            run_mod.load_fit("cord", "S", cache, replayed=True)
+        assert evaluate.main(FREEZE) == 1 and not config.PLAN.exists()
+
+
+def test_the_results_name_the_answers_that_were_scored(site, capsys):
+    assert run(site) == 0
+    out, record = capsys.readouterr().out, json.loads((site[0] / "out" / "main_run.json").read_text())["contents"]
+    docs = evidence.read(config.EVIDENCE / "cord.jsonl.gz")
+    cache, used = Cache(config.CACHE), {c["key"] for i, d in docs.items() if i.startswith("test") for c in d["calls"]}
+    lines = "".join(sorted(f"{k} {evidence.content(cache.record(k))}\n" for k in used))          # as anyone can do it from the published files
+    assert record["splits"]["cord/test"]["answers"] == {"number": len(used), "sha256": hashlib.sha256(lines.encode()).hexdigest()}
+    files = {w["file"] for i, d in docs.items() if i.startswith("test") for w in d["witness"]}
+    lines = "".join(sorted(f"{f} {hashlib.sha256((config.CACHE / 'witness' / f).read_bytes()).hexdigest()}\n" for f in files))
+    assert record["splits"]["cord/test"]["words"] == {"number": len(files), "sha256": hashlib.sha256(lines.encode()).hexdigest()}
+    assert set(record["splits"]) == {"cord/fit", "cord/calibrate", "cord/test"} and record["outside_fit"] in out
+    assert all(x[k]["sha256"][:16] in out for x in record["splits"].values() for k in ("answers", "words"))
+    assert record["splits"]["cord/fit"] == json.loads(config.PLAN.read_text())["sets"]["cord"]["fit_contents"]
+    assert evidence.note(config.EVIDENCE)["cord"]["test"]["answers"] == record["splits"]["cord/test"]["answers"]
 
 
 def test_a_replay_that_misses_an_answer_or_a_changed_table_is_no_replay(site, capsys):
@@ -416,12 +472,19 @@ def test_a_value_without_proof_and_without_a_reason_is_an_error_not_an_accept(bl
 
 # ---------------------------------------------------------------------------------------------- one engine
 def other_engine(folder, docs=None):
-    """The same answers, labelled as if another engine had given them."""
+    """The same answers, labelled as if another engine had given them, and the evidence as if made from those."""
     path = folder / "fake.jsonl"
     keys = None if docs is None else {c["key"] for d in docs for c in d["calls"]}
     out = [json.dumps(r | {"be": "elsewhere"} if keys is None or record_key(r) in keys else r, ensure_ascii=False)
            for r in map(json.loads, path.read_text(encoding="utf-8").splitlines())]
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    cache, stored = Cache(folder), evidence.read(folder / "evidence" / "cord.jsonl.gz")
+    for d in stored.values():
+        for c in d["calls"]:
+            c["sha256"] = evidence.content(cache.record(c["key"]))
+    evidence.write(folder / "evidence" / "cord.jsonl.gz", list(stored.values()))
+    ids = {r: [i for i in stored if i.startswith(r)] for r in config.ROLES}
+    (folder / "evidence" / "replay.json").write_text(json.dumps({"cord": {r: evidence.noted("cord", r, stored, i, folder / "evidence") for r, i in ids.items()}}))
 
 
 def test_answers_of_two_engines_are_never_mixed(site, capsys):
@@ -609,6 +672,42 @@ def test_anything_changed_since_the_plan_stops(site, capsys, monkeypatch, what):
         protocol.check(plan, "M" if what == "tier" else "S")
     if what == "code":
         assert run(site) == 1 and said[what] in capsys.readouterr().err
+
+
+def test_a_repaired_crash_is_let_through_only_if_nothing_comes_out_differently(site, capsys, monkeypatch):
+    from evals import amend
+
+    was, names = protocol.code(), ["evals/evidence.py"]
+    monkeypatch.setattr(protocol, "code", lambda: was | {names[0]: "0"})
+    monkeypatch.setattr(collect, "CODE", protocol.made()["code"])
+    assert run(site) == 1 and "code: evals/evidence.py" in capsys.readouterr().err
+    for files, why, said in ((["evals/judge.py"], "x", "never changed"), (names, " ", "one sentence"), (["evals/truth.py"], "x", "changed since the plan: evals/evidence.py"),
+                             ([*names, "evals/truth.py"], "x", "named here")):
+        with pytest.raises(IntegrityError, match=said):
+            amend.amend(files, why, 2)
+    monkeypatch.setattr(protocol.P, "READ_A", protocol.P.READ_A + " ")
+    with pytest.raises(IntegrityError, match="prompts changed too"):
+        amend.amend(names, "x", 2)
+    monkeypatch.undo()                                      # everything back, the site included
+    setup(monkeypatch, site[0], site[1])
+    monkeypatch.setattr(truth, "test_hash", lambda d: "abc")
+    monkeypatch.setattr(protocol, "code", lambda: was | {names[0]: "0"})
+    monkeypatch.setattr(collect, "CODE", protocol.made()["code"])
+    real = collect.one
+    monkeypatch.setattr(collect, "one", lambda name, image, p, *a: real(name, image, p, *a) | ({"flags": ["new"]} if p.doc_id == "test-3" else {}))
+    with pytest.raises(IntegrityError, match="1 of 30 pages come out differently"):
+        amend.amend(names, "x", 2)
+    monkeypatch.setattr(collect, "one", real)
+    assert not config.AMENDED.exists() and run(site) == 1
+    assert "30 pages came out the same" in amend.amend(names, "A page without words crashed the reader of evidence.", 2)
+    capsys.readouterr()
+    assert run(site) == 0
+    out = capsys.readouterr().out
+    assert "**Repaired after the plan was frozen**" in out and "evals/evidence.py): A page without words crashed" in out and "All 30 pages" in out
+    with pytest.raises(IntegrityError, match="the main results exist"):
+        amend.amend(names, "x", 2)
+    monkeypatch.setattr(protocol, "code", lambda: was | {names[0]: "1"})                     # the next change needs its own entry
+    assert run(site) == 1 and "code: evals/evidence.py" in capsys.readouterr().err
 
 
 def test_only_tables_and_figures_may_change_after_the_plan(site, monkeypatch):

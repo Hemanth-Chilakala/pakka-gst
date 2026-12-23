@@ -29,7 +29,7 @@ from .truth import IntegrityError
 
 # Not part of the decision. The engines only answer requests, and every answer is stored under the hash of its request.
 # The planner and the look at the fit split make no result. Tables and figures may be reworded after the freeze; that is reported, not refused.
-ENGINES = {f"pakka/reader/{n}.py" for n in ("batch", "gate", "http", "jobs", "kaggle", "local", "merge", "probe", "run", "validate", "vllm_engine")}
+ENGINES = {f"pakka/reader/{n}.py" for n in ("batch", "gate", "http", "jobs", "kaggle", "local", "merge", "probe", "probe_b", "probe_lower", "run", "validate", "vllm_engine")}
 OUTSIDE = ENGINES | {"evals/plan.py", "evals/tune.py", "evals/fit_errors.py", "evals/odds.py"}
 DISPLAY = {"evals/report.py", "evals/figures.py"}
 TOLERANCE = 1e-6                 # the same fit data gives the same plan to about 1e-12 on Linux and Windows
@@ -86,6 +86,8 @@ def splits(names) -> dict[str, str]:
 
             out[n] = truth._file_hash(MANIFESTS / f"{n}.json")
             out |= {f"{n}/{role}": truth._file_hash(split_file(n, role)) for role in config.ROLES}
+        elif n == "photo":                           # its photos are frozen after the plan; what is fixed here is which ones are asked for
+            out["photo/declared"] = truth._file_hash(config.PHOTO / "declared.json")
         else:
             for role in ("test",) if n in config.BORROWED else config.ROLES:
                 out[f"{n}/{role}"] = truth._file_hash(truth.gst_manifest(n, role))
@@ -180,11 +182,15 @@ def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], decid
     if path.exists():
         raise IntegrityError(f"{config.show(path)} exists: a plan is frozen once. If it must be replaced before the calibrate split is opened, "
                              "delete it yourself and commit that, so that the history shows it.")
+    if "gst" in frames:
+        from . import photos
+
+        photos.declared()
     engine, revision = one_engine({n: f.cost for n, f in frames.items()})
     plan = {"what": "Made from the fit split only, before the calibrate split was opened. See evals/protocol.py.",
             "commit": made_from, "frozen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tier": tier, "engine": engine, "model_revision": revision,
-            "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, *filter(truth.available, config.BORROWED)] if "gst" in frames else frames),
-            "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), **decided[n]} for n, f in frames.items()}}
+            "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, *filter(truth.available, ["challenge"]), "photo"] if "gst" in frames else frames),
+            "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), "fit_contents": f.cost["_contents"]["fit"], **decided[n]} for n, f in frames.items()}}
     text = json.dumps(plan, indent=1, ensure_ascii=False, allow_nan=False)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
     return plan
@@ -213,16 +219,43 @@ def _stop(plan: dict, found: list[str]) -> None:
         raise IntegrityError(f"this is not what was frozen in {plan['path']} (commit {plan['commit'][:10]}). Different now:\n  " + "\n  ".join(found))
 
 
+def amendments(plan_sha: str) -> list[dict]:
+    """Crashes repaired after the plan was frozen (amend.py, docs/DATA.md). Each one names the exact file before and after."""
+    if not config.AMENDED.exists():
+        return []
+    committed(config.AMENDED, "Commit it together with the repair.")
+    out = json.loads(config.AMENDED.read_text(encoding="utf-8"))
+    if any(a["plan"] != plan_sha for a in out):
+        raise IntegrityError(f"{config.show(config.AMENDED)} belongs to another plan")
+    return out
+
+
+def amended(was: dict[str, str], plan_sha: str) -> dict[str, str]:
+    """The recorded code with those repairs. A file that differs in any other way still stops."""
+    was = dict(was)
+    for a in amendments(plan_sha):
+        for name, (old, new) in a["files"].items():
+            if was.get(name) == old:
+                was[name] = new
+    return was
+
+
 def check(plan: dict, tier: str) -> list[str]:
     """Code, prompts, settings and splits. Returns the display files that changed, which is allowed but reported."""
     if tier != plan["tier"]:
         raise IntegrityError(f"the plan was frozen for tier {plan['tier']}, not {tier}")
-    now, was = code(), plan["code"]
+    now, was = code(), amended(plan["code"], plan["sha256"])
     apart = lambda d: {k: v for k, v in d.items() if k not in DISPLAY}
     names = sorted({k.split("/")[0] for k in plan["splits"]})
     _stop(plan, [*_changed("code", apart(was), apart(now)), *_changed("prompts", plan["prompts"], prompts()),
                  *_changed("settings", plan["settings"], settings(tier)), *_changed("splits", plan["splits"], splits(names))])
     return [k for k in sorted(DISPLAY) if was.get(k) != now.get(k)]
+
+
+def committed(path: Path, why: str) -> None:
+    if Path(path).is_relative_to(config.ROOT) and _git("rev-parse", "HEAD") is not None:       # a copy without git cannot tell
+        if not _git("log", "-1", "--format=%h", "--", str(path)) or _git("status", "--porcelain", "--", str(path)):
+            raise IntegrityError(f"{config.show(path)} is not committed as it is here. {why}")
 
 
 def require(tier: str, roles) -> None:
@@ -231,10 +264,7 @@ def require(tier: str, roles) -> None:
     if not set(roles) - {"fit"}:
         return
     plan = read(config.PLAN)
-    if Path(config.PLAN).is_relative_to(config.ROOT) and _git("rev-parse", "HEAD") is not None:       # a copy without git cannot tell
-        path = str(config.PLAN)
-        if not _git("log", "-1", "--format=%h", "--", path) or _git("status", "--porcelain", "--", path):
-            raise IntegrityError(f"{plan['path']} is not committed as it is here. Commit the frozen plan before the calibrate or test split is opened.")
+    committed(config.PLAN, "Commit the frozen plan before the calibrate or test split is opened.")
     check(plan, tier)
 
 
@@ -245,6 +275,8 @@ def check_fit(plan: dict, name: str, f: Frame) -> dict[str, dict]:
     was = plan["sets"][name]
     if fit_data(f) != was["fit_data"]:
         _stop(plan, [f"the fit data of {name}"])
+    if f.cost["_contents"]["fit"] != was["fit_contents"]:
+        _stop(plan, [f"the stored answers or OCR words behind the fit data of {name}"])
     return was
 
 
@@ -253,17 +285,19 @@ def check_engine(plan: dict, costs: dict[str, dict]) -> None:
     _stop(plan, [f"{k}: {a}, frozen with {b}" for k, a, b in zip(("the engine", "the model revision"), now, was) if a != b])
 
 
+def differs(a, b) -> bool:
+    """Up to rounding, which is not the same on every machine."""
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) != len(b) or any(map(differs, a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() != b.keys() or any(differs(a[k], b[k]) for k in a)
+    if isinstance(a, float) or isinstance(b, float):
+        return a is None or b is None or not abs(a - b) <= TOLERANCE
+    return a != b
+
+
 def compare(name: str, frozen: dict | None, now: dict | None) -> None:
     """The plan recomputed from the fit data must be the frozen one."""
-    def differs(a, b) -> bool:
-        if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
-            return len(a) != len(b) or any(map(differs, a, b))
-        if isinstance(a, dict) and isinstance(b, dict):
-            return a.keys() != b.keys() or any(differs(a[k], b[k]) for k in a)
-        if isinstance(a, float) or isinstance(b, float):
-            return a is None or b is None or not abs(a - b) <= TOLERANCE
-        return a != b
-
     if frozen is None or now is None:
         bad = [] if frozen is now else ["whether it has any signal on this set"]
     else:
@@ -272,10 +306,24 @@ def compare(name: str, frozen: dict | None, now: dict | None) -> None:
         raise IntegrityError(f"{name}: the plan recomputed from the fit data is not the frozen one. Different: {', '.join(bad)}")
 
 
+def released(costs: dict[str, dict]) -> tuple[str, dict]:
+    """The stored answers and OCR words behind the results, as a table and as data. The evidence was checked against each of them before this is called."""
+    found = {f"{n}/{r}": c for n, cost in costs.items() for r, c in cost["_contents"].items()}
+    whole = _sha(_canonical({k: c for k, c in found.items() if not k.endswith("/fit")}))
+    rows = [f"| {k} | " + " | ".join(f"{c[x]['number']:,} | `{c[x]['sha256'][:16]}`" for x in ("answers", "words")) + " |" for k, c in found.items()]
+    text = "\n".join(["**What was scored.** Every answer of the model and every file of OCR words behind these numbers was compared with the hash of its content that was noted when "
+                      f"the signals were made. Of everything outside the fit split together: sha256 `{whole}`. Anyone who runs `python evaluate.py` on the published cache gets these "
+                      "hashes only if the published answers are the scored ones. Full hashes: `main_run.json` (`photos/photos_run.json` for the photos).", "",
+                      "| Split | Answers | sha256 | Files of OCR words | sha256 |", "|---|---:|---|---:|---|", *rows])
+    return text, {"outside_fit": whole, "splits": found}
+
+
 def describe(plan: dict, path: Path, display: list[str]) -> str:
     n = {k: v["fit_pages"] for k, v in plan["sets"].items()}
     return (f"**Order of events.** Weights, thresholds, their order and bet sizes of every system come from `{plan['path']}` (sha256 {plan['sha256'][:12]}), made on "
             f"{plan['frozen_at']} from commit {plan['commit'][:10]} and from the fit split only ({', '.join(f'{k} {v} pages' for k, v in n.items())}). "
             "Code, prompts, settings, splits and fit data match that file, and the plan recomputed from the fit data here is the same. "
             f"All model answers come from one engine, {plan['engine']}, and one model revision, {plan['model_revision'][:10]}. "
-            + history(plan, path) + (f" Changed since then, for display only: {', '.join(display)}." if display else ""))
+            + history(plan, path) + (f" Changed since then, for display only: {', '.join(display)}." if display else "")
+            + "".join(f" **Repaired after the plan was frozen** ({a['at']}; {', '.join(a['files'])}): {a['why']} All {a['pages']} pages of signals stored by then came out the same afterwards."
+                      for a in amendments(plan["sha256"])))

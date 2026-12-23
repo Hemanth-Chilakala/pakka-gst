@@ -6,7 +6,7 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
     made       what made this record: hash of the deciding code, version of the proof gate, hashes of the prompts and settings (protocol.made)
     images     pixel hash of the page image given to the model
     turned     {"degrees", "image"}: only if the page came in on its side or upside down. Hash of the upright page, which all whole-page calls saw
-    calls      [{"key": cache key, "stage": "page" (first read) | "second" | "crop" | "native" | "open"}]
+    calls      [{"key": cache key, "stage": "page" (first read) | "second" | "crop" | "native" | "open", "sha256": hash of the whole stored answer}]
     witness    [{"file", "sha256"}]: every file of OCR words in cache/witness that was used, of the page and of enlarged parts, of every engine
     flags      page flags, for example instruction-like text
     rows       one FieldRow per requested field: readings, signals and vetoes before and after the crop re-read
@@ -15,7 +15,8 @@ One line per page in cache/evidence/<benchmark>.jsonl.gz:
     native     name -> value from the native-abstention prompt (null = it declined); missing if not run
     native_failed  names for which that answer was cut off, malformed or missing: they go to a person
 
-A record is used only if the current code, gate, prompts and settings made it, and only if its calls are the ones that code asks for. That its rows
+A record is used only if the current code, gate, prompts and settings made it, only if its calls are the ones that code asks for, and only if every
+answer and every file of OCR words in the cache still has the content it was made from. That its rows
 follow from these calls is shown by making them again: `python -m evals.collect --check` notes in replay.json what it has made again and found equal.
 Nothing is frozen or scored from evidence that is not in that note, so this also holds on a laptop without the page images.
 """
@@ -58,15 +59,29 @@ def digest(docs: dict[str, dict], ids) -> str:
     return h.hexdigest()
 
 
+def content(rec: dict) -> str:
+    """Hash of everything stored about one answer. Its key covers the question only, so a changed answer keeps its key."""
+    return hashlib.sha256(json.dumps(rec, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def contents(docs: dict[str, dict], ids) -> dict:
+    """The answers and the files of OCR words behind these pages: how many, and one hash over the sorted lines "name hash" of each kind."""
+    out = {}
+    for kind, name in (("calls", "key"), ("witness", "file")):
+        found = sorted({f"{x[name]} {x.get('sha256')}\n" for i in ids for x in docs[i].get(kind) or ()})
+        out["answers" if kind == "calls" else "words"] = {"number": len(found), "sha256": hashlib.sha256("".join(found).encode()).hexdigest()}
+    return out
+
+
 def note(folder: Path) -> dict:
-    """{set: {split: {"pages", "sha256"}}}: what was made again from images and stored answers and came out the same."""
+    """{set: {split: {"pages", "sha256", "answers", "words"}}}: what was made again from images and stored answers and came out the same."""
     path = folder / "replay.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def noted(dataset: str, role: str, docs: dict[str, dict], ids, folder: Path) -> dict:
     """What the note says of a split if nothing changed since. The table of plain Tesseract readings of the receipts belongs to it."""
-    out, beside = {"pages": len(ids), "sha256": digest(docs, ids)}, folder / "cord_tesseract.json"
+    out, beside = {"pages": len(ids), "sha256": digest(docs, ids), **contents(docs, ids)}, folder / "cord_tesseract.json"
     if dataset == "cord" and role == "test" and beside.exists():
         out["tesseract"] = hashlib.sha256(beside.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     return out
@@ -109,7 +124,7 @@ def _check_words(dataset: str, doc_id: str, image: str, words: list[dict] | None
 
 def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache) -> dict[str, dict]:
     """Every page has evidence, made by the current code, gate, prompts and settings from exactly the questions that code asks. Every model call
-    behind it is in the cache with a valid key and the right image.
+    behind it is in the cache with a valid key, the right image and the very answer the evidence was made from.
 
     Returns tokens and seconds per page and stage, read from the cache rather than trusted from the evidence."""
     missing = [p.doc_id for p in pages if p.doc_id not in docs]
@@ -147,6 +162,8 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
                 raise IntegrityError(f"{dataset}/{p.doc_id}: cached call {c['key'][:12]} does not match its own key")
             if c["key"] not in want and (c["stage"] in asked.WHOLE or (rec["p"], rec["n"]) not in closer or rec["tk"] != asked.TOPK):
                 raise IntegrityError(f"{dataset}/{p.doc_id}: call {c['key'][:12]} ({c['stage']}) is not one that the current code makes")
+            if content(rec) != c.get("sha256"):
+                raise IntegrityError(f"{dataset}/{p.doc_id}: the cached answer {c['key'][:12]} ({c['stage']}) is not the one the evidence was made from")
             s = per.setdefault(c["stage"], {"calls": 0, "tokens_in": 0, "tokens_out": 0, "seconds": 0.0})
             s["calls"] += 1
             s["tokens_in"] += rec["pt"]
@@ -157,4 +174,5 @@ def verify(dataset: str, pages: list[Page], docs: dict[str, dict], cache: Cache)
             revisions.add(rec["rev"])
         cost[p.doc_id] = per
     cost["_engines"], cost["_revisions"] = dict(sorted(engines.items())), sorted(revisions)       # engine -> split -> answers used
+    cost["_contents"] = {r: contents(docs, [p.doc_id for p in pages if p.role == r]) for r in config.ROLES if any(p.role == r for p in pages)}
     return cost

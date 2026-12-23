@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
-SETS = ("gst", "challenge", "photo", "dude", "cord")
+SETS = ("gst", "challenge", "dude", "cord")          # the photos come after them, in a run of their own
 
 
 def main(root: Path) -> int:
@@ -30,7 +30,7 @@ def main(root: Path) -> int:
 
     import evaluate
     from eval_fake import FitOnlyModel, made_up_splits
-    from evals import collect, config, truth, tune
+    from evals import collect, config, photos, truth, tune
     from pakka.reader import JobQueue
     from pakka.reader.cache import dumps
     from pakka.reader.keys import image_sha
@@ -40,12 +40,10 @@ def main(root: Path) -> int:
     for old in ("cache/evidence", "second/evidence", "results", "jobs", "crops"):
         shutil.rmtree(root / old, ignore_errors=True)
     (root / "crops").mkdir()
-    config.PHOTO, config.FROZEN = root / "photo", Path(shutil.copy(config.FROZEN, root / "frozen.json"))        # an empty stand-in: the photos may not exist yet
-    config.PHOTO.mkdir(exist_ok=True)
-    (config.PHOTO / "manifest.jsonl").write_text("")
-    (config.PHOTO / "FROZEN").write_text(truth.test_hash("photo") + "\n")
-    config.FROZEN.write_text(json.dumps({k: v for k, v in json.loads(config.FROZEN.read_text()).items() if k != "photo"}))
-    truth.freeze("photo")
+    declared = photos.wanted(photos.declared())
+    declaration, config.PHOTO, config.PHOTO_FROZEN = config.PHOTO / "declared.json", root / "photo", root / "frozen_photo.json"          # the real photos stay out of this
+    shutil.rmtree(config.PHOTO, ignore_errors=True), config.PHOTO.mkdir(), config.PHOTO_FROZEN.unlink(missing_ok=True)
+    shutil.copy(declaration, config.PHOTO)
     made = made_up_splits()
 
     class Recorder(collect.Recorder):
@@ -60,12 +58,12 @@ def main(root: Path) -> int:
     collect.Recorder = Recorder
     start, queue = time.time(), JobQueue(root / "jobs")
     with ProcessPoolExecutor(workers) as pool:
-        todo = [(n, p) for n in SETS for p in made[n]]
+        todo = [(n, p) for n in (*SETS, "photo") for p in made[n]]
         pages = dict(zip(pool.map(_sha, todo, chunksize=4), (p for _, p in todo)))
 
-    def answers(roles, cache: Path, change=lambda model, r: model(r)) -> None:
+    def answers(roles, cache: Path, change=lambda model, r: model(r), sets=SETS) -> None:
         for turn in range(6):
-            state = collect.collect(list(SETS), "S", roles, cache, queue.root, workers)
+            state = collect.collect(list(sets), "S", roles, cache, queue.root, workers)
             waiting = queue.pending()
             print(f"{time.time() - start:4.0f} s  {'+'.join(roles)}, pass {turn + 1}: {state}, {len(waiting)} answers to give", flush=True)
             if not waiting:
@@ -102,6 +100,28 @@ def main(root: Path) -> int:
     before = {p.name: p.read_bytes() for p in (root / "results").iterdir() if p.is_file()}
     assert evaluate.main([*ask, "--other-engine", str(second)]) == 0
     assert all((root / "results" / n).read_bytes() == b for n, b in before.items()), "the second engine changed a result"
+
+    try:                                                     # the photos: only after a freeze of their own, and without a trace in the main results
+        collect.collect(["photo"], "S", ("test",), config.CACHE, queue.root, workers)
+        raise SystemExit("photos were read before they were frozen")
+    except truth.IntegrityError as e:
+        assert "not frozen yet" in str(e)
+    (config.PHOTO / "manifest.jsonl").write_text("")
+    (config.PHOTO / "missing.csv").write_text("photo,reason\n" + "".join(f"{n},a simulation has no photos\n" for n in declared))
+    assert evaluate.main(["--freeze", "photo"]) == 0 and evaluate.main(["--freeze", "photo"]) == 1
+    answers(("test",), config.CACHE, sets=("photo",))
+    assert collect.check(["photo"], "S", ("test",), workers=workers) == 0
+    before = {p.relative_to(root): p.read_bytes() for p in (root / "results").rglob("*") if p.is_file()}
+    assert evaluate.main(["--photos", "--tier", "S", "--out", str(root / "results")]) == 0
+    now = {p.relative_to(root): p.read_bytes() for p in (root / "results").rglob("*") if p.is_file()}
+    assert {k: now[k] for k in before} == before and {k.parts[1] for k in now.keys() - before.keys()} == {"photos"}, "the photos changed a main result"
+    assert evaluate.main(ask) == 0 and {k: (root / k).read_bytes() for k in before} == before, "the main results depend on the photos"
+    policy, record = root / "results" / "policies" / "gst_token_rules.json", root / "results" / "main_run.json"          # a policy that was changed together with its hash
+    kept = policy.read_bytes(), record.read_bytes()
+    policy.write_text(json.dumps(json.loads(kept[0]) | {"threshold": 1.5}))
+    record.write_text(json.dumps(json.loads(kept[1]) | {"files": evaluate.main_files(root / "results")}))
+    assert evaluate.main(["--photos", "--tier", "S", "--out", str(root / "results")]) == 1, "the photos were scored with another policy"
+    policy.write_bytes(kept[0]), record.write_bytes(kept[1])
     plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
     print("versions chosen on the made-up fit split:", {n: s["version"]["chosen"] for n, s in plan["sets"].items()})
     print(f"SIMULATION COMPLETE in {time.time() - start:.0f} s, plan {hashlib.sha256(config.PLAN.read_bytes()).hexdigest()[:12]}")

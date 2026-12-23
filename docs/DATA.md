@@ -101,25 +101,28 @@ calibration parts of DUDE and CORD are smaller, so their thresholds will be labe
 
 ## Phone photos of printed bills
 
-20 of our bills are printed in black and white and photographed with a phone, twice each (`bench/photo/make_print.py`). P01 to P04 are smoke bills, for development
-and the demo. P05 to P20 are reference bills of the locked test set: 16 bills, 32 photos, scored with the policy frozen on the GST set. Both photos of a bill count as
-one bill in every interval. 16 bills are far too few to certify anything; the numbers only describe these photos.
+20 of our bills are printed in black and white and photographed with a phone, twice each (`bench/photo/make_print.py`). P05 to P20 are reference bills of the locked test set:
+16 bills, 32 photos. P01 to P04 are smoke bills; their photos are only for trying the program that makes the set, and for the demo. The photos are a secondary, descriptive result.
+They are scored with the policy frozen on the GST set and never count towards the headline. Both photos of a bill count as one bill in every interval. 16 bills are far too few to
+certify anything; the numbers only describe these photos.
 
-`python -m bench.photo.ingest PHOTOS` (needs Tesseract, `pypdfium2`, and `pillow-heif` for HEIC files) makes the set:
+The photos may be taken after the plan is frozen. That leaks nothing: nobody could have tuned on photos that did not exist. The risk is another one, choosing among photos after
+seeing results. So what will be photographed is declared before, and the set is closed before Patram reads a photo:
 
-- It keeps the pixels and nothing else: turned the way the phone recorded it, in sRGB, saved as JPEG of quality 95. Place, time, phone and file name are not kept.
-- It finds the page by its printed code and by the words that only this page prints. What is unclear is not guessed: the file is listed, and a name such as `P07B.jpg` settles it.
-- The earlier photo of a page is A (ordinary), the later one B (tilted, in shadow, dim, folded, crumpled, written on, far away or in the hand).
-- Wide bills were printed on their side. That is undone. A photo that the phone itself recorded on its side stays so.
-
-The truth is what the page prints. Whether a value can still be read on a photo is a separate label: yes, if Tesseract finds it as often as the page prints it; otherwise a
-person decides. Tesseract thus sees the locked photos while the set is made, Patram does not.
-
-1. Before the plan: the photos are taken and the set is made. For the locked pages the program prints totals only. `manifest.jsonl` and `FROZEN` are committed in `bench/photo/`,
-   and `python evaluate.py --freeze photo` records the hash. The plan then holds it too. A set that comes after the plan is refused.
-2. After the plan is committed, not before: `python -m bench.photo.ingest --to-label` lists the open values. A person answers y or n from the photo alone, and
-   `bench/photo/labels.csv` is committed. The set cannot be loaded, so Patram cannot read it, until every open value is answered.
-3. `python -m evals.collect --only photo --roles test`, as for every other test set.
+1. **Before the plan:** `bench/photo/declared.json` (made by `python -m bench.photo.ingest --declare`) names the 16 bills by id and page hash, the two photos asked for of each, and the
+   hashes of the print pack. The plan holds its hash, and no plan is frozen without it.
+2. **After the plan is committed:** `python -m bench.photo.ingest PHOTOS` (needs Tesseract, `pypdfium2`, and `pillow-heif` for HEIC files) makes the set. It recognises the page on each
+   photo by itself and prints totals only. The earlier photo of a page is A (ordinary), the later one B (tilted, in shadow, dim, folded, crumpled, written on, far away or in the hand).
+   Wide bills were printed on their side; that is undone. A photo that the phone itself recorded on its side stays so.
+3. **What is missing is said:** a declared photo that does not exist or cannot be used is listed in `bench/photo/missing.csv`, with the reason. The set cannot be closed while one is
+   neither there nor explained, and it cannot hold a photo that was not declared.
+4. **What can be read:** the truth is what the page prints. Whether a value can still be read on a photo is a separate label: yes, if Tesseract finds it as often as the page prints it;
+   otherwise `python -m bench.photo.ingest --to-label` lists it, and a person answers y or n in `bench/photo/labels.csv` from the photo alone.
+5. **Closed once:** `python evaluate.py --freeze photo` writes `evals/frozen_photo.json`: hashes of the declaration, the manifest (which holds a hash of every picture), the missing list
+   and the labels, and of the plan. It is refused a second time, and also if Patram has already answered anything about one of these photos. The files are committed. From then on nothing is added, replaced or
+   removed; any change stops everything that reads the set. Until then no photo is loaded, queued or answered.
+6. **A run of its own:** `python -m evals.ocr` and `python -m evals.collect`, both with `--only photo --roles test`, then `python -m evals.collect --check --only photo --roles test`, then
+   `python evaluate.py --photos`. This needs the main results, checks that they and their policies are as their run left them, writes to `results/photos/` only, and checks the main results again at the end.
 
 ## Order of events
 
@@ -142,8 +145,11 @@ More checks run before anything is frozen, certified or scored:
 - **Signals belong to the code:** every page of stored signals carries a hash of the code that decides, of the prompts and of the settings (pipeline, OCR, token limits), and the version of
   the proof gate. If one differs from the current one, the page is refused. The stored calls must include each whole-page question that the current code asks, with the same text, limit
   and image, and no call the code would not make.
+- **Signals belong to the answers:** a stored answer is found by the hash of its question, so a changed answer would keep its place. Every page of signals therefore also holds a hash of the whole
+  content of each answer and of each file of OCR words it was made from. Each is compared with the released cache when signals are loaded, so before the plan is frozen and before anything is scored. The plan
+  holds these hashes for the fit split. The results show them for every split, with one hash over everything outside fit, so anyone can see that the published answers are the scored ones.
 - **Signals made again:** `python -m evals.collect --check --roles fit calibrate test` makes all signals again from the page images and the stored answers and compares them, rows included. It
-  notes what came out equal in `cache/evidence/replay.json`, with a hash of the compared pages. No plan is frozen and nothing is scored from signals that are not in that note. The check needs
+  notes what came out equal in `cache/evidence/replay.json`, with a hash of the compared pages and of the answers and OCR words behind them. No plan is frozen and nothing is scored from signals that are not in that note. The check needs
   the page images; the note lets a laptop without them see that it was done for exactly these files. It guards against mistakes, not against someone who writes the note by hand; anyone with
   the images can run the check. The signals behind the optional second-engine table need the stamp and the right calls, but no note.
 - **One engine:** every model answer behind fit, calibrate and test comes from the same engine, number type and model revision, and from the ones behind the plan.
@@ -158,9 +164,31 @@ More checks run before anything is frozen, certified or scored:
 `python evaluate.py --other-engine DIR` is an optional extra: it applies the same frozen policy to a second set of answers for the same pages and counts the
 decisions that change. It writes its own files and does not touch the results.
 
-Three things may change after the freeze. The engines that run the model may, because every answer is stored under the hash of its request. The size planner,
-`evals/tune.py` and `evals/fit_errors.py`, which show the fit split, and `evals/odds.py`, which estimates from it how likely each planned threshold is to be certified, may, because they make no result. The code for tables and figures may, and the report names it. The file shows what the plan was made from. That no one looked at other pages earlier
-can only be shown by the commit history.
+The plan file shows what the plan was made from. That no one looked at other pages earlier can only be shown by the commit history.
+
+### What may still be repaired after the freeze
+
+*Written on 23 December 2026, before the plan was frozen, so that it is not decided when something breaks.*
+
+| What | Allowed? | How it is shown |
+|---|---|---|
+| Files that run the model (queue, Kaggle, engines, probes: the list `ENGINES` in `evals/protocol.py`) | yes: they decide nothing, and an interrupted run goes on where it stopped | commit history |
+| Size planner, `evals/tune.py`, `evals/fit_errors.py`, `evals/odds.py` | yes: they only look at the fit split and make no result | commit history |
+| App, documents, tests | yes: no result comes from them | commit history |
+| Tables and figures (`evals/report.py`, `evals/figures.py`) | yes, wording and layout; which numbers are shown and which one is the headline stay | the results name the changed file |
+| A crash anywhere else in the recorded code | only as a recorded repair, only before the main results exist, and only if it changes nothing that already came out | see below |
+| `evals/judge.py` (what counts as an error), prompts, settings, thresholds, weights, splits, truth labels | never | |
+| Anything in the recorded code after the main results exist | never; what turns out to be wrong is described beside the results | a line in `docs/notes/disclosures.md` |
+
+A recorded repair is for code that stops with an error on some page. Code that runs and gives an answer we do not like is not a crash. The person who repairs it writes the smallest change, with a test, then runs
+`python -m evals.amend FILE --why "one sentence" --cache CACHE` where the page images are. This makes every page of signals stored so far again with the repaired code, and
+the plan again from the fit split. If one page or one number of the plan differs, the repair is refused, and so it is if any other recorded file, a prompt, a setting or a split has changed.
+Otherwise it stamps the signals anew and adds an entry to `evals/amendments.json`: the plan, the time, the reason, and the hash of each file before and after. The repair, that file and a line in
+`docs/notes/disclosures.md` are one commit. `python evaluate.py` lets exactly those files through, only when the entry is committed, and names each repair at the top of the results.
+
+The page that crashed has no earlier signals to compare with, so for it the repair does decide what comes out. That is why the entry is in the results and not only in the history.
+
+If a repair would change what already came out, the plan stands and the page is not repaired: the run cannot be completed as planned, and we say so, with what we did instead.
 
 ## Proof before trust on the public sets, and how its version is chosen
 

@@ -18,6 +18,8 @@ BORROWED = ("challenge", "photo")      # test pages only; they are judged by the
 # The OCR engines of each set, see ocr.py. The first one places the crops.
 OCR = {"gst": ("tesseract", "rapid"), "challenge": ("tesseract", "rapid"), "photo": ("tesseract", "rapid"), "cord": ("tesseract", "rapid"), "dude": ("tesseract",)}
 FROZEN = ROOT / "evals" / "frozen.json"             # hashes of the test sets
+PHOTO_FROZEN = ROOT / "evals" / "frozen_photo.json"  # the phone photos, frozen after the plan, see photos.py
+AMENDED = ROOT / "evals" / "amendments.json"         # crashes repaired after the plan, see amend.py
 PLAN = ROOT / "evals" / "frozen_plan.json"          # what was fixed on the fit split, see protocol.py
 
 TARGET = 0.02

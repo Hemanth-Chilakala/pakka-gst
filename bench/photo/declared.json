@@ -1,0 +1,111 @@
+{
+ "what": "The phone photos, declared before the plan was frozen. Rules: evals/photos.py and docs/DATA.md.",
+ "status": "secondary and descriptive; never part of the headline",
+ "policy": "the one frozen on the GST stress set; nothing is fitted or chosen on photos",
+ "photos": {
+  "A": "ordinary: flat on a table, normal room light, from above",
+  "B": "difficult, in the way photo_b says"
+ },
+ "print_pack": {
+  "pakka-photo-pack.pdf": "6192ca8fda5396531f544fb97e3b08791ef065d8ba635dd09e39ad76c1cbd993",
+  "pages.json": "b57c2b117cf2a3272bfc2863b74e5b17dd5b2abad1318f088e0f9320031abee3"
+ },
+ "pages": [
+  {
+   "code": "P05",
+   "id": "gc54ceb81b0a",
+   "sha256": "d7babb62b881c0b3998b7f8bb90b2ff166cca4769845c2d703bd09afc0794a93",
+   "photo_b": "tilt"
+  },
+  {
+   "code": "P06",
+   "id": "g3741ec5be80",
+   "sha256": "e952a200565c210c72d10400da8c69a8c010febb1b061da807b9aba93c563303",
+   "photo_b": "shadow"
+  },
+  {
+   "code": "P07",
+   "id": "gf160ed56fe3",
+   "sha256": "cfddc866cf960be07df240f2040b6c7edf4043685d82099e9e62f9657230cdd7",
+   "photo_b": "dim"
+  },
+  {
+   "code": "P08",
+   "id": "ge53ada0b9cd",
+   "sha256": "f1c6234956c2a64c551d42603c68ca3413a02a9cae71c356f2c29513644accfa",
+   "photo_b": "fold"
+  },
+  {
+   "code": "P09",
+   "id": "g940f60c003c",
+   "sha256": "5780827320a253d40daeafe9dcac89103500428dfad2703b2d5ed489b7edb07e",
+   "photo_b": "crumple"
+  },
+  {
+   "code": "P10",
+   "id": "g467548c160c",
+   "sha256": "14bc7b9025f469c297cb8efd20d60b73f31c7a25196083c9073ede4803e275b4",
+   "photo_b": "pen"
+  },
+  {
+   "code": "P11",
+   "id": "g9af93acd532",
+   "sha256": "ed4593eb70458bc27293724879264c0c202042be229467004d2486e42085acf6",
+   "photo_b": "far"
+  },
+  {
+   "code": "P12",
+   "id": "g1a0f238bad4",
+   "sha256": "d98854c2e3371e1bc4c4fca9bc3ef6f2769d4e7771bf482c2288096cbc07578d",
+   "photo_b": "in hand"
+  },
+  {
+   "code": "P13",
+   "id": "ga83390f2b44",
+   "sha256": "d33c8f8bf9ed123c2deaf1e5a2b97db0b9612d5b5769d8447d3e232847815381",
+   "photo_b": "fold"
+  },
+  {
+   "code": "P14",
+   "id": "gb7522a2a680",
+   "sha256": "c8f3fd06ea16c67d366d525a1777911c99334f13793cd2b0ef716ca72f00454e",
+   "photo_b": "crumple"
+  },
+  {
+   "code": "P15",
+   "id": "gdb85843d604",
+   "sha256": "3685ae755f0edc1f12e8b1618eb15d1798e6686d50c0bc9b30d605f2f30a0225",
+   "photo_b": "pen"
+  },
+  {
+   "code": "P16",
+   "id": "gf2c7f810ec9",
+   "sha256": "31569ce32e7acf1e97e55fa39ebe466777d32722cdc69f29528f513c02f8dc2e",
+   "photo_b": "far"
+  },
+  {
+   "code": "P17",
+   "id": "gcbb605a9306",
+   "sha256": "4c1c773bc938fe459ae8689b26382854048806a55412e7cda789b1b19aa892cc",
+   "photo_b": "in hand"
+  },
+  {
+   "code": "P18",
+   "id": "g89b295eefd8",
+   "sha256": "cc0729bf69e72bacca14f8858703d1494ced90c7729f4dd5195ce7e558951836",
+   "photo_b": "tilt"
+  },
+  {
+   "code": "P19",
+   "id": "gd69605d7277",
+   "sha256": "32aab685dbb52a7e4b6bd4adc9e40afcc73ecc1c78337e25e352eb4deaa7e558",
+   "photo_b": "shadow"
+  },
+  {
+   "code": "P20",
+   "id": "g746b5885775",
+   "sha256": "93bf1a473d4beca7df678b29dadfe9f573fa687f42cd107e6023a44c74154ec4",
+   "photo_b": "dim"
+  }
+ ]
+}

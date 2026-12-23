@@ -14,10 +14,10 @@ from .summary import Scorer, difference, plain
 from .systems import (END_TO_END, LABELS, OTHER, OURS, PRIMARY_BASELINE, SHOWN, TRUST, accept_everything, as_chosen, choose_version, propose, run_one, setup, strict_verdict, wanted)
 
 
-def load(dataset: str, tier: str, cache) -> dict[str, Frame]:
+def load(dataset: str, tier: str, cache, roles=config.ROLES) -> dict[str, Frame]:
     """Truth plus verified evidence, by role. Stops on anything missing, changed or shared between splits."""
     truth.check_frozen(dataset)
-    pages = truth.load(dataset, tier)
+    pages = truth.load(dataset, tier, roles)
     docs = evidence.read(config.EVIDENCE / f"{dataset}.jsonl.gz")
     cost = evidence.verify(dataset, pages, docs, cache)
     evidence.check_replayed(dataset, pages, docs, config.EVIDENCE)

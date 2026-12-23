@@ -1,7 +1,6 @@
 """Ground truth of every benchmark in one shape, plus the checks that the test set is frozen and the splits are apart."""
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import os
@@ -131,21 +130,14 @@ def challenge(tier: str, roles=("test",)) -> list[Page]:
 
 
 def photo(tier: str, roles=("test",)) -> list[Page]:
-    """Phone photos of printed test bills (bench/photo/ingest.py). The manifest is final before the plan; what a person says about a value that
-    may be unreadable comes after it, in labels.csv, and before any answer of the model."""
-    check_final("photo", "test")
-    path, said = config.PHOTO / "labels.csv", {}
-    for r in csv.DictReader(path.read_text(encoding="utf-8").splitlines()) if path.exists() else ():
-        if (legible := {"y": True, "n": False}.get(r["legible"].strip().lower())) is not None:
-            said[r["id"], r["field"]] = legible
-    open_ = {(r["id"], n) for r in _rows(gst_manifest("photo", "test")) for n, f in r["fields"].items() if f["present"] and f["legible"] is None}
-    if missing := open_ - set(said):
-        raise IntegrityError(f"photo: {len(missing)} of {len(open_)} values still need a person to say whether they can be read on the photo ({config.show(path)}). "
-                             "Make the list with: python -m bench.photo.ingest --to-label")
-    if extra := set(said) - open_:
-        raise IntegrityError(f"photo: {config.show(path)} answers {len(extra)} values that were not open")
+    """Phone photos of printed test bills (photos.py), with what a person said about values that may be unreadable."""
+    from . import photos
+
+    photos.check()
+    said, pixels = photos.labels(), {r["id"]: r["pixels"] for r in _rows(gst_manifest("photo", "test"))}
     pages = gst(tier, "photo")
     for p in pages:
+        p.image_sha = pixels[p.doc_id]
         for n, f in p.fields.items():
             f["legible"] = said.get((p.doc_id, n), f["legible"])
     return pages
@@ -159,7 +151,8 @@ LOADERS = {"cord": cord, "dude": dude, "gst": bills, "challenge": challenge, "ph
 
 
 def available(dataset: str) -> bool:
-    return dataset in ("cord", "dude") or gst_manifest(dataset, "test").exists()
+    """The photos count only once they are frozen; until then nothing knows them."""
+    return dataset in ("cord", "dude") or (config.PHOTO_FROZEN if dataset == "photo" else gst_manifest(dataset, "test")).exists()
 
 
 def gst_images(dataset: str, role: str) -> dict[str, tuple[Path, str]]:
@@ -207,6 +200,10 @@ def check_final(dataset: str, role: str) -> None:
 
 
 def check_frozen(dataset: str) -> str:
+    if dataset == "photo":
+        from . import photos
+
+        return photos.check()["files"]["manifest.jsonl"]
     known = json.loads(config.FROZEN.read_text(encoding="utf-8")) if config.FROZEN.exists() else {}
     now = test_hash(dataset)
     if dataset not in known:
@@ -217,6 +214,10 @@ def check_frozen(dataset: str) -> str:
 
 
 def freeze(dataset: str) -> str:
+    if dataset == "photo":
+        from . import photos
+
+        return photos.freeze()
     if dataset in ("gst", *config.BORROWED):
         check_final(dataset, "test")
     known = json.loads(config.FROZEN.read_text(encoding="utf-8")) if config.FROZEN.exists() else {}

@@ -1,6 +1,7 @@
 """The phone photos of the printed pages: found, cleaned of everything but pixels, labelled only as far as that is certain, locked until the plan is frozen.
 
 The one test with pictures uses pages P01-P04 of the print pack, distorted here. It is skipped where the pack is not at hand."""
+import hashlib
 import io
 import json
 import shutil
@@ -12,7 +13,7 @@ from PIL import Image
 
 from bench.photo import ingest as I
 from bench.photo.make_print import rough_for
-from evals import collect, config, protocol, truth
+from evals import collect, config, photos, protocol, truth
 from evals.truth import IntegrityError
 
 PACK = Path("~/work/photo").expanduser()
@@ -159,14 +160,16 @@ def test_photos_of_the_first_four_pages_from_files_to_manifest(tmp_path, capsys)
     said, rows = capsys.readouterr().out, I.rows_of(out / "dev.jsonl")
     print(said)
     assert [r["id"] for r in rows] == [f"photo-P0{n}{s}" for n in (1, 2, 3, 4) for s in "AB"] and "NOT USED" not in said
-    assert (out / "manifest.jsonl").read_text() == "" and not (out / "FROZEN").exists()
+    assert (out / "manifest.jsonl").read_text() == "" and (out / "missing.csv").read_text().splitlines() == ["photo,reason", *(f"P{n:02d}{s}," for n in range(5, 21) for s in "AB")]
+    (out / "missing.csv").write_text("photo,reason\nP05A,the paper was lost\n")
+    assert I.write_missing(out, ["P05A", "P05B"]) == 1 and "P05A,the paper was lost" in (out / "missing.csv").read_text()          # a reason stays when the program runs again
     assert "1 photos lie on their side" in said
     truth = I.truth_rows(data)
     for r, page in zip(rows, [p for p in pages[:4] for _ in "AB"]):
         real = truth[page["variant_id"]]
         assert r["base_id"] == real["base_id"] and {n: f["printed"] for n, f in r["fields"].items()} == {n: f["printed"] for n, f in real["fields"].items()}
         im = Image.open(out / r["image"])
-        assert (r["width"], r["height"]) == im.size and not len(im.getexif())
+        assert (r["width"], r["height"]) == im.size and not len(im.getexif()) and r["pixels"] == collect.image_sha(im)
         found = [f["legible"] for f in r["fields"].values() if f["present"]]
         assert set(found) <= {True, None} and (r["id"][-1] == "B" or found.count(True) >= len(found) * .4)
         assert r["photo_b"] == (rough_for(int(page["code"][1:])).split(":")[0].lower() if r["id"][-1] == "B" else None)
@@ -176,62 +179,180 @@ def test_photos_of_the_first_four_pages_from_files_to_manifest(tmp_path, capsys)
 
 
 # ------------------------------------------------------------------------------------------------ in the evaluation
+def rows_to(path, rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
 @pytest.fixture
 def photo_set(tmp_path, monkeypatch):
+    """Two declared bills, two photos of each; P06B is missing. A plan is frozen, the photos are not."""
+    home = tmp_path / "photo"
+    (home / "images").mkdir(parents=True), (tmp_path / "gst").mkdir()
+    for k, v in dict(PHOTO=home, PHOTO_FROZEN=tmp_path / "frozen_photo.json", FROZEN=tmp_path / "frozen.json", PLAN=tmp_path / "plan.json", CACHE=tmp_path / "cache", EVIDENCE=tmp_path / "cache" / "evidence").items():
+        monkeypatch.setattr(config, k, v)
+    monkeypatch.setattr(truth, "gst_folder", lambda: tmp_path / "gst")
+    monkeypatch.setattr(protocol, "check", lambda plan, tier: [])
+    monkeypatch.setenv("PAKKA_PHOTO", str(home))
     fields = {"total": ("1,180.00", True), "invoice_no": ("A/1", None), "igst": (None, None)}
-    row = {"id": "photo-P05A", "split": "photo", "order": 0, "image": "images/P05A.jpg", "sha256": "x", "base_id": "test-0000", "pair_of": None, "family": "f",
-           "merchants": {}, "condition": "ordinary photo", "planted": [], "attack": None, "benign_instructions": [], "fields": {
-               n: {"present": v is not None, "printed": v, "norm": v, "also": [], "legible": seen, "printed_valid": True if v else None} for n, (v, seen) in fields.items()}}
-    (tmp_path / "manifest.jsonl").write_text(json.dumps(row) + "\n")
-    monkeypatch.setattr(config, "PHOTO", tmp_path)
-    monkeypatch.setattr(config, "FROZEN", tmp_path / "frozen.json")
-    with pytest.raises(IntegrityError, match="not final yet"):
-        truth.freeze("photo")
-    (tmp_path / "FROZEN").write_text(truth.test_hash("photo") + "  manifest.jsonl\n")
-    truth.freeze("photo")
-    return tmp_path
+    bills, rows = [], []
+    for code, b in (("P05", "x"), ("P06", "y")):
+        bills.append({"id": b, "base_id": f"base-{b}", "sha256": b * 3, "split": "test", "fields": {
+            n: {"present": v is not None, "printed": v, "norm": v, "also": [], "legible": bool(v), "printed_valid": True if v else None} for n, (v, _) in fields.items()}})
+        for s in "AB":
+            if code + s == "P06B":
+                continue
+            im = Image.new("RGB", (60 + len(rows), 80), "white")
+            im.save(home / "images" / f"{code}{s}.png")
+            rows.append({"id": f"photo-{code}{s}", "split": "photo", "order": len(rows), "image": f"images/{code}{s}.png", "sha256": hashlib.sha256((home / "images" / f"{code}{s}.png").read_bytes()).hexdigest(),
+                         "pixels": collect.image_sha(im), "base_id": f"base-{b}", "pair_of": None, "family": "f", "merchants": {}, "condition": photos.SLOTS[s], "planted": [], "attack": None,
+                         "benign_instructions": [], "fields": {n: f | {"legible": fields[n][1]} for n, f in bills[-1]["fields"].items()}})
+    rows_to(tmp_path / "gst" / "test.jsonl", bills), rows_to(home / "manifest.jsonl", rows)
+    (home / "declared.json").write_text(json.dumps({"photos": photos.SLOTS, "pages": [{"code": c, "id": b, "sha256": b * 3} for c, b in (("P05", "x"), ("P06", "y"))]}))
+    (home / "missing.csv").write_text("photo,reason\nP06B,the paper tore\n")
+    (home / "labels.csv").write_text("id,field,legible\n" + "".join(f"{r['id']},invoice_no,{'n' if i else 'y'}\n" for i, r in enumerate(rows)))
+    config.PLAN.write_text(json.dumps({"tier": "S", "splits": protocol.splits(["photo"])}))
+    return home
 
 
-def test_no_photo_is_opened_before_a_plan_is_frozen(photo_set, monkeypatch, capsys):
+def test_the_plan_holds_the_declaration_and_not_the_photos(photo_set):
+    assert protocol.splits(["photo"]) == {"photo/declared": truth._file_hash(photo_set / "declared.json")}
+    (photo_set / "declared.json").unlink()
+    with pytest.raises(IntegrityError, match="has to be declared before the plan is frozen"):
+        protocol.write(photo_set / "new_plan.json", "S", "c", {"gst": None}, {})
+
+
+def test_the_committed_declaration_names_the_printed_bills_and_shows_no_value():
+    d, bills = photos.declared(), {r["id"]: r for r in truth._rows(truth.gst_manifest("gst", "test"))}
+    assert [p["code"] for p in d["pages"]] == [f"P{n:02d}" for n in range(5, 21)] and set(d["photos"]) == {"A", "B"} and len(photos.wanted(d)) == 32
+    assert all(bills[p["id"]]["sha256"] == p["sha256"] and p["photo_b"] == rough_for(int(p["code"][1:])).split(":")[0].lower() for p in d["pages"])
+    assert {k for p in d["pages"] for k in p} == {"code", "id", "sha256", "photo_b"}
+
+
+def test_no_photo_is_opened_before_the_plan_and_before_its_own_freeze(photo_set, monkeypatch, capsys):
     def never(*_, **__):
         raise AssertionError("the photo set was opened")
 
-    monkeypatch.setattr(config, "PLAN", photo_set / "no_plan.json")
-    before = sorted(photo_set.iterdir())
-    monkeypatch.setitem(truth.LOADERS, "photo", never), monkeypatch.setattr(collect, "image_of", never)
-    for roles in (("test",), ("fit", "test"), config.ROLES):
-        with pytest.raises(IntegrityError, match="does not exist. Freeze the plan"):
-            collect.collect(["photo"], "S", roles, photo_set / "cache", photo_set / "jobs")
-    assert collect.collect(["photo"], "S", ("fit",), photo_set / "cache", photo_set / "jobs") == {}
-    with pytest.raises(IntegrityError, match="does not exist"):                       # nor does anyone learn which values are hard to read there
-        I.main(["--to-label", "--out", str(photo_set)])
-    assert sorted(photo_set.iterdir()) == before and "photo-P05A" not in capsys.readouterr().out
+    monkeypatch.setattr(collect, "image_of", never), monkeypatch.setattr(truth, "gst", never)
+    ask = lambda roles: collect.collect(["photo"], "S", roles, config.CACHE, photo_set / "jobs")
+    before = sorted(photo_set.rglob("*"))
+    assert not truth.available("photo") and ask(("fit",)) == {}
+    for start in (lambda: ask(("test",)), lambda: truth.load("photo", "S"), lambda: collect.check(["photo"], "S", ("test",))):
+        with pytest.raises(IntegrityError, match="the photo set is not frozen yet"):
+            start()
+    plan = config.PLAN.read_text()
+    config.PLAN.unlink()
+    for start in (lambda: ask(("test",)), lambda: ask(config.ROLES), photos.freeze, lambda: I.main(["--to-label", "--out", str(photo_set)])):
+        with pytest.raises(IntegrityError, match="does not exist"):                   # nor does anyone learn which values are hard to read there
+            start()
+    config.PLAN.write_text(plan)
+    assert sorted(photo_set.rglob("*")) == before and not config.PHOTO_FROZEN.exists() and "photo-P05A" not in capsys.readouterr().out
 
 
-def test_a_person_answers_every_open_value_before_the_photos_count(photo_set):
-    def label(*lines):
-        (photo_set / "labels.csv").write_text("id,field,legible\n" + "".join(x + "\n" for x in lines))
+def change(photo_set, how):
+    rows = I.rows_of(photo_set / "manifest.jsonl")
+    write = lambda name, text: (photo_set / name).write_text(text)
+    if how == "no reason":
+        write("missing.csv", "photo,reason\nP06B, \n")
+    elif how == "not listed":
+        write("missing.csv", "photo,reason\n")
+    elif how == "not declared":
+        write("missing.csv", "photo,reason\nP06B,torn\nP07A,lost\n")
+    elif how == "both":
+        write("missing.csv", "photo,reason\nP06B,torn\nP05A,bad\n")
+    elif how == "twice":
+        rows[1]["pixels"] = rows[0]["pixels"]
+    elif how == "other bill":
+        rows[2]["base_id"] = "base-x"
+    elif how == "other truth":
+        rows[0]["fields"]["total"]["printed"] = "1.00"
+    elif how == "open":
+        write("labels.csv", "id,field,legible\nphoto-P05A,invoice_no,maybe\n")
+    elif how == "extra label":
+        write("labels.csv", (photo_set / "labels.csv").read_text() + "photo-P05A,total,n\n")
+    rows_to(photo_set / "manifest.jsonl", rows)
 
-    for lines in ((), ("photo-P05A,invoice_no,",), ("photo-P05A,invoice_no,maybe",)):
-        label(*lines)
-        with pytest.raises(IntegrityError, match="1 of 1 values still need a person"):
-            truth.load("photo", "S")
-    label("photo-P05A,invoice_no,n", "photo-P05A,total,n")
-    with pytest.raises(IntegrityError, match="1 values that were not open"):
-        truth.load("photo", "S")
-    was = truth.test_hash("photo")
-    for said in "yn":
-        label(f"photo-P05A,invoice_no,{said}")
-        (page,) = truth.load("photo", "S")
-        assert {n: f["legible"] for n, f in page.fields.items()} == {"total": True, "invoice_no": said == "y", "igst": False}
-        assert page.group == "test-0000" and truth.test_hash("photo") == was          # labels come after the plan and do not change the frozen set
+
+@pytest.mark.parametrize("how,said", [("no reason", "gives no reason: P06B"), ("not listed", "gives no reason: P06B"), ("not declared", "P07A: not among the declared"), ("both", "P05A: listed twice"),
+                                      ("twice", "same picture"), ("other bill", "P06A does not carry the truth"), ("other truth", "P05A does not carry the truth"),
+                                      ("open", "3 of 3 values still need a person"), ("extra label", "1 values that were not open")])
+def test_only_the_declared_set_can_be_frozen(photo_set, how, said):
+    change(photo_set, how)
+    with pytest.raises(IntegrityError, match=said):
+        truth.freeze("photo")
+    assert not config.PHOTO_FROZEN.exists()
 
 
-def test_photos_that_come_after_the_plan_are_not_scored(photo_set, monkeypatch):
+def test_the_photos_are_frozen_once_and_nothing_changes_after_that(photo_set, capsys):
     import evaluate
 
-    assert set(protocol.splits(["photo"])) == {"photo/test"}
-    monkeypatch.setattr(protocol, "read", lambda path: {"splits": {"gst/test": "x"}})
-    monkeypatch.setattr(protocol, "check", lambda plan, tier: [])
-    with pytest.raises(IntegrityError, match="photo: this set did not exist when the plan was frozen"):
-        evaluate.evaluate(["gst", "photo"], "S", photo_set, None, 10)
+    assert evaluate.main(["--freeze", "photo"]) == 0 and "3 photos, 1 missing" in capsys.readouterr().out
+    record = photos.check()
+    assert record["missing"] == {"P06B": "the paper tore"} and "3 of 4 declared photos are here. Missing: P06B (the paper tore)" in photos.describe(record)
+    pages = truth.load("photo", "S")
+    assert [p.group for p in pages] == ["base-x", "base-x", "base-y"] and [p.fields["invoice_no"]["legible"] for p in pages] == [True, False, False] and all(p.image_sha for p in pages)
+    assert evaluate.main(["--freeze", "photo"]) == 1 and "is frozen once" in capsys.readouterr().err
+    for name in ("manifest.jsonl", "missing.csv", "labels.csv", "declared.json"):
+        was = (photo_set / name).read_bytes()
+        for new in (was + b" ", None):
+            (photo_set / name).write_bytes(new) if new else (photo_set / name).unlink()
+            for start in (lambda: truth.load("photo", "S"), lambda: collect.collect(["photo"], "S", ("test",), config.CACHE, photo_set / "jobs")):
+                with pytest.raises(IntegrityError, match=f"changed since the set was frozen: {name}"):
+                    start()
+            assert evaluate.main(["--freeze", "photo"]) == 1                         # nor can it be frozen again
+        (photo_set / name).write_bytes(was)
+    collect._FILES.clear()
+    Image.new("RGB", (60, 80), "red").save(photo_set / "images" / "P05A.png")        # another picture under the same name
+    with pytest.raises(IntegrityError, match="is not the file in the manifest"):
+        collect.image_of("photo", pages[0])
+    collect._FILES.clear()
+    config.PLAN.write_text(config.PLAN.read_text() + " ")
+    with pytest.raises(IntegrityError, match="frozen for another plan"):
+        photos.check()
+
+
+def test_it_is_too_late_to_choose_once_patram_has_read_a_photo(photo_set):
+    from eval_fake import FakeModel
+    from pakka.reader.cache import dumps
+    from pakka.reader.keys import Request
+
+    im = Image.open(photo_set / "images" / "P05B.png")
+    config.EVIDENCE.mkdir(parents=True)
+    (config.CACHE / "a.jsonl").write_text(dumps(FakeModel(lambda *a: "x")(Request.of([im], "anything"))) + "\n")
+    with pytest.raises(IntegrityError, match="already answered questions about these photos"):
+        photos.freeze()
+    (config.CACHE / "a.jsonl").unlink()
+    (config.EVIDENCE / "photo.jsonl.gz").write_bytes(b"")
+    with pytest.raises(IntegrityError, match="signals of photos are already stored"):
+        photos.freeze()
+    (config.EVIDENCE / "photo.jsonl.gz").unlink()
+    config.PLAN.write_text(json.dumps({"tier": "S", "splits": {}}))
+    with pytest.raises(IntegrityError, match="another declaration of this set, or none"):
+        photos.freeze()
+
+
+def test_the_photo_freeze_counts_only_when_it_is_committed(photo_set, monkeypatch):
+    photos.freeze()
+    asked = []
+    monkeypatch.setattr(protocol, "committed", lambda path, why: asked.append(path.name))
+    photos.check()
+    assert set(asked) >= {"frozen_photo.json", "manifest.jsonl", "missing.csv", "labels.csv", "declared.json"}
+
+
+def test_the_photo_run_comes_after_the_main_results_and_never_with_them(photo_set, monkeypatch, tmp_path, capsys):
+    """That it leaves them as they are when it does run is shown by tests/eval_simulation.py."""
+    import evaluate
+
+    photos.freeze()
+    out = tmp_path / "results"
+    ask = lambda: evaluate.main(["--photos", "--tier", "S", "--out", str(out), "--workers", "1"])
+    assert ask() == 1 and "the main results come first" in capsys.readouterr().err
+    out.mkdir()
+    (out / "gst.md").write_text("main")
+    (out / "main_run.json").write_text(json.dumps({"plan": protocol.read(config.PLAN)["sha256"], "files": evaluate.main_files(out)}))
+    monkeypatch.setattr(evaluate.run, "load", lambda *a: (_ for _ in ()).throw(IntegrityError("reached the photos")))
+    assert ask() == 1 and "reached the photos" in capsys.readouterr().err
+    (out / "gst.md").write_text("edited")
+    assert ask() == 1 and "not as their run left them" in capsys.readouterr().err
+    assert "photo" not in evaluate.ORDER
+    with pytest.raises(SystemExit):
+        evaluate.main(["--only", "photo"])

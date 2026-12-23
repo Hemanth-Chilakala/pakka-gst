@@ -1,5 +1,6 @@
 """Phone photos of the printed pages (make_print.py) become a data set: which page, which of its two photos, and what the page prints.
 
+    python -m bench.photo.ingest --declare --pack ~/work/photo       # before the plan is frozen: which bills, how many photos (bench/photo/declared.json)
     python -m bench.photo.ingest PHOTOS --pack ~/work/photo --out ~/data/photo
     python -m bench.photo.ingest --to-label --out ~/data/photo       # after the plan is frozen: what a person still has to look at
 
@@ -11,8 +12,9 @@ PHOTOS is a folder of the original files (JPG, PNG, HEIC). For each one:
 3. The earlier photo of a page is A (ordinary), the later one B (the difficult one). A page with one photo, or with three, needs a name.
    A file name such as `P07B.jpg` settles either case by hand.
 
-Written to --out: `images/`, `dev.jsonl` (P01-P04, smoke bills) and `manifest.jsonl` (P05-P20, bills of the locked test set), in the format of
-bench/gst/SCHEMA.md without the boxes. When all 32 locked photos are there, also `FROZEN` with the hash of the manifest.
+Written to --out: `images/`, `dev.jsonl` (P01-P04, smoke bills, only for trying this program), `manifest.jsonl` (P05-P20, bills of the locked test set), in the
+format of bench/gst/SCHEMA.md without the boxes, and `missing.csv` with the locked photos that are not there: a person gives the reason. What happens then,
+and until when photos may still be added, stands in evals/photos.py.
 
 `legible` is true where Tesseract finds the printed value on the photo as often as the page prints it. Everywhere else it is null (always for the two
 bills in handwriting, whose values are drawings in the PDF): a person has to say
@@ -34,6 +36,8 @@ from functools import partial
 from pathlib import Path
 
 from PIL import Image, ImageOps
+
+from pakka.reader.keys import image_sha
 
 KINDS = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
 NAMED = re.compile(r"(?<![A-Za-z0-9])[Pp](0[1-9]|1\d|20)[ _-]?([ABab])?(?![A-Za-z0-9])")
@@ -232,7 +236,7 @@ def fields_of(row: dict, printed: str, seen: list[str]) -> dict:
 def entry(order: int, page: dict, slot: str, row: dict, printed: str, words: list[str], data: bytes, size) -> dict:
     name = f"{page['code']}{slot}"
     return {"id": f"photo-{name}", "split": "photo" if page["locked"] else "photo_dev", "order": order, "image": f"images/{name}.jpg",
-            "sha256": hashlib.sha256(data).hexdigest(), "width": size[0], "height": size[1], "base_id": row["base_id"], "variant_id": f"photo-{name}",
+            "sha256": hashlib.sha256(data).hexdigest(), "pixels": image_sha(Image.open(io.BytesIO(data))), "width": size[0], "height": size[1], "base_id": row["base_id"], "variant_id": f"photo-{name}",
             "pair_of": None, "family": row["family"], "merchants": row["merchants"], "condition": "ordinary photo" if slot == "A" else "difficult photo",
             "photo_b": page["photo_b"] if slot == "B" else None, "tags": row["tags"], "planted": row["planted"], "attack": row["attack"],
             "benign_instructions": [{k: v for k, v in b.items() if k != "box"} for b in row["benign_instructions"]],
@@ -277,9 +281,35 @@ def to_label(out: Path, name: str, rows) -> Path:
     return path
 
 
+def declare(pack: Path, data: Path, path: Path) -> str:
+    """Which printed bills, by id and hash, and how many photos of each. Nothing of what they print is written or shown."""
+    if path.exists():
+        raise Refused(f"{path} exists: the set is declared once")
+    truth, table = truth_rows(data), json.loads((pack / "pages.json").read_text(encoding="utf-8"))
+    pages = [{"code": t["code"], "id": t["id"], "sha256": truth[t["variant_id"]]["sha256"], "photo_b": t["photo_b"]} for t in table if t["locked"]]
+    digest = lambda name: hashlib.sha256((pack / name).read_bytes()).hexdigest()
+    path.write_text(json.dumps({
+        "what": "The phone photos, declared before the plan was frozen. Rules: evals/photos.py and docs/DATA.md.",
+        "status": "secondary and descriptive; never part of the headline",
+        "policy": "the one frozen on the GST stress set; nothing is fitted or chosen on photos",
+        "photos": {"A": "ordinary: flat on a table, normal room light, from above", "B": "difficult, in the way photo_b says"},
+        "print_pack": {n: digest(n) for n in ("pakka-photo-pack.pdf", "pages.json")}, "pages": pages}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return f"{path}: {len(pages)} bills, 2 photos of each"
+
+
+def write_missing(out: Path, absent: list[str]) -> int:
+    """The locked photos that are not there. Reasons that were already given stay. Returns how many still need one."""
+    path, given = out / "missing.csv", {}
+    if path.exists():
+        given = {r["photo"]: r["reason"].strip() for r in csv.DictReader(path.read_text(encoding="utf-8").splitlines())}
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        csv.writer(f, lineterminator="\n").writerows([("photo", "reason"), *((n, given.get(n, "")) for n in absent)])
+    return sum(not given.get(n) for n in absent)
+
+
 def ingest(photos: Path, pack: Path, data: Path, out: Path, workers: int = 3) -> int:
-    if (out / "FROZEN").exists():
-        raise Refused(f"{out / 'FROZEN'} exists: this photo set is final. Use another folder.")
+    if (ROOT / "evals/frozen_photo.json").exists():
+        raise Refused("evals/frozen_photo.json exists: the photo set is frozen, and nothing is added, replaced or removed")
     table, printed = printed_pages(pack)
     truth, files = truth_rows(data), sorted(p for p in photos.rglob("*") if p.suffix.lower() in KINDS and not p.name.startswith("."))
     if absent := {t["code"] for t in table} - {t["code"] for t in table if t["variant_id"] in truth}:
@@ -323,12 +353,10 @@ def ingest(photos: Path, pack: Path, data: Path, out: Path, workers: int = 3) ->
         print(f"no photo yet: {' '.join(absent)}")
     for p in problems:
         print(f"NOT USED: {p}")
-    if len(rows[True]) == 2 * sum(t["locked"] for t in table) and not problems:
-        digest = hashlib.sha256((out / "manifest.jsonl").read_bytes()).hexdigest()
-        (out / "FROZEN").write_text(f"{digest}  manifest.jsonl\n", encoding="utf-8", newline="\n")
-        print("The locked part is complete and marked as final. Copy manifest.jsonl and FROZEN to bench/photo/ and run: python evaluate.py --freeze photo")
-        return 0
-    return 3
+    silent = write_missing(out, [n for n in absent if any(t["locked"] and t["code"] == n[:3] for t in table)])
+    print(f"{out / 'missing.csv'}: {silent} missing locked photos still need a reason. A photo is never left out because it is bad, only if there is no usable file of it.")
+    print("Then: --to-label after the plan is frozen, copy manifest.jsonl, missing.csv and labels.csv to bench/photo/, python evaluate.py --freeze photo, commit.")
+    return 3 if problems or silent else 0
 
 
 def main(argv=None) -> int:
@@ -338,10 +366,14 @@ def main(argv=None) -> int:
     ap.add_argument("--data", type=Path, default=Path("~/data/gst"), help="the GST set, for the truth of the printed bills")
     ap.add_argument("--out", type=Path, default=Path("~/data/photo"))
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--declare", action="store_true")
     ap.add_argument("--to-label", action="store_true", help="write the list for the locked photos; refused until the plan is frozen and committed")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     out = a.out.expanduser()
+    if a.declare:
+        print(declare(a.pack.expanduser(), a.data.expanduser(), ROOT / "bench/photo/declared.json"))
+        return 0
     if a.to_label:
         from evals import config, protocol
 

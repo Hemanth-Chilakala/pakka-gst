@@ -5,6 +5,7 @@
     python evaluate.py --only dude cord   some benchmarks
     python evaluate.py --quick            smoke test of the whole code path on made-up data (under a minute, not a result)
     python evaluate.py --other-engine DIR also compare with answers of another engine for the same pages (a table of its own)
+    python evaluate.py --photos           the phone photos: a run of their own after the main results, which it checks and does not touch (evals/photos.py)
     python evaluate.py --live             run Patram for whatever is not cached yet, then evaluate (needs the images and a GPU,
                                           or patience on a CPU); see `python -m evals.collect --help`
 
@@ -12,6 +13,7 @@ Before that, in this order (evals/protocol.py):
 
     python evaluate.py --freeze gst       record the hash of a finished test set, once
     python evaluate.py --freeze-plan      fix weights, thresholds and bets on the fit split alone, once, in evals/frozen_plan.json
+    python evaluate.py --freeze photo     after the plan: record the phone photos, once, before the model reads one
 
 It stops with an error if a model call is missing from the cache, a cached call does not match its key, the test set
 changed since it was frozen, anything is shared between fit, calibrate and test, the code, prompts, settings or fit data
@@ -26,15 +28,17 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")   # one process per system is faster than many threads on these small problems
 
 import argparse
+import hashlib
 import json
 import sys
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from evals import config, protocol, run, truth
 
-ORDER = ("gst", "challenge", "photo", "dude", "cord")
+ORDER = ("gst", "challenge", "dude", "cord")          # the main results; the photos have a run of their own
 
 
 def released_tier() -> str:
@@ -58,9 +62,9 @@ def freeze_plan(names: list[str], tier: str, pool) -> str:
             + ", ".join(f"{n} from {x['fit_pages']} fit pages" for n, x in plan["sets"].items()) + "\nCommit this file before the calibrate split is opened.")
 
 
-def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, other: Path | None = None) -> tuple[str, str]:
-    """Step 2: certify the frozen plan on the calibrate split, then score the test set. Returns the results and, apart from them, the
-    comparison with another engine if one was asked for."""
+def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, other: Path | None = None) -> tuple[str, dict, str]:
+    """Step 2: certify the frozen plan on the calibrate split, then score the test set. Returns the results, the hashes of the answers behind
+    them and, apart from both, the comparison with another engine if one was asked for."""
     from pakka.reader.cache import Cache
 
     frozen = protocol.read(config.PLAN)
@@ -68,8 +72,10 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, othe
     if late := [n for n in names if n in config.BORROWED and f"{n}/test" not in frozen["splits"]]:
         raise truth.IntegrityError(f"{', '.join(late)}: this set did not exist when the plan was frozen, so no result of it is reported")
     loaded = {n: run.load(n, tier, cache) for n in names}
+    costs = {n: next(iter(f.values())).cost for n, f in loaded.items()}
+    protocol.check_engine(frozen, costs)
     ready = {n: protocol.check_fit(frozen, n, f["fit"]) for n, f in loaded.items() if n not in config.BORROWED}
-    protocol.check_engine(frozen, {n: next(iter(f.values())).cost for n, f in loaded.items()})
+    scored, hashes = protocol.released(costs)
     record = {k: frozen[k] for k in ("sha256", "commit", "frozen_at", "tier", "engine", "model_revision")}
     jobs, plan = {}, []
     for n, frames in loaded.items():
@@ -85,12 +91,53 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, othe
     later = [pool.submit(finish, f, {s: o[i] for s, o in done[src].items() if o}, z, folder, tier, samples, record,
                          None if n in config.BORROWED else ready[n]["version"])
              for n, f, src, i, z in plan]
-    text = protocol.describe(frozen, config.PLAN, display) + "\n\n" + "\n".join(j.result() for j in later)
+    text = protocol.describe(frozen, config.PLAN, display) + "\n\n" + scored + "\n\n" + "\n".join(j.result() for j in later)
     if not other:
-        return text, ""
+        return text, hashes, ""
     from evals import engines                        # after everything else is written, and in files of its own
 
-    return text, engines.compare(names, tier, cache, other, {n: done["gst" if n in config.BORROWED else n] for n in names}, frozen, folder)
+    return text, hashes, engines.compare(names, tier, cache, other, {n: done["gst" if n in config.BORROWED else n] for n in names}, frozen, folder)
+
+
+def main_files(folder: Path) -> dict[str, str]:
+    """Hash of every file of the main results. The photos and the other tables that are made apart are not among them."""
+    return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.rglob("*"))
+            if p.is_file() and p.relative_to(folder).parts[0] not in ("photos", "quick", "main_run.json") and not p.name.startswith("other_engine")}
+
+
+def score_photos(tier: str, folder: Path, pool, samples: int) -> str:
+    """The policies of the main results, applied to the photos. The main results must be there first and stay as they are."""
+    from evals import photos
+    from pakka.reader.cache import Cache
+
+    frozen, record = protocol.read(config.PLAN), photos.check()
+    if not (folder / "main_run.json").exists():
+        raise truth.IntegrityError("the main results come first: python evaluate.py")
+    was = json.loads((folder / "main_run.json").read_text(encoding="utf-8"))
+    if was["plan"] != frozen["sha256"] or was["files"] != main_files(folder):
+        raise truth.IntegrityError("the main results in this folder are not as their run left them, or belong to another plan")
+    display, cache = protocol.check(frozen, tier), Cache(config.CACHE)
+    gst, f = run.load("gst", tier, cache, ("fit", "calibrate")), run.load("photo", tier, cache)["test"]
+    ready = protocol.check_fit(frozen, "gst", gst["fit"])
+    protocol.check_engine(frozen, {"gst": gst["fit"].cost, "photo": f.cost})
+    scored, hashes = protocol.released({"photo": f.cost})
+    f = run.as_chosen(f, ready["version"])
+    outs = {s: j.result() for s, j in run.submit(pool, gst, [f], ready).items()}
+    with tempfile.TemporaryDirectory() as tmp:       # compared as files, certificate included; the baselines have no proof veto, so they do not load as policies to use
+        for s, o in outs.items():
+            if o and o[0].policy:
+                o[0].policy.save(Path(tmp) / "now.json")
+                kept, now = (json.loads(p.read_text(encoding="utf-8")) for p in (folder / "policies" / f"gst_{s}.json", Path(tmp) / "now.json"))
+                if protocol.differs(kept, now):
+                    raise truth.IntegrityError(f"{s}: this is not the policy of the main results")
+    text = finish(f, {s: o[0] for s, o in outs.items() if o}, sizes({}, "the GST stress set"), folder / "photos", tier, samples,
+                  {k: frozen[k] for k in ("sha256", "commit", "frozen_at", "tier", "engine", "model_revision")})
+    text = "# Phone photos\n\n" + photos.describe(record) + "\n\n" + protocol.describe(frozen, config.PLAN, display) + "\n\n" + scored + "\n\n" + text + "\n"
+    (folder / "photos" / "photos_run.json").write_text(json.dumps({"plan": frozen["sha256"], "contents": hashes}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    (folder / "photos" / "results.md").write_text(text, encoding="utf-8", newline="\n")
+    if main_files(folder) != was["files"]:
+        raise truth.IntegrityError("the photo run changed a file of the main results")
+    return text
 
 
 def finish(f, outs, size, folder, tier, samples, record=None, version=None) -> str:
@@ -112,9 +159,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tier", choices=["S", "M", "L"])
     ap.add_argument("--only", nargs="+", choices=ORDER)
+    ap.add_argument("--photos", action="store_true")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--live", action="store_true")
-    ap.add_argument("--freeze", metavar="SET", choices=ORDER)
+    ap.add_argument("--freeze", metavar="SET", choices=(*ORDER, "photo"))
     ap.add_argument("--freeze-plan", action="store_true")
     ap.add_argument("--other-engine", type=Path, metavar="DIR", help="a second cache folder: answers of another engine and the evidence made from them")
     ap.add_argument("--samples", type=int, default=config.SAMPLES, help="bootstrap samples")
@@ -136,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
             if a.quick:
                 print("SYNTHETIC smoke test of the evaluation code. These numbers are not results.\n")
                 print(quick(a.out / "quick", pool))
+            elif a.photos:
+                protocol.require(tier, config.ROLES)
+                print(score_photos(tier, a.out, pool, a.samples))
             else:
                 protocol.require(tier, config.ROLES)          # before anything is loaded, queued or answered
                 names = a.only or [n for n in ORDER if (config.EVIDENCE / f"{n}.jsonl.gz").exists()]
@@ -149,10 +200,12 @@ def main(argv: list[str] | None = None) -> int:
                 if set(names) & set(config.BORROWED) and "gst" not in names:
                     names = ["gst", *names]          # its policy is the one frozen on the GST set
                 head = (f"# Results\n\nTier {tier} (chosen before any test result was seen), target {config.TARGET:.0%} wrong accepts, "
-                        f"{a.samples} bootstrap samples over source documents, 95% intervals. Benchmarks are never pooled.\n")
-                text, extra = evaluate([n for n in ORDER if n in names], tier, a.out, pool, a.samples, a.other_engine)
+                        f"{a.samples} bootstrap samples over source documents, 95% intervals. Benchmarks are never pooled. "
+                        "The phone photos are secondary and have a run of their own (photos/results.md).\n")
+                text, hashes, extra = evaluate([n for n in ORDER if n in names], tier, a.out, pool, a.samples, a.other_engine)
                 text = head + "\n" + text
                 (a.out / "results.md").write_text(text, encoding="utf-8", newline="\n")
+                (a.out / "main_run.json").write_text(json.dumps({"plan": protocol.read(config.PLAN)["sha256"], "contents": hashes, "files": main_files(a.out)}, indent=1) + "\n", encoding="utf-8", newline="\n")
                 print(text + ("\n" + extra if extra else ""))
     except truth.IntegrityError as e:
         print(f"\nEVALUATION STOPPED\n{e}", file=sys.stderr)

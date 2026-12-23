@@ -160,7 +160,7 @@ def one(dataset: str, page, truth_page, reader, witness) -> dict:
     if missing:
         raise missing
     return {"doc_id": truth_page.doc_id, "made": protocol.made() | {"code": CODE}, "images": [sha], "witness": [{"file": k, "sha256": v} for k, v in sorted(used.items())], "flags": sorted(set(flags)), "rows": [r.to_json() for r in rows],
-            "calls": [{"key": k, "stage": s} for k, s in sorted(rec.calls.items())], **({"turned": rec.turned} if rec.turned else {}), **native}
+            "calls": [{"key": k, "stage": s, "sha256": evidence.content(reader.cache.record(k))} for k, s in sorted(rec.calls.items())], **({"turned": rec.turned} if rec.turned else {}), **native}
 
 
 # ------------------------------------------------------------------------------------------------ images
@@ -280,14 +280,19 @@ def live(names: list[str], tier: str, backend: str | None = None, model: str | N
     raise truth.IntegrityError("the model still leaves requests unanswered after 6 passes; see the output above")
 
 
-def _again(dataset: str, cache: str, live: bool, page) -> str | None:
+def remade(dataset: str, cache: str, live: bool, page) -> dict | None:
     global _READER
     if _READER is None:
         _READER = ReplayReader(cache)
     try:
-        return evidence.digest({page.doc_id: one(dataset, image_of(dataset, page), page, _READER, ocr.witnesses(dataset, Path(cache) / "witness", live=live))}, [page.doc_id])
+        return one(dataset, image_of(dataset, page), page, _READER, ocr.witnesses(dataset, Path(cache) / "witness", live=live))
     except MissingGeneration:
         return None
+
+
+def _again(dataset: str, cache: str, live: bool, page) -> str | None:
+    d = remade(dataset, cache, live, page)
+    return d and evidence.digest({page.doc_id: d}, [page.doc_id])
 
 
 def check(names: list[str], tier: str, roles=config.ROLES, cache: Path | None = None, workers: int = 3) -> int:
