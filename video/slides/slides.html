@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pakka video slides</title>
+<style>
+/* Colours and fonts of app/static/styles.css */
+:root { --bg:#F6F5F0; --surface:#fff; --border:#DDDAD0; --ink:#1A1F24; --ink2:#47505A; --muted:#5F6873; --accent:#0F6B5E; --soft:#E9F4F2; --aborder:#9FD0C7;
+  --ok:#166534; --okbg:#ECF7F0; --okb:#B3DEC2; --warn:#8A4B08; --warnbg:#FEF6E6; --warnb:#E8C584; --ab:#475569; --abbg:#F1F5F9; --abb:#CBD5E1; --bad:#991B1B; --badbg:#FEF2F2; --badb:#F3BABA;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Nirmala UI",Roboto,sans-serif; --mono:ui-monospace,"Cascadia Mono","Liberation Mono",Consolas,monospace; }
+* { box-sizing:border-box; margin:0; }
+body { width:1600px; height:800px; overflow:hidden; background:var(--bg); color:var(--ink); font:400 24px/1.4 var(--sans); -webkit-font-smoothing:antialiased; }
+section { position:absolute; inset:0; padding:56px 80px; display:none; }
+[data-step] { visibility:hidden; } [data-step].on { visibility:visible; }
+h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
+.mark { display:inline-flex; align-items:center; justify-content:center; background:var(--accent); color:#fff; border-radius:22px; width:132px; height:132px; }
+.mark svg { width:84px; height:84px; }
+.panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; }
+.mono { font-family:var(--mono); } .muted { color:var(--muted); }
+.pill { display:inline-block; border:1.5px solid; border-radius:99px; padding:5px 22px; font-weight:600; font-size:24px; }
+.accept { color:var(--ok); background:var(--okbg); border-color:var(--okb); } .review { color:var(--warn); background:var(--warnbg); border-color:var(--warnb); } .abstain { color:var(--ab); background:var(--abbg); border-color:var(--abb); }
+.missing { background:#B01818; color:#fff; font-weight:800; font-size:27px; padding:4px 14px; border-radius:6px; white-space:nowrap; font-family:var(--sans); }
+/* problem */
+#problem { padding:0; } .bill { position:absolute; box-shadow:0 6px 26px #0002; border:1px solid var(--border); background:#fff; } .bill img { display:block; width:100%; height:100%; }
+.bill i { position:absolute; border:2.5px solid var(--accent); background:#0F6B5E1c; border-radius:3px; } .bill i.all { border-color:#C26A0C; background:#F59E0B26; } .left { position:absolute; left:3%; top:4%; width:52%; height:22%; }
+.foot { position:absolute; right:26px; bottom:14px; font-size:19px; color:var(--muted); }
+/* title, end */
+#title, #end { text-align:center; padding-top:130px; } #title h1, #end h1 { font-size:104px; margin-top:16px; letter-spacing:-1px; }
+.deva { font-family:"Nirmala UI","Noto Sans Devanagari",sans-serif; font-weight:400; color:var(--accent); font-size:64px; }
+/* how */
+.flow { display:grid; grid-template-columns:repeat(5,1fr); gap:22px; margin-top:48px; }
+.card { padding:24px 22px; height:410px; border-top:6px solid var(--accent); display:flex; flex-direction:column; }
+.card b.n { color:var(--accent); font-size:22px; } .card h2 { margin:2px 0 10px; } .card p { font-size:22px; color:var(--ink2); line-height:1.38; }
+.ex { margin-top:auto; height:104px; border-top:1px solid var(--border); padding-top:16px; font-size:21px; line-height:1.65; color:var(--muted); } .ex .mono { color:var(--ink); font-weight:600; } .ex .no { color:var(--bad); font-weight:600; }
+.legend { display:flex; gap:44px; margin-top:44px; font-size:23px; color:var(--ink2); align-items:center; }
+/* command */
+.term { background:#141B1E; color:#E8EFED; border-radius:12px; margin:150px auto 0; width:1180px; padding:0 0 50px; font:500 42px/1.5 var(--mono); }
+.term div { height:46px; border-bottom:1px solid #2b3639; margin-bottom:44px; font:400 20px/46px var(--sans); color:#91A3A0; padding-left:24px; } .term p { padding:0 48px; }
+/* results */
+#results { padding-top:36px; } #results h1 { font-size:38px; }
+table { border-collapse:collapse; width:100%; margin-top:18px; } th { text-align:left; font-size:21px; color:var(--muted); font-weight:600; padding:12px 26px; border-bottom:1.5px solid var(--border); }
+td { padding:15px 26px; font-size:25px; border-bottom:1px solid var(--border); } td.num { font-size:40px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; } td.num small { font-size:23px; font-weight:400; color:var(--muted); }
+tr:last-child td { border-bottom:0; } td b { font-size:29px; display:block; }
+.verdict { margin-top:18px; padding:14px 26px; font-size:26px; border-left:6px solid var(--accent); } .verdict b { font-weight:700; }
+.note { font-size:19.5px; color:var(--muted); margin-top:16px; line-height:1.45; }
+#figure { padding:16px 80px; text-align:center; } #figure img { height:768px; max-width:1440px; object-fit:contain; border:1px solid var(--border); border-radius:10px; background:#fff; } .nofig { margin:180px auto; width:900px; padding:90px 40px; }
+.nofig .missing { font-size:64px; padding:12px 34px; } .nofig p { margin-top:26px; }
+/* failure */
+#failure { padding-top:40px; } .crop { height:170px; width:760px; background-repeat:no-repeat; border:1px solid var(--border); border-radius:8px; }
+.reads td { font-size:27px; padding:12px 26px; } .reads .mono { font-size:33px; font-weight:600; } .reads tr.hit td { background:var(--badbg); }
+.two { display:grid; grid-template-columns:760px 1fr; gap:44px; margin-top:22px; } .limits { padding:26px 32px; } .limits li { margin:12px 0; font-size:24px; } .limits ul { padding-left:26px; }
+</style>
+</head>
+<body>
+<section id="problem"></section>
+
+<section id="title">
+  <span class="mark"><svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M6 10.2L8.7 12.9L14.2 7.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  <h1>Pakka <span class="deva">पक्का</span></h1>
+  <p style="font-size:34px;margin-top:8px">Which answers of Patram 1.5 to trust on Indian GST bills</p>
+  <p class="muted" style="margin-top:44px">Patram Innovision Hackathon by BharatGen · Track 3</p>
+</section>
+
+<section id="how">
+  <h1>Patram does all the reading. The rest decides whether to trust it.</h1>
+  <p class="muted" style="margin-top:8px">Example: the state tax (SGST) on the bill that was stopped</p>
+  <div class="flow">
+    <div class="panel card" data-step="1"><b class="n">1</b><h2>Read twice</h2><p>Patram reads the page as fields, then as plain text.</p><div class="ex">fields: <span class="mono" data-v="read_a"></span><br>text: <span class="mono" data-v="read_b"></span></div></div>
+    <div class="panel card" data-step="2"><b class="n">2</b><h2>Rules</h2><p>Sums, tax rates, equal CGST and SGST, GSTIN check digit, date.</p><div class="ex"><span class="mono" data-v="cgst"></span> is not <span class="mono" data-v="sgst"></span><br><span class="no">✕ contradiction</span></div></div>
+    <div class="panel card" data-step="3"><b class="n">3</b><h2>Two witnesses</h2><p>Tesseract and RapidOCR look beside the right label. They never supply a value.</p><div class="ex">both see <span class="mono" data-v="sgst"></span></div></div>
+    <div class="panel card" data-step="4"><b class="n">4</b><h2>Closer look</h2><p>Patram reads doubtful fields again from an enlarged cut-out.</p><div class="ex">again: <span class="mono" data-v="read_crop"></span></div></div>
+    <div class="panel card" data-step="5"><b class="n">5</b><h2>Decision</h2><p>A clear contradiction stops the value.</p><p data-step="6" style="margin-top:10px">The rest needs a trust score above a frozen threshold.</p><div class="ex"><span class="pill review">review</span></div></div>
+  </div>
+  <div class="legend" data-step="6"><span><span class="pill accept">accept</span>&ensp;trusted, goes to the export</span><span><span class="pill review">review</span>&ensp;a person looks</span><span><span class="pill abstain">abstain</span>&ensp;not found on the page</span></div>
+</section>
+
+<section id="command">
+  <div class="term"><div>Terminal</div><p><span class="muted">$</span> <span data-type="python |evaluate|.py"></span><span style="color:#6FC7B6">▌</span></p></div>
+  <p style="text-align:center;margin-top:44px;font-size:27px" class="muted">Recomputes every table and figure from stored answers. The waiting time is cut.</p>
+</section>
+
+<section id="results">
+  <h1>84 synthetic GST bills, 252 pages, templates never used before</h1>
+  <table class="panel">
+    <tr><th style="width:560px">System</th><th>Accepted</th><th>Wrong among them</th><th>Strict count</th></tr>
+    <tr><td><b>Pakka</b><span class="muted">Patram + rules + witnesses + closer look</span></td><td class="num" data-step="1" data-r="pakka.accepted_percent" data-after="%"></td><td class="num" data-step="1" data-r="pakka.wrong" data-of="pakka.accepted"></td><td class="num" data-step="1" data-r="pakka.strict" data-of="pakka.accepted"></td></tr>
+    <tr><td><b>Baseline</b><span class="muted">Patram's token probabilities + rules</span></td><td class="num" data-step="2" data-r="baseline.accepted_percent" data-after="%"></td><td class="num" data-step="2" data-r="baseline.wrong" data-of="baseline.accepted"></td><td class="num" data-step="2" data-r="baseline.strict" data-of="baseline.accepted"></td></tr>
+  </table>
+  <div class="panel verdict" data-step="3" id="outcome"></div>
+  <div class="panel verdict" data-step="4" id="certificate"></div>
+  <p class="note"><b>Wrong:</b> not as printed, nothing printed there, or the bill contradicts itself there. <b>Strict:</b> also right values that our rule calls not legible.<br>Threshold frozen before the test, for 2% wrong. The bills are synthetic; this says nothing certain about real ones.</p>
+</section>
+
+<section id="figure"></section>
+
+<section id="failure">
+  <h1>An error that got through <span class="muted" style="font-size:24px;font-weight:400">&ensp;a synthetic development bill, not from the test</span></h1>
+  <div class="two">
+    <div>
+      <div class="crop"></div>
+      <table class="panel reads">
+        <tr data-step="1"><td>First reading</td><td class="mono" data-w="read_a"></td></tr>
+        <tr data-step="1"><td>Second reading</td><td class="mono" data-w="read_b"></td></tr>
+        <tr data-step="2"><td>Closer look</td><td class="mono" data-w="read_crop"></td></tr>
+        <tr data-step="1"><td>Printed on the bill</td><td class="mono">WH/8010/25-26</td></tr>
+        <tr data-step="1" class="hit"><td>Pakka <span class="pill accept" style="font-size:19px;padding:2px 14px">accept</span></td><td class="mono" data-w="value"></td></tr>
+      </table>
+    </div>
+    <div class="panel limits" data-step="3" style="align-self:start"><h2>Limits</h2><ul><li>All our bills are synthetic. The error rate on real bills is unknown.</li><li>The mix of good and bad pages is our own guess.</li><li>If every reading makes the same mistake, Pakka may not see it.</li><li>Single pages only. No credit notes, no real handwriting.</li></ul></div>
+  </div>
+</section>
+
+<section id="end">
+  <span class="mark"><svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M6 10.2L8.7 12.9L14.2 7.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  <h1>Pakka</h1>
+  <p style="font-size:32px;margin-top:6px">Code, synthetic bills, all results and all disclosures</p>
+  <p id="url" class="mono" style="font-size:36px;margin-top:24px;color:var(--accent);font-weight:600"></p>
+  <p class="muted" style="margin-top:52px">Reads with Patram 1.5 by BharatGen · Built with AI coding assistants</p>
+  <p class="muted" id="voice" style="margin-top:12px;font-size:20px"></p>
+</section>
+
+<script>
+const $ = (s, n = document) => [...n.querySelectorAll(s)];
+const MISSING = '<span class="missing">RESULT MISSING</span>';
+let D;
+const get = p => p.split(".").reduce((o, k) => o?.[k], D.results);
+const text = (n, v) => { n.textContent = v; };
+window.step = n => { document.body.dataset.at = n; $("[data-step]").forEach(e => e.classList.toggle("on", +e.dataset.step <= n));
+  const t = $("[data-type]")[0], parts = t.dataset.type.split("|"); text(t, parts.slice(0, n).join("")); };
+function bill(b, x, y, h, id) {
+  const e = document.createElement("div"); e.className = "bill"; if (id) e.id = id;
+  const w = h * b.width / b.height; e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+  const i = document.createElement("img"); i.src = b.image; e.append(i);
+  if (id) {
+    const area = document.createElement("span"); area.className = "left"; e.append(area);
+    for (const [name, k] of Object.entries(b.boxes)) for (const all of [false, true]) {
+      if (!all && !["supplier_gstin", "buyer_gstin", "taxable_value", "cgst", "sgst", "total"].includes(name)) continue;
+      const m = document.createElement("i"); m.dataset.step = all ? 2 : 1; if (all) m.className = "all"; else m.dataset.f = name;
+      m.style.cssText = `left:${100 * k[0] / b.width - .5}%;top:${100 * k[1] / b.height - .35}%;width:${100 * (k[2] - k[0]) / b.width + 1}%;height:${100 * (k[3] - k[1]) / b.height + .7}%`; e.append(m);
+    }
+  }
+  return e;
+}
+window.show = (name, data) => {
+  D = data;
+  $("section").forEach(s => s.style.display = s.id === name ? "block" : "none");
+  if (name === "problem") {
+    const s = $("#problem")[0], [a, b, c] = D.bills;
+    s.append(bill(b, 70, 60, 680), bill(c, 1090, 60, 680), bill(a, 530, 20, 760, "main-bill"));
+    const f = document.createElement("p"); f.className = "foot"; f.textContent = "Synthetic bills"; s.append(f);
+  }
+  $("[data-v]").forEach(e => text(e, { cgst: D.stopped.cgst.value, sgst: D.stopped.sgst.value }[e.dataset.v] ?? D.stopped.sgst[e.dataset.v]));
+  $("[data-w]").forEach(e => text(e, D.fails[e.dataset.w]));
+  $("[data-r]").forEach(e => { const v = get(e.dataset.r), of = e.dataset.of && get(e.dataset.of);
+    if (v == null || (e.dataset.of && of == null)) e.innerHTML = MISSING;
+    else e.innerHTML = Number(v).toLocaleString("en-IN", e.dataset.after ? { minimumFractionDigits: 1 } : {}) + (e.dataset.after || "") + (of != null ? ` <small>of ${Number(of).toLocaleString("en-IN")}</small>` : ""); });
+  const say = (id, t, extra) => { const e = document.getElementById(id); if (!t) e.innerHTML = MISSING; else { e.innerHTML = "<b></b> <span class=muted></span>"; text(e.children[0], t); text(e.children[1], extra || ""); } };
+  say("outcome", D.outcome, D.outcome && `Difference in accepted values: ${[get("difference.points"), get("difference.low"), get("difference.high")].map(x => (x > 0 ? "+" : "") + (+x).toFixed(1)).join(" [").replace(/ \[([^[]*)$/, ", $1")}] points, 95% interval`);
+  say("certificate", D.certificate, D.certificate && "One-sided 95% test on 400 other synthetic bills");
+  const fig = $("#figure")[0];
+  if (D.figure) { const i = document.createElement("img"); i.src = D.figure; fig.append(i); }
+  else fig.innerHTML = `<div class="panel nofig">${MISSING}<p class="muted">Figure: wrong among the accepted values, against the share accepted without a person</p></div>`;
+  const u = document.getElementById("url"); if (get("repository_url")) text(u, get("repository_url").replace(/^https?:\/\//, "")); else u.innerHTML = '<span class="missing">REPOSITORY LINK MISSING</span>';
+  text(document.getElementById("voice"), D.voice);
+  const k = D.fails.box, z = 760 / 470, c = $(".crop")[0];
+  c.style.backgroundImage = `url("${D.fails.image}")`; c.style.backgroundSize = `${D.fails.width * z}px`; c.style.backgroundPosition = `${-(k[0] - 190) * z}px ${-(k[1] - 32) * z}px`;
+  window.step(0);
+  return Promise.all([...document.images].filter(i => i.src).map(i => i.decode()));
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+ "_note": "The computer voice. A file video/voice/shotN.wav always comes first. Changing voice, rate or a sentence makes only the changed clips again.",
+ "engine": "edge-tts",
+ "voice": "en-US-AndrewNeural",
+ "rate": "-6%",
+ "pause": 0.34,
+ "filter": "highpass=f=80,acompressor",
+ "credit": "Voice: synthesised with Microsoft Edge neural text-to-speech (en-US-AndrewNeural) via the open-source edge-tts tool."
+}

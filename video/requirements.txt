@@ -1,0 +1,11 @@
+playwright==1.64.1
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+pillow==13.0.0
+soundfile==0.14.0
+edge-tts==7.4.2
+fastapi==0.168.4
+pydantic==2.14.4
+uvicorn==0.58.0
+python-multipart==0.0.37
+pypdfium2==5.0.0

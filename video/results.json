@@ -1,0 +1,9 @@
+{
+ "_note": "Every number of the video. null = RESULT MISSING. Fill it with: python video/fill_results.py",
+ "pakka": {"accepted_percent": null, "accepted": null, "wrong": null, "strict": null},
+ "baseline": {"accepted_percent": null, "accepted": null, "wrong": null, "strict": null},
+ "difference": {"points": null, "low": null, "high": null},
+ "certificate": {"passed": null, "strict_passed": null},
+ "figure": null,
+ "repository_url": null
+}
