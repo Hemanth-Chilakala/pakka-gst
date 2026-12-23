@@ -5,3 +5,4 @@ infra/known_hosts
 __pycache__/
 .venv/
 cache/tmp/
+local/
