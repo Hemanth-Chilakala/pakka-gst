@@ -187,7 +187,7 @@ In both versions a sum that contradicts the amount blocks it, and an amount that
 re-read has two:
 
 - *KEEP:* the first reading always stays. Another value from the crop is only a suggestion for the reviewer.
-- *ADOPT:* the crop value replaces the first reading when a strict rule allows it (`may_adopt` in `pakka/pipeline.py`). Since 23 December 2026 the second read may do
+- *ADOPT:* the crop value replaces the first reading when a strict rule allows it (`may_adopt` in `pakka/pipeline.py`; the exact cases are item 17 of `docs/notes/disclosures.md`). Since 23 December 2026 the second read may do
   the same, and either may fill in a value that the first reading left out. Such a value then counts as an answer, not as an abstention.
 
 ADOPT is the looser version. The same choice is used for the challenge set. On receipts and in DUDE a crop never replaces a value, so there is nothing to choose.
