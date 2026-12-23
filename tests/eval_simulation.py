@@ -30,12 +30,13 @@ def main(root: Path) -> int:
 
     import evaluate
     from eval_fake import FitOnlyModel, made_up_splits
-    from evals import collect, config, photos, truth, tune
+    from evals import attacks, collect, config, photos, truth, tune
     from pakka.reader import JobQueue
     from pakka.reader.cache import dumps
     from pakka.reader.keys import image_sha
 
     config.PLAN = root / "frozen_plan.json"
+    attacks.SEEDS, attacks.CASES = (1,), 50                   # the table is tried here, not measured
     config.PLAN.unlink(missing_ok=True)
     for old in ("cache/evidence", "second/evidence", "results", "jobs", "crops"):
         shutil.rmtree(root / old, ignore_errors=True)
@@ -122,6 +123,8 @@ def main(root: Path) -> int:
     record.write_text(json.dumps(json.loads(kept[1]) | {"files": evaluate.main_files(root / "results")}))
     assert evaluate.main(["--photos", "--tier", "S", "--out", str(root / "results")]) == 1, "the photos were scored with another policy"
     policy.write_bytes(kept[0]), record.write_bytes(kept[1])
+    assert evaluate.main(["--attacks", "--tier", "S", "--out", str(root / "results"), "--workers", str(workers)]) == 0
+    assert {k: (root / k).read_bytes() for k in before} == before, "the attack table changed a result"
     plan = json.loads(config.PLAN.read_text(encoding="utf-8"))
     print("versions chosen on the made-up fit split:", {n: s["version"]["chosen"] for n, s in plan["sets"].items()})
     print(f"SIMULATION COMPLETE in {time.time() - start:.0f} s, plan {hashlib.sha256(config.PLAN.read_bytes()).hexdigest()[:12]}")

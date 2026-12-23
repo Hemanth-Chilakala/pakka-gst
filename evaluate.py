@@ -6,6 +6,7 @@
     python evaluate.py --quick            smoke test of the whole code path on made-up data (under a minute, not a result)
     python evaluate.py --other-engine DIR also compare with answers of another engine for the same pages (a table of its own)
     python evaluate.py --photos           the phone photos: a run of their own after the main results, which it checks and does not touch (evals/photos.py)
+    python evaluate.py --attacks          the attack generator, a synthetic safety check known to the developers, on the policies of the main results (evals/attacks.py)
     python evaluate.py --live             run Patram for whatever is not cached yet, then evaluate (needs the images and a GPU,
                                           or patience on a CPU); see `python -m evals.collect --help`
 
@@ -102,7 +103,29 @@ def evaluate(names: list[str], tier: str, folder: Path, pool, samples: int, othe
 def main_files(folder: Path) -> dict[str, str]:
     """Hash of every file of the main results. The photos and the other tables that are made apart are not among them."""
     return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.rglob("*"))
-            if p.is_file() and p.relative_to(folder).parts[0] not in ("photos", "quick", "main_run.json") and not p.name.startswith("other_engine")}
+            if p.is_file() and p.relative_to(folder).parts[0] not in ("photos", "attacks", "quick", "main_run.json") and not p.name.startswith("other_engine")}
+
+
+def after_main(folder: Path, plan: dict) -> dict:
+    """The hashes of the main results, which must be there and as their run left them."""
+    if not (folder / "main_run.json").exists():
+        raise truth.IntegrityError("the main results come first: python evaluate.py")
+    was = json.loads((folder / "main_run.json").read_text(encoding="utf-8"))
+    if was["plan"] != plan["sha256"] or was["files"] != main_files(folder):
+        raise truth.IntegrityError("the main results in this folder are not as their run left them, or belong to another plan")
+    return was["files"]
+
+
+def attack(tier: str, folder: Path, workers: int) -> str:
+    from evals import attacks
+
+    plan = protocol.read(config.PLAN)
+    before = after_main(folder, plan)
+    protocol.check(plan, tier)
+    text = attacks.report(folder, plan, workers)
+    if main_files(folder) != before:
+        raise truth.IntegrityError("the attack run changed a file of the main results")
+    return text
 
 
 def score_photos(tier: str, folder: Path, pool, samples: int) -> str:
@@ -111,11 +134,7 @@ def score_photos(tier: str, folder: Path, pool, samples: int) -> str:
     from pakka.reader.cache import Cache
 
     frozen, record = protocol.read(config.PLAN), photos.check()
-    if not (folder / "main_run.json").exists():
-        raise truth.IntegrityError("the main results come first: python evaluate.py")
-    was = json.loads((folder / "main_run.json").read_text(encoding="utf-8"))
-    if was["plan"] != frozen["sha256"] or was["files"] != main_files(folder):
-        raise truth.IntegrityError("the main results in this folder are not as their run left them, or belong to another plan")
+    before = after_main(folder, frozen)
     display, cache = protocol.check(frozen, tier), Cache(config.CACHE)
     gst, f = run.load("gst", tier, cache, ("fit", "calibrate")), run.load("photo", tier, cache)["test"]
     ready = protocol.check_fit(frozen, "gst", gst["fit"])
@@ -135,7 +154,7 @@ def score_photos(tier: str, folder: Path, pool, samples: int) -> str:
     text = "# Phone photos\n\n" + photos.describe(record) + "\n\n" + protocol.describe(frozen, config.PLAN, display) + "\n\n" + scored + "\n\n" + text + "\n"
     (folder / "photos" / "photos_run.json").write_text(json.dumps({"plan": frozen["sha256"], "contents": hashes}, indent=1) + "\n", encoding="utf-8", newline="\n")
     (folder / "photos" / "results.md").write_text(text, encoding="utf-8", newline="\n")
-    if main_files(folder) != was["files"]:
+    if main_files(folder) != before:
         raise truth.IntegrityError("the photo run changed a file of the main results")
     return text
 
@@ -160,6 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tier", choices=["S", "M", "L"])
     ap.add_argument("--only", nargs="+", choices=ORDER)
     ap.add_argument("--photos", action="store_true")
+    ap.add_argument("--attacks", action="store_true")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--freeze", metavar="SET", choices=(*ORDER, "photo"))
@@ -177,6 +197,10 @@ def main(argv: list[str] | None = None) -> int:
             print(a.freeze, truth.freeze(a.freeze))
             return 0
         tier = a.tier or released_tier()
+        if a.attacks:
+            protocol.require(tier, config.ROLES)
+            print(attack(tier, a.out, a.workers))
+            return 0
         with ProcessPoolExecutor(a.workers) as pool:
             if a.freeze_plan:
                 print(freeze_plan(a.only or [n for n in ORDER if n not in config.BORROWED], a.tier or config.DEFAULT_TIER, pool))

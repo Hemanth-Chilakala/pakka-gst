@@ -124,6 +124,16 @@ seeing results. So what will be photographed is declared before, and the set is 
 6. **A run of its own:** `python -m evals.ocr` and `python -m evals.collect`, both with `--only photo --roles test`, then `python -m evals.collect --check --only photo --roles test`, then
    `python evaluate.py --photos`. This needs the main results, checks that they and their policies are as their run left them, writes to `results/photos/` only, and checks the main results again at the end.
 
+## Attack table
+
+`python evaluate.py --attacks` runs the attack generator (`tests/attack`) against the policies of the main results and writes `results/attacks/`. Bills, readings and OCR words are made up and Patram does not run,
+so it needs no images, no cache and no GPU. 5 fixed seeds with 400 bills each, 20% of them honest; two OCR engines that see the same words; twice, with planted values as sure as real wrong readings on fit and as
+sure as real right ones. It shows, for Pakka in both versions and for token_rules, how many trap bills had a wrong accept and how many honest values were accepted.
+
+It is a **synthetic safety check known to the developers**, not a benchmark: the gate was built and corrected against these families and seeds. A clean row means the known traps are closed, not that an error
+rate is known. It comes after the main results and cannot change them. The plan records the seeds, the sizes and a hash of the generator, and another generator is refused. Attacks that the developers had not seen
+are reported separately, with the version they were run on.
+
 ## Order of events
 
 The thresholds must be fixed before the calibration pages are looked at, and the test pages come last. Two recorded steps show that order.

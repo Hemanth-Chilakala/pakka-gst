@@ -182,15 +182,17 @@ def write(path: Path, tier: str, made_from: str, frames: dict[str, Frame], decid
     if path.exists():
         raise IntegrityError(f"{config.show(path)} exists: a plan is frozen once. If it must be replaced before the calibrate split is opened, "
                              "delete it yourself and commit that, so that the history shows it.")
+    apart = {}                                       # what is made apart from the results, and only checked there
     if "gst" in frames:
-        from . import photos
+        from . import attacks, photos
 
         photos.declared()
+        apart = {"attacks": attacks.declared()}
     engine, revision = one_engine({n: f.cost for n, f in frames.items()})
     plan = {"what": "Made from the fit split only, before the calibrate split was opened. See evals/protocol.py.",
             "commit": made_from, "frozen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tier": tier, "engine": engine, "model_revision": revision,
             "settings": settings(tier), "prompts": prompts(), "code": code(), "splits": splits([*frames, *filter(truth.available, ["challenge"]), "photo"] if "gst" in frames else frames),
-            "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), "fit_contents": f.cost["_contents"]["fit"], **decided[n]} for n, f in frames.items()}}
+            "sets": {n: {"fit_pages": len(f.pages), "fit_values": len(f), "fit_data": fit_data(f), "fit_contents": f.cost["_contents"]["fit"], **decided[n]} for n, f in frames.items()}, **apart}
     text = json.dumps(plan, indent=1, ensure_ascii=False, allow_nan=False)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
     return plan
