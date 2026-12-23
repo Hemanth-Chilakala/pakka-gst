@@ -4,7 +4,7 @@ State: gate version 8 is final and measured on the fit split. No answer is missi
 refused). It only closes the silent errors of the two re-checks of 23 December; every finding is a test in `tests/test_prints.py` or `tests/test_property.py`.
 
 ## New in gate version 8
-Right lost / wrong stopped on fit (1,800 values), rule by rule. All are vetoes without a crop; the set of model calls is the one of version 6.
+Right lost / wrong stopped on fit (1,800 values), rule by rule. On fit the same 846 bill fields and 178 receipt fields get a crop as with version 7. On other pages a charge that only an engine shows, or another label, can ask for a few new crops.
 | Rule | Where | Price |
 |---|---|---|
 | Another valid GSTIN in this party's block | `prints.another_gstin` | 0 / 0 |
