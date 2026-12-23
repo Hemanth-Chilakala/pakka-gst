@@ -47,7 +47,10 @@ BARE = re.compile(r"[\s\W]*((rp|idr)\b\.?\s*)?-?[\d.,\s]*\d[\d.,\s]*(\s*(idr|,-)
 
 
 OTHER_MONEY = re.compile(r"\b(ribu|rb|juta|jt|k|usd|sgd|myr|eur|inr|rs|lakhs?)\b|[$€£¥₹]|\d(rb|k|jt)\b", re.I)
-E_MONEY = re.compile(r"\b(upi|qris|go-?pay|ovo|dana|shopee\s?pay|link\s?aja|e-?money|e-?wallet|transfer|flazz|t-?cash|paytm|phonepe)\b", re.I)
+E_MONEY = re.compile(r"\b(non[\s\-]*(tunai|cash)|cashless|upi|qris|go-?pay|ovo|dana|shopee\s?pay|link\s?aja|e-?money|e-?wallet|transfer|flazz|t-?cash|paytm|phonepe)\b", re.I)
+
+
+_NEGATIVE = re.compile(r"(?<![\w.,])[-−–(]\s*((rp|idr)\.?\s*)?\d", re.I)
 
 
 def _name(text: str) -> str | None:
@@ -135,9 +138,11 @@ def not_that(field: str, value: str, amount: Decimal, sources: list[list[Seg]]) 
     such as "ribu", or a payment by phone or transfer that is no cash."""
     if m := OTHER_MONEY.search(value):
         return f"This is not a plain amount in rupiah: '{m[0]}'."
-    if field != "discount" and re.search(r"[-−–(]\s*((rp|idr)\b\.?\s*)?\d", value, re.I):
+    if field != "discount" and _NEGATIVE.search(value):
         return "This amount is negative."
     at = [[row for name, row in _rows(segs) if name == field and any(amount in cord_amounts(s.text) for s in row)] for segs in sources]
+    if field != "discount" and (there := [rows for rows in at if rows]) and (len(there) > 1 or not at[1:]) and all(_NEGATIVE.search(" ".join(s.text for s in row)) for rows in there for row in rows):
+        return "This amount is printed with a minus."
     if field == "cash_paid" and any(rows and all(E_MONEY.search(" ".join(s.text for s in row)) for row in rows) for rows in at):
         return "This was not paid in cash."
     return None

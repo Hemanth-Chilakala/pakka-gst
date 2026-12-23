@@ -160,15 +160,20 @@ def receipt(text, **fields):
     return {r.name for r in Receipts(Reader(), [Engine(text), Engine(text)]).examine(PAGE, "r").rows if r.after.value and SIGNAL.status(r) is Status.ACCEPT}
 
 
-@pytest.mark.parametrize("value", ["-50,000", "USD 50,000", "50,000 ribu", "50rb"])
+@pytest.mark.parametrize("value", ["-50,000", "-Rp50,000", "- Rp. 50,000", "USD 50,000", "50,000 ribu", "50rb"])
 def test_a_bare_figure_does_not_prove_another_amount(value):
     assert "total" not in receipt("TOTAL 50,000\nCASH 50,000", total=value, cash_paid="50,000")
     assert receipt("TOTAL 50,000\nCASH 50,000", total="Rp 50,000", cash_paid="50,000") == {"total", "cash_paid"}
 
 
-@pytest.mark.parametrize("how", ["PAID BY UPI", "PAYMENT QRIS", "BAYAR GOPAY"])
+@pytest.mark.parametrize("how", ["PAID BY UPI", "PAYMENT QRIS", "BAYAR GOPAY", "NON TUNAI", "NON CASH", "PAYMENT NON-TUNAI"])
 def test_a_payment_by_phone_is_no_cash(how):
     assert receipt(f"GRAND TOTAL 50,000\n{how} 50,000", total="50,000", cash_paid="50,000") == {"total"}
+
+
+@pytest.mark.parametrize("minus", ["-50,000", "-Rp50,000", "- Rp 50,000"])
+def test_a_printed_minus_stays_a_minus(minus):
+    assert not receipt(f"TOTAL {minus}\nCASH {minus}", total="50,000", cash_paid="50,000")
 
 
 # ---------------------------------------------------------------------------------------- 12. the configuration belongs to the policy
@@ -213,3 +218,43 @@ def test_nothing_is_accepted_without_a_second_source(engines):
 def test_figures_and_words_that_disagree_in_print(policy):
     words = "Rupees One Thousand One Hundred Fifty Only"
     assert not {"total", "amount_in_words"} & taken(rows(dict(amount_in_words=words), BILL + "\nAmount in Words: " + words), policy)
+
+
+# ---------------------------------------------------------------------------------------- the second re-check
+def both_orders(one, two):
+    return [(pages, Config(turn=False, adopt_crop=adopt)) for pages in ((one, two), (two, one)) for adopt in (False, True)]
+
+
+@pytest.mark.parametrize("line, net", [("Less Discount 30", "1,150.00"), ("Add Freight 8", "1,188.00"), ("Shipping Charges 45", "1,225.00")])
+def test_a_whole_rupee_line_is_not_repaired_away(line, net):
+    """Read B overlooked the line and read the total that would fit without it, and so did one engine; the other joined label and figure."""
+    page = BILL.replace("Grand Total 1,180.00", f"{line}\nGrand Total {net}")
+    joined, other = page.replace("Grand Total ", "Grand Total"), page.replace(net, "1,180.00")
+    for pages, config in both_orders(joined, other):
+        got = rows(dict(total=net), BILL, pages, config=config)["total"]
+        assert got.after.value == net
+    for pages, config in both_orders(page, other):
+        assert "total" not in taken(rows(b=BILL, pages=pages, config=config))
+
+
+@pytest.mark.parametrize("name, wrong", [("invoice_no", "AT/26/007"), ("invoice_date", "06/11/2026")])
+def test_a_number_is_corrected_only_with_read_b(name, wrong):
+    for pages, config in both_orders(BILL.replace(VALUES[name], ""), BILL.replace(VALUES[name], wrong)):
+        assert rows(b=BILL, pages=pages, crop={name: wrong}, config=config)[name].after.value == VALUES[name]
+
+
+def test_the_corrected_total_may_stand_below_its_label():
+    text = BILL + "\nRevised Total\n1,150.00"
+    assert "total" not in taken(rows(b=text)) and "total" in taken(rows(b=BILL + "\nThis bill is correct\n1."))
+
+
+def test_a_gstin_that_every_engine_shows_too_short():
+    assert "supplier_gstin" not in taken(rows(b=BILL, pages=(BILL.replace(S, S[:-1]),) * 2))
+
+
+def test_a_crop_that_repeats_the_first_reading_stops_a_repair_unless_every_engine_shows_the_other():
+    a = dict(total="1,150.00")
+    assert rows(a, crop={"total": "1,150.00"})["total"].after.value == "1,180.00"                      # both engines and Read B
+    gone = BILL.replace("Grand Total 1,180.00", "Grand Total")
+    for pages, config in both_orders(BILL, gone):
+        assert rows(a, pages=pages, crop={"total": "1,150.00"}, config=config)["total"].after.value == "1,150.00"
