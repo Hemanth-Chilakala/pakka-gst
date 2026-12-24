@@ -10,8 +10,8 @@
   {
    "name": "pakka-v2b-s802",
    "steps": 802,
-   "sha256": null,
-   "config_sha256": null
+   "sha256": "0ed27b4cb56662131175593754e2f02764f401a9cac0f4298cbe4f5eb4595d74",
+   "config_sha256": "d9a161d93ad301c1e77069af01ac1ba7183239ce5bae81a68c2e401b559e89b4"
   }
  ]
 }

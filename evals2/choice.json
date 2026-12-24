@@ -1,0 +1,57 @@
+{
+ "runs": [
+  {
+   "name": "pakka-v2a-s615",
+   "sha256": "85f03ca039cb7cc3360e611585529138b56642edc55f564e2692e254bf40ba2a",
+   "config_sha256": "d9a161d93ad301c1e77069af01ac1ba7183239ce5bae81a68c2e401b559e89b4",
+   "revision": "02bef1fe7f87ee19288aacca852a7314567e3d96+pakka-v2a-s615-85f03ca039cb",
+   "engine": "transformers-cuda+pakka-v2a-s615/fp16",
+   "steps": 615,
+   "fit": {
+    "right": [
+     1477,
+     1580
+    ],
+    "invented": [
+     4,
+     220
+    ],
+    "clean_right": [
+     166,
+     168
+    ]
+   }
+  },
+  {
+   "name": "pakka-v2b-s802",
+   "sha256": "0ed27b4cb56662131175593754e2f02764f401a9cac0f4298cbe4f5eb4595d74",
+   "config_sha256": "d9a161d93ad301c1e77069af01ac1ba7183239ce5bae81a68c2e401b559e89b4",
+   "revision": "02bef1fe7f87ee19288aacca852a7314567e3d96+pakka-v2b-s802-0ed27b4cb566",
+   "engine": "transformers-cuda+pakka-v2b-s802/fp16",
+   "steps": 802,
+   "fit": {
+    "right": [
+     1479,
+     1580
+    ],
+    "invented": [
+     2,
+     220
+    ],
+    "clean_right": [
+     167,
+     168
+    ]
+   }
+  }
+ ],
+ "gain_points": 0.13,
+ "clean_loss_points": -0.6,
+ "met": {
+  "gain": false,
+  "invented": true,
+  "clean": true
+ },
+ "second_replaces_first": false,
+ "chosen": "pakka-v2a-s615"
+}
