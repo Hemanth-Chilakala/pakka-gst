@@ -1,0 +1,13 @@
+{
+ "what": "The photo set as it was scored. Frozen once, after the plan and before Patram read a photo. See evals/photos.py.",
+ "plan": "8fffce4ad5cead9b816e31fb2fb8cecc37aab5d8dbd9621529d7a4d031a01047",
+ "frozen_at": "2026-12-24T03:09:11+00:00",
+ "photos": 32,
+ "missing": {},
+ "files": {
+  "declared.json": "f2f83ba348ebd324b0192fb0a857b211fc254ff9db973d7402e86bd62214bb03",
+  "manifest.jsonl": "58e0060fde55dd0a1867b2dbd85762be35774d96a677dfffb690b28c765435d4",
+  "missing.csv": "32a37dfe4cd1bafa7fdde515c23aaf5878add10fb17ab9668b00b07be431fdf2",
+  "labels.csv": "8b57b481e3c01b7faa7110cbd7254b08598aa558d5aa8f5d451fcfe640545a6a"
+ }
+}
