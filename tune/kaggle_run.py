@@ -54,7 +54,7 @@ def main() -> None:
                     z.write(p, p.name)
             upload(IMAGES, Path(tmp))
     elif a.what == "start":
-        user, pages = username(), sorted(json.loads(a.shas.read_text()).values())
+        user, pages = username(), [] if a.jobs else sorted(json.loads(a.shas.read_text()).values())
         print("quota before:", quota(), flush=True)
         run = f"{int(time.time())}"
         with tempfile.TemporaryDirectory(dir=Path("~/work/T").expanduser()) as tmp:

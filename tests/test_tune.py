@@ -203,7 +203,6 @@ def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
         (tmp_path / f"c{i}").mkdir()
         (tmp_path / f"c{i}/answers.jsonl").write_text("".join(json.dumps({"k": r.key}) + "\n" for r in keys))
     assert asks[0].key in Cache(tmp_path / "c0")
-    (tmp_path / "shas.json").write_text("{}")
     folder = tmp_path / "some-adapter"
     folder.mkdir()
     (folder / "adapter_model.safetensors").write_bytes(b"weights")
@@ -220,7 +219,7 @@ def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
     monkeypatch.setattr(kaggle_run, "STATE", tmp_path / "state.json")
     real = kaggle_run.tempfile.TemporaryDirectory
     monkeypatch.setattr(kaggle_run.tempfile, "TemporaryDirectory", lambda dir=None: real(dir=tmp_path))
-    args = ["kaggle_run", "start", "--jobs", str(tmp_path / "jobs"), "--shas", str(tmp_path / "shas.json"), "--have", str(tmp_path / "c0"), str(tmp_path / "c1"),
+    args = ["kaggle_run", "start", "--jobs", str(tmp_path / "jobs"), "--shas", str(tmp_path / "none.json"), "--have", str(tmp_path / "c0"), str(tmp_path / "c1"),
             "--adapter", str(folder)]
     monkeypatch.setattr("sys.argv", args)
     kaggle_run.main()
