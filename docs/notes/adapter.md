@@ -208,8 +208,8 @@ The page on which run 1 exchanges the two parties is right in run 2. A likely re
 | 540 | 0.0132 | 0.0940 | 0.0197 | 0.0853 |
 | 802 | 0.0128 | 0.0948 | 0.0182 | 0.0792 |
 
-The loss at step 0 on the old pages is that of run 1 at its end, so the adapter was loaded rightly. The loss on training layouts fell by a quarter, and yet the layouts of fit gained almost nothing: what is left
-wrong there is mostly damage that hides the characters, not a layout that is new to the model. Closer looks were not run for run 2, because the rule had already decided.
+The loss at step 0 on the old pages is that of run 1 at its end, so the adapter was loaded rightly. The loss on the watched pages fell by a quarter to a third, and yet the layouts of fit gained almost nothing.
+Of the 103 printed values that run 1 does not read right on fit, 88 are on damaged pages (phone 30, combined 26, blur 14, occlusion 10, photocopy 8). Closer looks were not run for run 2, because the rule had already decided.
 
 ## Commands
 
