@@ -1,0 +1,38 @@
+{
+ "split": "train",
+ "bills": 2500,
+ "pages": 2500,
+ "hash": "b78f9ddf37d124af992b688ac5a6c9ad0b3a737f2c8d6e33d5126f15166cf77c",
+ "code": "c6bd6b33a8c991ab",
+ "code_v1": "5347da52ba101633",
+ "playwright": "1.66.1",
+ "seed": 20261224,
+ "conditions": {
+  "benign_instruction": 46,
+  "bilingual": 93,
+  "blur": 231,
+  "clean": 648,
+  "combined": 254,
+  "handwriting": 116,
+  "injection": 46,
+  "missing": 255,
+  "occlusion": 116,
+  "phone": 347,
+  "photocopy": 139,
+  "printed_wrong": 93,
+  "skew": 116
+ },
+ "families": {
+  "dense_distributor": 267,
+  "garage_jobcard": 201,
+  "gst_form_boxed": 284,
+  "gujarati_market": 179,
+  "letter_prose": 284,
+  "marathi_cashmemo": 202,
+  "mart_slip": 267,
+  "roll_58mm": 267,
+  "side_rail": 266,
+  "spreadsheet_bill": 283
+ },
+ "problems": 3
+}

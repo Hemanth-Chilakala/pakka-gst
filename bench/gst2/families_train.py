@@ -150,7 +150,7 @@ def lines(p: Page, row, note_cols: int):
     out, its = [], p.d["items"]
     for n, it in enumerate(its):
         out.append(row(it, it["desc_hi"] if p.hindi_items else it["desc"]))
-        if n == len(its) // 2 - (len(its) < 2) and (note := p.note_html("table")):
+        if n == (len(its) // 2 if len(its) > 1 else 0) and (note := p.note_html("table")):
             out.append(f'<tr><td colspan="{note_cols}">{note}</td></tr>')
     return "".join(out)
 
