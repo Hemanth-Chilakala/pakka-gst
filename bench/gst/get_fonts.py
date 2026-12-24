@@ -16,8 +16,8 @@ from pathlib import Path
 
 REPO = "https://github.com/google/fonts"
 HERE = Path(__file__).parent
-FAMILIES = ""
-" arimo carlito roboto opensans lato poppins inter ibmplexsans barlow robotocondensed ptsansnarrow
+FAMILIES = """
+arimo carlito roboto opensans lato poppins inter ibmplexsans barlow robotocondensed ptsansnarrow
 archivonarrow sourcesans3 notosans worksans tinos ptserif merriweather crimsontext librebaskerville cousine
 courierprime ibmplexmono sharetechmono inconsolata robotomono vt323 cutivemono anonymouspro spacemono
 notosansdevanagari notoserifdevanagari mukta hind tirodevanagarihindi yatraone baloo2 kalam caveat patrickhand
