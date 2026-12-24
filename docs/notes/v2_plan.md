@@ -47,3 +47,11 @@ in the same table, against `token_rules` on the adapted Patram (how much is due 
 - CORD test has 254 receipts, not 286: 46 of the 300 unused ones look almost the same as a receipt already used, or as each other, and are left out by version 1's own rule.
 - CORD uses fit 200 and calibrate 220 receipts, only ones that version 1 did not open for calibration. That is too few for a certificate at 2%, so its thresholds are called empirical.
 - The plan is frozen in two parts: first everything that needs only original Patram and all rules of decision, then, when the adapter exists, its hash, weights and thresholds.
+
+**Second training run, written 24 December 2026 before it starts**
+
+Run 1 meets all three go conditions on the fit pages (final checkpoint: 93.5% read right, 4 of 220 invented, 98.8% on clean pages). The GPU hours for the last steps come only on
+26 December, so there is time for one more run: it goes on from the run 1 adapter, on about 2,500 new pages with more layouts and more phone photos and GSTINs.
+It replaces run 1 only if, on the same fit pages, its **final** checkpoint reads at least 1 point more of the printed values right, invents a value on no more fields than 8 of 220,
+and loses at most 1 point on clean pages. Otherwise run 1 is used. There is no third run. It must be decided by 25 December, 14:00 IST.
+Choosing between two adapters on the fit pages makes the fit numbers a little too kind; calibrate and test are not touched by this choice.
