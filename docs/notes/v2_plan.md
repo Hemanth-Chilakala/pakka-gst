@@ -41,3 +41,9 @@ in the same table, against `token_rules` on the adapted Patram (how much is due 
 
 **Limits:** RunPod at most 9 dollars in all, through `infra/runpod/guard.py`; free Kaggle hours; stop and submit version 1 if the plan is not frozen by
 27 December, 12:00 IST.
+
+**Corrections, 24 December 2026, before any calibrate or test page of version 2 was read**
+
+- CORD test has 254 receipts, not 286: 46 of the 300 unused ones look almost the same as a receipt already used, or as each other, and are left out by version 1's own rule.
+- CORD uses fit 200 and calibrate 220 receipts, only ones that version 1 did not open for calibration. That is too few for a certificate at 2%, so its thresholds are called empirical.
+- The plan is frozen in two parts: first everything that needs only original Patram and all rules of decision, then, when the adapter exists, its hash, weights and thresholds.
