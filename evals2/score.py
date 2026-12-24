@@ -70,13 +70,34 @@ def same_policies(outs: dict[str, Output], folder: Path) -> None:
                     raise IntegrityError(f"{s}: this is not the policy of the main run")
 
 
-def said(d, a: str, b: str) -> str:
-    if d.value is None or d.lo is None:
-        return "no comparison possible"
-    return f"{a} accepts more" if d.lo > 0 else f"{a} accepts LESS" if d.hi < 0 else "not clearly different"
+def said(d: dict) -> str:
+    """The words for a comparison, by the rule in rules.json ("wording"). `d`: the differences in coverage and in wrong accepts."""
+    cover, wrong = d["coverage"], d["wrong_rate"]
+    if cover.lo is None or cover.lo <= 0 <= cover.hi:
+        return "not clearly different"
+    if cover.hi < 0:
+        return "accepts less"
+    if wrong.lo is None:
+        return "accepts more; wrong accepts cannot be compared"
+    return "accepts more, and lets more wrong values through" if wrong.lo > 0 else "better"
 
 
-def side_by_side(both: Side, samples: int, title: str) -> tuple[str, dict]:
+def target(s) -> str:
+    """Is the target met on the test pages? `s`: the share of wrong among accepted."""
+    if not s.den:
+        return "nothing was accepted"
+    return f"{'met' if s.value <= config.TARGET else 'NOT met'}, {pct(s, counts=True)} wrong"
+
+
+def headline(a: str, b: str, x: dict, y: dict, d: dict) -> str:
+    """The one sentence of a primary comparison."""
+    words = said(d)
+    first = f"{a} and {b}: {words}" if words == "not clearly different" else f"{a} is better than {b}" if words == "better" else f"{a}, against {b}: {words}"
+    return (f"**{first}.** Coverage {pct(x['coverage'])} against {pct(y['coverage'])}, difference {pts(d['coverage'])}; wrong among accepted {pts(d['wrong_rate'])}. "
+            f"The {config.TARGET:.0%} target on these pages: {a} {target(x['wrong_rate'])}; {b} {target(y['wrong_rate'])}.")
+
+
+def side_by_side(both: Side, samples: int, title: str, primary: bool = True) -> tuple[str, dict]:
     rules, frames = P.rules()["bills"], [f for f, _ in both.values()]
     asked = [[(p.doc_id, p.group) for p in f.pages] for f in frames]
     if any(a != asked[0] or f.names != frames[0].names or (f.present != frames[0].present).any() for a, f in zip(asked, frames)):
@@ -87,9 +108,9 @@ def side_by_side(both: Side, samples: int, title: str) -> tuple[str, dict]:
     plain = lambda k: NAMES[k].strip("*")
     rows = [[NAMES[k], pct(full[k][0]["coverage"]), pct(full[k][0]["review_share"]), *errors(full[k][0]), "certified on the pages of version 1" if k == "v1" and both[k][1].certified else report.status(both[k][1]), strict_verdict(both[k][1])]
             for k in order]
-    pairs = [(tuple(rules["primary"]), "**primary**"), *((tuple(x), "descriptive") for x in rules["secondary"])]
+    pairs = [(tuple(rules["primary"]), "**primary**" if primary else "descriptive"), *((tuple(x), "descriptive") for x in rules["secondary"])]
     diffs = {f"{a} - {b}": {m: difference(full[a], full[b], m) for m in ("coverage", "wrong_rate", "strict_rate", "review_share")} for (a, b), _ in pairs if a in full and b in full}
-    lines = [[f"{plain(a)} minus {plain(b)}", kind, pts(d["coverage"]), said(d["coverage"], "the first", "the second"), pts(d["wrong_rate"]), pts(d["strict_rate"])]
+    lines = [[f"{plain(a)} minus {plain(b)}", kind, pts(d["coverage"]), said(d), pts(d["wrong_rate"]), pts(d["strict_rate"])]
              for (a, b), kind in pairs if (d := diffs.get(f"{a} - {b}"))]
     f = frames[0]
     reads = []
@@ -102,11 +123,14 @@ def side_by_side(both: Side, samples: int, title: str) -> tuple[str, dict]:
     parts = {k: analysis.breakdown(g, o, g.condition, scorers[id(g)]) for k, (g, o) in both.items() if k in shown}
     conditions = [[c, plain(k), pct(parts[k][c]["read_right"]), pct(parts[k][c]["coverage"]), *errors(parts[k][c])] for c in sorted(set(f.condition.tolist())) for k in shown]
     n = len({p.group for p in f.pages})
+    (a, b), say = rules["primary"], ""
+    if a in full and b in full:
+        say = ("Primary comparison. " if primary else "Descriptive, not the primary comparison. ") + headline(plain(a), plain(b), full[a][0], full[b][0], diffs[f"{a} - {b}"])
     text = "\n".join([
-        f"## {title}", "", f"{len(f.pages)} pages of {n} bills, {len(f)} requested values. Every system read the same pages. Intervals: 95%, {samples} bootstrap samples over bills.", "",
+        f"## {title}", "", *([say, ""] if say else []), f"{len(f.pages)} pages of {n} bills, {len(f)} requested values. Every system read the same pages. Intervals: 95%, {samples} bootstrap samples over bills.", "",
         table(["System", "Accepted automatically", "Sent to a person", *ERR, "Threshold", "Strict test"], rows), "",
         "### Comparisons, fixed in part 1 of the plan", "",
-        table(["Comparison", "Kind", "Coverage", "Coverage in words", "Wrong among accepted", "Strict count"], lines), "",
+        table(["Comparison", "Kind", "Coverage", "The first one, in words", "Wrong among accepted", "Strict count"], lines), "",
         "### Reading alone", "", table(["Reader", "Printed values read right", "Values given for fields that are not there"], reads), "",
         "### By condition", "", table(["Condition", "System", "Read right", "Accepted", *ERR], conditions), ""])
     return text, {"systems": {k: full[k][0] for k in order}, "differences": diffs, "conditions": parts}
@@ -123,15 +147,15 @@ def main_run(folder: Path, samples: int, workers: int) -> str:
         notes.append(f"**{which}.** {note}")
     text, data = side_by_side(both, samples, "Bills with eight layouts that nothing was built on")
     receipts = json.loads((folder / "stock" / "cord.json").read_text(encoding="utf-8"))
-    d = receipts["primary"]
     stat = lambda x: report.Stat(**x)
+    d = {k: stat(v) for k, v in receipts["primary"].items()}
     r = P.rules()["receipts"]
     s = {k: {m: stat(v) for m, v in receipts["stats"][k].items()} for k in (OURS, PRIMARY_BASELINE)}
     cord = "\n".join([f"## Receipts: {receipts['sizes']['test_pages']} pages of CORD that no version had read", "", r["caveat"], "",
                       table(["System", "Accepted automatically", "Sent to a person", *ERR, "Threshold"],
                             [[report.LABELS[k], pct(s[k]["coverage"]), pct(s[k]["review_share"]), *errors(s[k]), receipts["policies"][k]["note"]] for k in s]), "",
-                      f"Pakka minus the baseline, both on original Patram: coverage {pts(stat(d['coverage']))} ({said(stat(d['coverage']), 'Pakka', 'the baseline')}), wrong among accepted "
-                      f"{pts(stat(d['wrong_rate']))}, strict count {pts(stat(d['strict_rate']))}. The full report is in `stock/cord.md`.", ""])
+                      "Primary comparison. " + headline("Pakka", "Token probability + rules", s[OURS], s[PRIMARY_BASELINE], d) + f" Strict count {pts(d['strict_rate'])}. Both read the "
+                      "answers of original Patram. The full report is in `stock/cord.md`.", ""])
     head = ["# Version 2: results", "", "The results of version 1 are in `results/` and are not changed by this run. Rules and comparisons: `evals2/rules.json`, fixed before the adapter existed.", ""]
     if "adapted" not in worlds:
         head += ["**Version 2 did not get an adapter.** " + json.loads(world.NO_ADAPTER.read_text(encoding="utf-8"))["why"], ""]
@@ -162,7 +186,7 @@ def photo_run(folder: Path, samples: int, workers: int) -> str:
             side, note, hashes[which] = one_world(which, ["gst"], True, pool, folder, samples)
         both |= side
         notes.append(f"**{which}.** {note}")
-    text, data = side_by_side(both, samples, "Phone photos of 16 printed bills")
+    text, data = side_by_side(both, samples, "Phone photos of 16 printed bills", primary=False)
     text = "# Version 2: phone photos\n\nSecondary and descriptive. Declared before the plan of version 1, frozen before Patram read one, and far too few for a certificate.\n\n" + text \
         + "\n## What was checked\n\n" + "\n\n".join(notes) + "\n"
     (folder / "photos").mkdir(exist_ok=True)

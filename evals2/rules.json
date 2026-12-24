@@ -31,6 +31,15 @@
   "certificate": "Not expected: with 220 calibrate receipts even a run without a single error cannot pass the 2% test at the coverage seen on fit. The thresholds will be empirical for every system.",
   "caveat": "All receipts come from the official CORD train split. Original Patram may have been trained on it. That holds for every system in the table alike, so it touches the levels more than the comparison."
  },
+ "wording": {
+  "for": "The primary comparison of the bills and that of the receipts, by the same rule. evals2/score.py writes the sentence. The other comparisons get the same words, marked descriptive.",
+  "better": "Only if the 95% interval of the coverage difference lies above 0 and the interval of the difference in wrong accepts (headline count) does not lie above 0.",
+  "accepts more, and lets more wrong values through": "If both intervals lie above 0.",
+  "accepts more; wrong accepts cannot be compared": "If the coverage interval lies above 0 and one side accepted nothing, or there are too few bills for an interval.",
+  "accepts less": "If the coverage interval lies below 0.",
+  "not clearly different": "If the coverage interval includes 0, or there is none.",
+  "target": "Beside it, for both sides: the 2% target is met on the test pages if the share of wrong among accepted there (headline count) is not above 2%, otherwise not met. With the counts and the interval. If nothing was accepted, that is said instead."
+ },
  "left_out": "Patram's own abstention and the run with the injection defence switched off are not run again. They are in the results of version 1.",
  "order": [
   "Part 1 (evals2/frozen_plan_stock.json) is made from fit and committed. Then original Patram may read calibrate and the receipt test.",

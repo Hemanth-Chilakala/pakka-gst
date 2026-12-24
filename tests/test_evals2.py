@@ -188,3 +188,20 @@ def test_rules_name_every_system(world):
     r = plan.rules()
     assert set(r["bills"]["systems"]) == set(score.NAMES) and r["target"] == config.TARGET
     assert {k for pair in [r["bills"]["primary"], *r["bills"]["secondary"]] for k in pair} <= set(score.NAMES)
+
+
+def test_when_the_report_may_say_better(world):
+    from evals.summary import Stat
+    from evals2 import plan, score
+
+    up, down, flat, none = Stat(.05, .01, .09), Stat(-.05, -.09, -.01), Stat(.01, -.02, .04), Stat(None)
+    cases = [(up, flat, "better"), (up, down, "better"), (up, up, "accepts more, and lets more wrong values through"), (up, none, "accepts more; wrong accepts cannot be compared"),
+             (down, down, "accepts less"), (flat, down, "not clearly different"), (none, none, "not clearly different"), (Stat(.04, 0.0, .08), flat, "not clearly different")]
+    for cover, wrong, words in cases:
+        assert score.said({"coverage": cover, "wrong_rate": wrong}) == words and words in plan.rules()["wording"]
+    side = lambda bad, n: {"coverage": Stat(.5, .4, .6), "wrong_rate": Stat(bad / n if n else None, 0, .1, bad, n)}
+    text = score.headline("A", "B", side(2, 100), side(3, 100), {"coverage": up, "wrong_rate": flat})
+    assert text.startswith("**A is better than B.**") and "A met, 2.0%" in text and "B NOT met, 3.0%" in text
+    assert score.target(side(0, 0)["wrong_rate"]) == "nothing was accepted"
+    text = score.headline("A", "B", side(9, 100), side(3, 100), {"coverage": up, "wrong_rate": up})
+    assert "better" not in text and "lets more wrong values through" in text
