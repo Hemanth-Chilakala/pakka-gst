@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     keep = lambda b: b
     train = torch.utils.data.DataLoader(Pages(processor, a.data, pages, a.crops, a.asks, a.seed), a.batch, sampler=order, num_workers=a.workers, collate_fn=keep,
                                         prefetch_factor=3 if a.workers else None)
-    watch = {k: [x for x in Pages(processor, a.data, v, 1, a.asks, 7)] for k, v in held.items()}
+    watch = {k: [Pages(processor, a.data, v, 1, a.asks, 7)[i] for i in range(len(v))] for k, v in held.items()}       # by index: Pages has no end
     opt = torch.optim.AdamW(trained, lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0)
     warm = max(1, round(a.warmup * total))
     plan = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warm) * (0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * min(1, s / total)))))

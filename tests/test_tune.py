@@ -238,6 +238,30 @@ def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
         run()
 
 
+def test_the_whole_program(processor, tmp_path, monkeypatch, capsys):
+    """Two runs as on the Pod, on the CPU with the tiny model: a first one, and a second one that goes on from it with pages to watch."""
+    import transformers
+    monkeypatch.setattr(transformers.AutoModelForImageTextToText, "from_pretrained", lambda *a, **k: tiny().to(k["dtype"]))
+    monkeypatch.setattr(transformers.AutoProcessor, "from_pretrained", lambda *a, **k: processor)
+    rows = data.rows(SMOKE / "manifest.jsonl")[:6]
+    for name, part in (("train", rows[:4]), ("old", rows[4:5]), ("new", rows[5:])):
+        (tmp_path / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in part))
+    common = ["--model", "W", "--data", str(SMOKE), "--device", "cpu", "--workers", "0", "--batch", "2", "--epochs", "1", "--every", "1", "--rank", "4", "--alpha", "8", "--lr", "0.01"]
+    train.main([*common, "--manifest", str(tmp_path / "train.jsonl"), "--held-out", "1", "--out", str(tmp_path / "one"), "--name", "a"])
+    notes = lambda f: [json.loads(x) for x in (tmp_path / f / "log.jsonl").read_text().splitlines()]
+    one = notes("one")
+    last = tmp_path / "one" / f"a-s{one[0]['steps']}"
+    assert one[-1] == {**one[-1], "done": True} and (last / "COMPLETE").exists()
+    train.main([*common, "--manifest", str(tmp_path / "train.jsonl"), "--watch", str(tmp_path / "old.jsonl"), str(tmp_path / "new.jsonl"), "--init", str(last),
+                "--out", str(tmp_path / "two"), "--name", "b"])
+    two = notes("two")
+    held = [n["held_out"] for n in two if "held_out" in n and isinstance(n["held_out"], dict)]
+    assert two[0]["steps"] == 2 and two[0]["held_out"] == 2 and len(held) == 3 and set(held[0]) == {"old read_a", "old crop", "new read_a", "new crop"}
+    assert held[0] != held[-1] and (tmp_path / "two/b-s2/COMPLETE").exists()
+    a, b = (json.loads((f / "adapter_config.json").read_text()) for f in (last, tmp_path / "two/b-s2"))
+    assert {k: a[k] for k in ("r", "lora_alpha", "target_modules")} == {k: b[k] for k in ("r", "lora_alpha", "target_modules")}
+
+
 def test_a_label_in_doubt_does_not_count(processor):
     row = data.rows(SMOKE / "manifest.jsonl")[0]
     f = json.loads(json.dumps(row["fields"]))
