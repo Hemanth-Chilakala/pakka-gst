@@ -17,6 +17,7 @@ from bench.gst import check as C1
 from bench.gst.content import COINED
 
 from .names import POOLS
+from .names_b import POOL_B
 
 V1 = Path(__file__).parents[1] / "gst/manifests"
 FIELDS_MISSING = ("buyer_gstin", "place_of_supply", "invoice_no", "invoice_date", "supplier_gstin", "amount_in_words", "taxable_value", "total")
@@ -29,7 +30,7 @@ def read(path: Path):
 def keys(rows) -> dict:
     """What must not be shared: kind -> values, for the bills of one split."""
     out = defaultdict(set)
-    coined = {a.lower() for a, _ in COINED} | {a.lower() for v in POOLS.values() for a, _ in v}
+    coined = {a.lower() for a, _ in COINED} | {a.lower() for v in (*POOLS.values(), POOL_B) for a, _ in v}
     for r in rows:
         f = r["fields"]
         out["merchant"] |= {m for m in r["merchants"].values() if m}
@@ -50,10 +51,13 @@ def overlaps(splits: dict[str, list]) -> list[tuple[str, str, str, int]]:
 
 
 def false_alarm(r, x: str) -> bool:
-    """Two rules of the version 1 check that misfire on correct pages; it is frozen, so they are sorted out here."""
+    """Three rules of the version 1 check that misfire on correct pages; it is frozen, so they are sorted out here."""
     if x.endswith(": legible flag"):                        # the stored score is rounded: 0.9996 is not legible but reads 1.0
         f = r["fields"][x.split(":")[0]]
         return not f["legible"] and f["legibility"]["score"] == 1.0
+    # Total and words disagree in the bill, but the words are not printed on this page.
+    if x == "rules: planted {'words_mismatch'}, found set()":
+        return not r["fields"]["amount_in_words"]["present"]
     # The mismatch of tax type and state is on the page, but cannot be recomputed without a printed place or GSTIN.
     gone = [n for n in ("place_of_supply", "supplier_gstin") if not r["fields"][n]["present"]]
     return bool(gone) and x == "rules: planted {'tax_type_state_mismatch'}, found set()"
