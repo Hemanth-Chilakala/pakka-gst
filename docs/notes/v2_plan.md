@@ -55,3 +55,6 @@ Run 1 meets all three go conditions on the fit pages (final checkpoint: 93.5% re
 It replaces run 1 only if, on the same fit pages, its **final** checkpoint reads at least 1 point more of the printed values right, invents a value on no more fields than 8 of 220,
 and loses at most 1 point on clean pages. Otherwise run 1 is used. There is no third run. It must be decided by 25 December, 14:00 IST.
 Choosing between two adapters on the fit pages makes the fit numbers a little too kind; calibrate and test are not touched by this choice.
+
+**Correction, 24 December 2026, after a review, before any number was computed from calibrate or test:** CORD calibrate has 212 receipts, not 220. Eight look almost the same as receipts
+of its fit part and are left out. All changes after part 1: `evals2/amendments_stock.json`.
