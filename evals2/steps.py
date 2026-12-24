@@ -61,7 +61,11 @@ def allowed(names, roles) -> None:
     the decision against the adapter. Every test set is frozen and committed."""
     now = world.WORLD
     if set(roles) - {"fit"}:
-        plan.decided() if "test" in roles and {"gst", "photo"} & set(names) else plan.check(world.plan_path("stock"), "stock")
+        if "test" in roles and {"gst", "photo"} & set(names):
+            if now not in plan.decided():
+                raise truth.IntegrityError("version 2 goes on without the adapter: there is nothing to do for `adapted`")
+        else:
+            plan.check(world.plan_path("stock"), "stock")
         world.enter(now)
     for name in names if "test" in roles else ():
         truth.check_frozen(name)
@@ -76,6 +80,8 @@ def fold(inputs: list[Path], jobs: Path) -> None:
     places = {(MODEL_REVISION, world.ENGINE): world.cache_folder("stock") / "transformers-cuda-fp16.jsonl.gz",
               (mine["revision"], mine["engine"]): world.cache_folder("adapted") / f"{mine['name']}-fp16.jsonl.gz"}
     new: dict[Path, dict[str, str]] = {p: {} for p in places.values()}
+    if not inputs or (lost := [str(i) for i in inputs if not i.exists() or not any(True for f in shard_files(i) for _ in read_lines(f))]):
+        raise truth.IntegrityError(f"no answers in {', '.join(lost) if inputs else 'nothing'}: was the session fetched?")
     for path in (f for i in inputs for f in shard_files(i)):
         beside = path.parent / "adapters.json"
         loaded = json.loads(beside.read_text(encoding="utf-8")).get(mine["revision"], {}) if beside.exists() else {}

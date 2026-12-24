@@ -1,0 +1,17 @@
+{
+ "what": "The training runs that may give version 2 its adapter, in the order of the rule: the second replaces the first only by evals2/rules.json (\"second_run\"). Name and number of steps were written down before the second run had ended; its hashes are filled in once, by python evaluate_v2.py --register FOLDER. There is no third run.",
+ "runs": [
+  {
+   "name": "pakka-v2a-s615",
+   "steps": 615,
+   "sha256": "85f03ca039cb7cc3360e611585529138b56642edc55f564e2692e254bf40ba2a",
+   "config_sha256": "d9a161d93ad301c1e77069af01ac1ba7183239ce5bae81a68c2e401b559e89b4"
+  },
+  {
+   "name": "pakka-v2b-s802",
+   "steps": 802,
+   "sha256": null,
+   "config_sha256": null
+  }
+ ]
+}

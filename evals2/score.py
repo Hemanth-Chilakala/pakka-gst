@@ -3,7 +3,7 @@
 Every world is loaded, checked, certified and applied by version 1's functions. New here is only the table that puts systems of both worlds side by side on
 the same bills. All its differences are paired: both models read the same pages, and every system is resampled over the same draws of bills.
 
-A run writes into a folder of its own and moves the files over when all of them are there. Stored results are replaced only by a run with the same inputs.
+A run writes into a new folder of its own, which gets its real name in one step when all files are there. Stored results are never replaced: a later run is only compared.
 """
 from __future__ import annotations
 
@@ -39,6 +39,8 @@ def one_world(which: str, names: list[str], photos: bool, pool, folder: Path, sa
     display, cache = protocol.check(frozen, world.TIER), world.cache()
     loaded = {n: run.load(n, world.TIER, cache, ("fit", "calibrate") if photos else config.ROLES) for n in names}
     tests = {n: run.load("photo", world.TIER, cache)["test"] if photos else f["test"] for n, f in loaded.items()}
+    if bad := {n: len(f[r].pages) for n, f in loaded.items() for r in f if n in world.SIZES and len(f[r].pages) != world.SIZES[n][r]}:
+        raise IntegrityError(f"another number of pages than the plan says: {bad}")
     costs = {n: f["fit"].cost for n, f in loaded.items()} | ({"photo": tests["gst"].cost} if photos else {})
     protocol.check_engine(frozen, costs)
     ready = {n: protocol.check_fit(frozen, n, f["fit"]) for n, f in loaded.items()}
@@ -56,7 +58,7 @@ def one_world(which: str, names: list[str], photos: bool, pool, folder: Path, sa
             path = folder / which / f"{n}.md"
             path.write_text(relabelled(which, n, path.read_text(encoding="utf-8"), run.as_chosen(tests[n], ready[n]["version"])), encoding="utf-8", newline="\n")
     if second is not None:
-        second |= second_side(which, loaded["gst"], ready["gst"]["version"], pool)
+        second |= second_side(which, loaded["gst"], ready["gst"], pool)
     f, got = run.as_chosen(tests["gst"], ready["gst"]["version"]), outs["gst"]
     side = {f"{which}_accept_all": accept_everything(f), f"{which}_token_rules": got[PRIMARY_BASELINE], f"{which}_ours": got[OURS]}
     if which == "adapted":
@@ -65,17 +67,33 @@ def one_world(which: str, names: list[str], photos: bool, pool, folder: Path, sa
     if which == "stock":                                 # with the rows it was made for: the crop rule of its own plan
         g = run.as_chosen(tests["gst"], {"config": frozen["version2"]["version1"]["config"]})
         out["v1"] = (g, apply(Policy.load(P.V1_POLICY, "gst"), g))
-    return out, protocol.describe(frozen, config.PLAN, display) + "\n\n" + scored, hashes
+    return out, checked(which, frozen, protocol.describe(frozen, config.PLAN, display)) + "\n\n" + scored, hashes
+
+
+def checked(which: str, frozen: dict, text: str) -> str:
+    """Version 1's paragraph on what was checked. Its sentence on one engine and one model is not true of two readers, so they are named instead."""
+    old = f"All model answers come from one engine, {frozen['engine']}, and one model revision, {frozen['model_revision'][:10]}. "
+    first, second = reader_names(which)
+    mine = world.adapter()["engine"] if which == "adapted" else world.ENGINE
+    if old not in text:
+        raise IntegrityError("the paragraph on the engines is not the known one, so it cannot be corrected")
+    return text.replace(old, f"First read and closer looks: {first}, engine {mine}. Second read (Read B): {second}, engine {world.ENGINE}. ")
 
 
 def at_second_target(system, f_fit: Frame, f_cal: Frame, f_test: Frame, frozen: dict) -> Output:
     """The recipe of `run_one`, with the thresholds that part 2 fixed for the second target."""
-    protocol.compare(f"{system.name} at the second target", frozen, propose(system, f_fit, target=frozen["target"]))
+    target = P.rules()["bills"]["second_target"]["target"]
+    if frozen["target"] != target:
+        raise IntegrityError(f"{system.name}: the entry for the second target was made for {frozen['target']:.0%} wrong, and the rules say {target:.0%}")
+    protocol.compare(f"{system.name} at the second target", frozen, propose(system, f_fit, target=target))
     return apply(learn(system, frozen, f_fit, f_cal), f_test, strict_test(system, frozen, f_fit, f_cal))
 
 
-def second_side(which: str, loaded: dict[str, Frame], pick: dict, pool) -> Side:
-    frozen = protocol.read(world.plan_path("adapted"))["version2"]["second_target"][which]
+def second_side(which: str, loaded: dict[str, Frame], ready: dict, pool) -> Side:
+    """`ready`: this set's part of the plan, with the entries of the 2% target. The weights must be the same."""
+    pick, frozen = ready["version"], protocol.read(world.plan_path("adapted"))["version2"]["second_target"][which]
+    if bad := [n for n, e in frozen.items() if protocol.differs(e["weights"], ready["systems"][n]["weights"])]:
+        raise IntegrityError(f"{', '.join(bad)}: other weights at the second target than at the first")
     fit, cal, test = (run.as_chosen(loaded[r], pick) for r in config.ROLES)
     jobs = {s.name: pool.submit(at_second_target, s, fit, cal, test, frozen[s.name]) for s in P.second_systems(pick)}
     key = lambda name: f"{which}_{name}" if name in (OURS, PRIMARY_BASELINE) else f"{which}_other"
@@ -87,7 +105,7 @@ def second_table(both: Side, samples: int) -> tuple[list[str], dict]:
     """Descriptive: the same systems when at most 1% of the accepted values may be wrong."""
     r = P.rules()["bills"]["second_target"]
     full = {k: Scorer(f, samples).score(o) for k, (f, o) in both.items()}
-    plain = lambda k: NAMES[k].strip("*").replace(", threshold tested again on the new pages", ", original Patram").replace(" (primary baseline)", "")
+    plain = lambda k: {"stock_ours": "Pakka on original Patram, recalibrated"}.get(k, NAMES[k].strip("*").replace(" (primary baseline)", ""))
     rows = [[plain(k), pct(s["coverage"]), pct(s["review_share"]), *errors(s), report.status(both[k][1]), strict_verdict(both[k][1])] for k in r["systems"] for s in [full[k][0]]]
     diffs = {f"{a} - {b}": {m: difference(full[a], full[b], m) for m in ("coverage", "wrong_rate", "strict_rate", "review_share")} for a, b in r["pairs"]}
     said_ = [f"{plain(a)} against {plain(b)}: {said(diffs[f'{a} - {b}'])}." for a, b in r["pairs"]]
@@ -211,7 +229,8 @@ def side_by_side(both: Side, samples: int, title: str, primary: bool = True) -> 
         table(["Comparison", "Kind", "Coverage", "In words", "Wrong among accepted", "In words", "Strict count"], lines), "",
         "### Reading alone", "", table(["Reader", "Printed values read right", "Values given for fields that are not there"], reads), "",
         "### Model calls per page", "", table(["System", *(x[0].upper() + x[1:] for x in STAGES.values()), "Together"], asked_), "",
-        "Read B always comes from original Patram. Both versions of Pakka and both baselines with rules use the same stored answers; they are counted for each, because each needs them.", "",
+        "Read B always comes from original Patram. " + ("Pakka and the baselines on both models use the same stored answers of it" if "adapted_ours" in both else "Pakka and the baseline use the same stored answers of it")
+        + "; they are counted for each system, because each needs them.", "",
         "### By condition", "", table(["Condition", "System", "Read right", "Accepted", *ERR], conditions), ""])
     return text, {"systems": {k: full[k][0] for k in order}, "differences": diffs, "conditions": parts}
 
@@ -225,40 +244,53 @@ def inputs(worlds: list[str], hashes: dict, samples: int) -> dict:
 
 
 def fresh(folder: Path) -> Path:
-    """Where an unfinished run writes. What an interrupted one left there is thrown away."""
-    tmp = folder.with_name(folder.name + ".unfinished")
-    shutil.rmtree(tmp, ignore_errors=True)
-    tmp.mkdir(parents=True)
-    return tmp
+    """A new folder beside the real one, for a run that is not finished."""
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(dir=folder.parent, prefix=f".{folder.name}.unfinished-"))
 
 
 def publish(tmp: Path, folder: Path, record: str, now: dict) -> str:
-    """Move a complete run to its place, the record last. Over stored results only if they come from the same inputs."""
-    here = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and not (record == "main_run.json" and p.relative_to(folder).parts[0] == "photos")} if folder.exists() else set()
-    note = "stored for the first time"
-    if here:
-        if record not in here:
-            raise IntegrityError(f"{config.show(folder)} holds files but no {record}, so they are not from a finished run. Look at them first; nothing was changed")
-        was = json.loads((folder / record).read_text(encoding="utf-8"))["inputs"]
-        if other := sorted(k for k in {*was, *now} if was.get(k) != now.get(k)):
-            raise IntegrityError(f"{config.show(folder)} holds results from other inputs ({', '.join(other)}). They are not replaced. For a look at the new ones use another --out")
-        differ = sorted(p.relative_to(tmp).as_posix() for p in tmp.rglob("*") if p.is_file() and (not (q := folder / p.relative_to(tmp)).exists() or q.read_bytes() != p.read_bytes()))
-        note = f"the same inputs as the stored results, and {'every file came out the same' if not differ else 'these files differ in their bytes: ' + ', '.join(differ)}"
-    for p in sorted((p for p in tmp.rglob("*") if p.is_file()), key=lambda p: p.name == record):
-        (folder / p.relative_to(tmp)).parent.mkdir(parents=True, exist_ok=True)
-        os.replace(p, folder / p.relative_to(tmp))
-    return note
+    """The first complete run gets the name, in one step. After that a run is compared with it, and any difference stops."""
+    if not folder.exists():
+        tmp.chmod(0o755)                                     # mkdtemp makes it private
+        os.rename(tmp, folder)
+        return "stored for the first time"
+    names = lambda d: {p.relative_to(d).as_posix(): p for p in d.rglob("*") if p.is_file()}
+    files = lambda d: {n: p for n, p in names(d).items() if record != "main_run.json" or not n.startswith("photos/")}
+    was, new = files(folder), files(tmp)
+    if record not in was:
+        raise IntegrityError(f"{config.show(folder)} is there without {record}, so it is not from a finished run. Look at it first; nothing was changed")
+    before = json.loads(was[record].read_text(encoding="utf-8"))["inputs"]
+    if other := sorted(k for k in {*before, *now} if before.get(k) != now.get(k)):
+        raise IntegrityError(f"{config.show(folder)} holds results from other inputs ({', '.join(other)}). They stay as they are")
+    if differ := sorted(n for n in {*was, *new} if n not in was or n not in new or was[n].read_bytes() != new[n].read_bytes()):
+        raise IntegrityError(f"the same inputs gave other files than the stored ones: {', '.join(differ)}. The stored ones stay as they are; for the new ones use another --out")
+    return "the same as the stored results, file by file"
+
+
+def short(x) -> str:
+    return "nothing" if x is None else f"`{x[:12]}`" if isinstance(x, str) else f"`{json.dumps(x)}`"
 
 
 def changes() -> list[str]:
     """What was amended after part 1, with the reasons, for the report."""
     out = []
     for a in P.amendments():
-        out += [f"**Changed after part 1 and before the last decision, {a['at']}, with nothing scored in between.** {a['why']}", "", *(f"- `{k}`: {v}" for k, v in a.get("reasons", {}).items()), ""]
+        changed = a["files"] | {k if part == "scoring" else f"{part} {k}": v for part, d in a.get("also", {}).items() for k, v in d.items()}
+        out += [f"**Changed after part 1 and before the last decision, {a['at']}, with nothing scored in between.** {a['why']}", "",
+                *(f"- `{k}`, from {short(old)} to {short(new)}: {a.get('reasons', {}).get(k, 'no reason given')}" for k, (old, new) in sorted(changed.items())), ""]
     return ["## Changes to the plan", "", *out] if out else []
 
 
+def once(folder: Path, record: str) -> None:
+    """The first real scoring goes into the official folder. Elsewhere a second look is possible only after it. A plan outside evals2/ is a test on made-up data."""
+    if world.HERE == config.ROOT / "evals2" and folder.resolve() != world.RESULTS2.resolve() and not (world.RESULTS2 / record).exists():
+        raise IntegrityError(f"the first scoring goes into {config.show(world.RESULTS2)}. Another --out is possible after it")
+
+
 def main_run(folder: Path, samples: int, workers: int) -> str:
+    once(folder, "main_run.json")
+    P.decided()
     tmp = fresh(folder)
     try:
         text, now = everything(tmp, samples, workers)
@@ -309,8 +341,9 @@ def run_choice() -> str:
     """Which training run the adapter comes from, as part 2 fixed it."""
     c = protocol.read(world.plan_path("adapted"))["version2"]["choice"]
     one = lambda x: f"{x['name']} ({x['fit']['right'][0]} of {x['fit']['right'][1]} printed values read right on the fit pages, {x['fit']['invented'][0]} of {x['fit']['invented'][1]} invented)"
-    return (f"Adapter: {c['chosen']}, chosen on the fit pages by the rule for the second training run. Runs: {'; '.join(map(one, c['runs']))}."
-            + (f" There was one run: {c['only_run']}" if c.get("only_run") else ""))
+    if c.get("only_run"):
+        return f"Adapter: {one(c['runs'][0])}, the only run that could be compared. Why there is no second one: {c['only_run']}"
+    return f"Adapter: {c['chosen']}, chosen on the fit pages by the rule for the second training run. First run: {one(c['runs'][0])}. Second run: {one(c['runs'][1])}."
 
 
 def last_plan(worlds: list[str]) -> dict:
@@ -323,6 +356,7 @@ def save(path: Path, data) -> None:
 
 def photo_run(folder: Path, samples: int, workers: int) -> str:
     """The frozen policies on the 32 phone photos. Totals only: no value, no picture, no list of errors."""
+    once(folder, "photos/photos_run.json")
     worlds, both, notes, hashes = P.decided(), {}, [], {}
     before = evaluate.after_main(folder, last_plan(worlds))
     for which in worlds:
@@ -335,7 +369,7 @@ def photo_run(folder: Path, samples: int, workers: int) -> str:
     now, home = inputs(worlds, hashes, samples), folder / "photos"
     text = "# Version 2: phone photos\n\nSecondary and descriptive. Declared before the plan of version 1, frozen before Patram read one, and far too few for a certificate.\n\n" + text \
         + "\n## What was checked\n\n" + "\n\n".join(notes) + "\n"
-    tmp = fresh(folder.with_name(folder.name + ".photos"))
+    tmp = fresh(folder.with_name(f"{folder.name}-photos"))    # beside the main results, not in them
     try:
         save(tmp / "comparison.json", data)
         (tmp / "results.md").write_text(text, encoding="utf-8", newline="\n")

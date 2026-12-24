@@ -16,13 +16,15 @@ from evals.systems import OTHER, OURS, PRIMARY_BASELINE, TRUST, propose, wanted
 from evals.truth import IntegrityError
 from pakka.prompts import READ_A, READ_A_TOKENS
 from pakka.pipeline import TOPK
-from pakka.reader.cache import Cache
+from pakka.reader.cache import Cache, decode, record_key, source
 from pakka.reader.keys import MODEL_REVISION, cache_key
+from pakka.signals.beliefs import json_values
 
 from . import world
 
 V1_POLICY = config.ROOT / "results" / "policies" / "gst_ours.json"
 SCORING = ("evals2/plan.py", "evals2/score.py", "evals2/amend.py", "evaluate_v2.py", "tune/fit.py")      # may change until part 2, with an amendment
+RUN_ORDER = ("pakka-v2a-s615", "pakka-v2b-s802")    # the first and the second training run; world.RUNS holds their hashes
 CHOICE = "choice.json"                               # in world.HERE: which training run, by the rule in rules.json ("second_run")
 SETS = {"stock": ["gst", "cord"], "adapted": ["gst"]}
 
@@ -40,7 +42,7 @@ def fixed(which: str) -> dict:
     v1 = json.loads(world._was["plan"].read_text(encoding="utf-8"))
     base = {"rules": truth._file_hash(world.RULES), "scoring": scoring(), "version1": {"plan": truth._file_hash(world._was["plan"]), "policy": truth._file_hash(V1_POLICY), "config": v1["sets"]["gst"]["version"]["config"]},
             "sealed": world.sealed()}
-    return base if which == "stock" else base | {"part1": truth._file_hash(world.plan_path("stock")), "adapter": world.adapter()}
+    return base if which == "stock" else base | {"part1": truth._file_hash(world.plan_path("stock")), "adapter": world.adapter(), "amendments": world.ledger()}
 
 
 def clean(which: str) -> None:
@@ -65,9 +67,9 @@ def go(stock: dict, adapted: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ which training run
-def first_reads(revision: str, home: Path) -> dict:
-    """The same three numbers from the stored Read A alone, so that a run can be counted before it has made any closer look. Before part 2, the numbers of
-    original Patram and of the chosen run must be those that `reading` finds in the evidence."""
+def first_reads(revision: str, engine: str, home: Path, files: list[str] | None = None) -> dict:
+    """The same three numbers from the stored Read A alone, so that a run can be counted before it has made any closer look. An answer that was cut off or is no
+    whole JSON object counts as no answer, as in the evidence. Every answer must come from this model. `files`: the hashes it has to carry."""
     from tune.fit import cells, counts
 
     world.enter("stock")
@@ -77,7 +79,14 @@ def first_reads(revision: str, home: Path) -> dict:
     keys = {i: cache_key([sha], READ_A, READ_A_TOKENS, TOPK, revision) for i, sha in seen.items()}
     if missing := sum(k not in answers for k in keys.values()):
         raise IntegrityError(f"{revision.split('+')[-1]}: {missing} of {len(keys)} fit pages have no answer yet")
-    got = cells(pages, lambda i: "".join(answers.record(keys[i])["t"]))
+    texts = {}
+    for i, k in keys.items():
+        rec = answers.record(k)
+        if (record_key(rec), rec["rev"], source(rec), rec.get("ad")) != (k, revision, engine, files):
+            raise IntegrityError(f"{revision.split('+')[-1]}, fit page {i}: the answer {k[:12]} is from another model or engine, or does not carry the hashes of both files")
+        g = decode(rec)
+        texts[i] = "" if g.truncated or json_values(g.text)[1] else g.text
+    got = cells(pages, texts.get)
     everything, clean_ = counts(got, got), counts(got, [(p.doc_id, n) for p in pages if p.condition == "clean" for n in p.fields])
     return {"right": list(everything[:2]), "invented": list(everything[2:]), "clean_right": list(clean_[:2])}
 
@@ -93,21 +102,22 @@ def better_run(first: dict, second: dict) -> dict:
 
 
 def counted(run: dict) -> dict:
-    """A run with its counts, from its own answers. `run`: as in adapter.json."""
+    """A run with its counts, from its own answers. `run`: as in `world.candidates`."""
     path = world.cache_folder("adapted") / f"{run['name']}-fp16.jsonl.gz"
     if not path.exists():
         raise IntegrityError(f"{config.show(path)} is missing: fold the fit answers of {run['name']} first")
-    if bad := sum(json.loads(x).get("ad") != world.files_of(run) for x in Cache(path).lines.values()):
-        raise IntegrityError(f"{bad} answers in {config.show(path)} do not say that they were made with both files of {run['name']}")
-    return {**run, "fit": first_reads(run["revision"], path)}
+    return {**run, "fit": first_reads(run["revision"], run["engine"], path, world.files_of(run))}
 
 
-def choose(runs: list[dict], why_one: str = "") -> dict:
-    """One or both training runs, the first one first. Computed again when part 2 is made."""
-    if len(runs) not in (1, 2) or (len(runs) == 1) != bool(why_one.strip()) or len({x["revision"] for x in runs}) != len(runs):
-        raise IntegrityError("name the final checkpoints of both training runs, the first one first, or the only one and --only-run \"WHY\"")
-    if early := [x["name"] for x in runs if not x.get("step") or x["step"] != x.get("of")]:
-        raise IntegrityError(f"{', '.join(early)}: not the final checkpoint of its run. Only that one counts")
+def choose(why_one: str = "") -> dict:
+    """The runs of runs.json in its order, never in an order given by hand. The first one alone only if the second has not ended, and with a reason.
+    Computed again when part 2 is made."""
+    runs = world.candidates()
+    order = [r["name"] for r in json.loads(world.RUNS.read_text(encoding="utf-8"))["runs"]]
+    if order != list(RUN_ORDER) or [r["name"] for r in runs] not in (order, order[:1]):
+        raise IntegrityError(f"{config.show(world.RUNS)} must hold {' and then '.join(RUN_ORDER)}, the first one with its hashes. The second alone is never used")
+    if (len(runs) == 1) != bool(why_one.strip()):
+        raise IntegrityError("both runs are registered, so both are compared" if len(runs) == 2 else f"{order[1]} is not registered. If it did not end in time: --choose --only-run \"WHY\"")
     found = [counted(x) for x in runs]
     verdict = better_run(found[0]["fit"], found[1]["fit"]) if len(found) == 2 else {"only_run": why_one.strip(), "second_replaces_first": False}
     return {"runs": found, **verdict, "chosen": found[verdict["second_replaces_first"]]["name"]}
@@ -117,13 +127,13 @@ def chosen(stock: dict, adapted: dict) -> dict:
     """The committed choice, still true, and the adapter of this plan is the one it names."""
     path = world.HERE / CHOICE
     if not path.exists():
-        raise IntegrityError(f"{config.show(path)} is missing: python evaluate_v2.py --choose RUN1 [RUN2]")
+        raise IntegrityError(f"{config.show(path)} is missing: python evaluate_v2.py --choose")
     was = json.loads(path.read_text(encoding="utf-8"))
-    now = choose([{k: v for k, v in x.items() if k != "fit"} for x in was["runs"]], was.get("only_run", ""))
+    now = choose(was.get("only_run", ""))
     mine = world.adapter()
     if was != now or was["chosen"] != mine["name"] or not any(all(x[k] == mine[k] for k in mine) for x in was["runs"]):
         raise IntegrityError(f"{config.show(path)} is not what the stored answers of the runs give now, or names another adapter than {config.show(world.ADAPTER)}")
-    alone = first_reads(MODEL_REVISION, world.cache_folder("stock")), next(x["fit"] for x in was["runs"] if x["name"] == mine["name"])
+    alone = first_reads(MODEL_REVISION, world.ENGINE, world.cache_folder("stock")), next(x["fit"] for x in was["runs"] if x["name"] == mine["name"])
     if alone != (stock, adapted):
         raise IntegrityError("the counts from Read A alone are not those of the evidence")
     return was
@@ -209,19 +219,22 @@ def no_adapter(why: str) -> str:
     if world.plan_path("adapted").exists() or world.NO_ADAPTER.exists():
         raise IntegrityError("it is already decided: part 2 or no_adapter.json exists")
     check(world.plan_path("stock"), "stock")
-    body = {"why": why, "decided_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "part1": truth._file_hash(world.plan_path("stock")), "scoring": scoring()}
+    body = {"why": why, "decided_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "part1": truth._file_hash(world.plan_path("stock")), "scoring": scoring(), "amendments": world.ledger()}
     world.NO_ADAPTER.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     return f"{config.show(world.NO_ADAPTER)} written. Commit it."
 
 
 def decided() -> list[str]:
-    """Which worlds are scored. Stops as long as neither part 2 nor the decision against the adapter is committed."""
+    """Which worlds are scored. Stops as long as neither part 2 nor the decision against the adapter is committed, if both are there, and if an amendment came or
+    changed after the decision."""
     part1 = check(world.plan_path("stock"), "stock")
     if world.NO_ADAPTER.exists():
+        if world.plan_path("adapted").exists():
+            raise IntegrityError(f"{config.show(world.plan_path('adapted'))} and {config.show(world.NO_ADAPTER)} are both there. Only one decision can hold")
         protocol.committed(world.NO_ADAPTER, "Commit the decision.")
         body = json.loads(world.NO_ADAPTER.read_text(encoding="utf-8"))
-        if body["part1"] != part1["sha256"] or body["scoring"] != scoring():
-            raise IntegrityError("no_adapter.json belongs to another plan, or the scoring code changed since then")
+        if body["part1"] != part1["sha256"] or body["scoring"] != scoring() or body["amendments"] != world.ledger():
+            raise IntegrityError("no_adapter.json belongs to another plan, or the scoring code or the amendments changed since then")
         return ["stock"]
     check(world.plan_path("adapted"), "adapted")
     return ["stock", "adapted"]

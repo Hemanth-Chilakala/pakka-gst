@@ -1,7 +1,7 @@
 """Take over what version 1 already read of the same fit pages (and, later, of the photos), so that nothing is read twice.
 
     python -m evals2.seed --cache cache                      answers and OCR words of the fit bills and fit receipts
-    python -m evals2.seed --cache cache --photos             after the main run: those of the phone photos
+    python -m evals2.seed --cache cache --photos             those of the phone photos. Refused before the decision about the adapter and the main results
 
 Only the answers and OCR files that version 1's evidence names for these pages are copied. The evidence itself is made again by version 2's own collection.
 """
@@ -12,6 +12,7 @@ import json
 import shutil
 from pathlib import Path
 
+import evaluate
 from evals import evidence
 from pakka.reader.cache import Cache, dumps, read_lines, write_shard
 
@@ -33,6 +34,11 @@ def main() -> None:
     ap.add_argument("--cache", type=Path, required=True, help="version 1's cache")
     ap.add_argument("--photos", action="store_true")
     a = ap.parse_args()
+    if a.photos:                                             # the answers to the photos stay where they are until the main results cannot change any more
+        from . import plan, score
+
+        evaluate.after_main(world.RESULTS2, score.last_plan(plan.decided()))
+        world.enter("stock")
     old, new = Cache(a.cache), world.cache_folder("stock")
     keep, words, n = {}, set(), {}
     for name, ids in pages(a.photos).items():

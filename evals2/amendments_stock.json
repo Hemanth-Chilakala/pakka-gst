@@ -115,5 +115,44 @@
    "version2 rules": "The word \"better\" is gone, because its rule would have let much more coverage hide more wrong accepts. The report states two facts, coverage and share of wrong accepts, each with its interval. The rule for the second training run (docs/notes/v2_plan.md) is written down here as well. The receipts left out of calibrate are described. A descriptive table at a second target of 1% wrong was added after the rehearsal on the fit pages; it says so itself."
   },
   "pages_left_out": 8
+ },
+ {
+  "plan": "8366e3e260b6ff1f863be962ee710b086335e42b64eb2b2fc3eb24fb4a068c03",
+  "at": "2026-12-24T07:05:51+00:00",
+  "why": "The second look of the review asked for these changes, all made before part 2 and before any number was computed from a calibrate or test page. No signal, weight or threshold of part 1 changes.",
+  "pages": 816,
+  "files": {
+   "evals2/world.py": [
+    "b65b953dacb55b5be07d1d5b57e671714787278b33bbd619fce0cbacc6caf72a",
+    "63b822458ebc80f3d724f611b936ca400765545009888309f4e52e220fc60bcf"
+   ]
+  },
+  "also": {
+   "scoring": {
+    "evals2/amend.py": [
+     "5a441ccfa22b472a6efe89add7a6e159588a5c9c08c58e70056478987f1deb6f",
+     "e5164aa1a598b9cd50cc1de14deb70d7ad116917b2270601a50982d619a642f5"
+    ],
+    "evals2/plan.py": [
+     "64fc695a63aaef6e56742c8b3bb126321e5e71ef452e5b9cc3db202ba04559a4",
+     "95744932f6addde1523271468d349f0610e1e27f5433bb8bc286dcf679dd3d18"
+    ],
+    "evals2/score.py": [
+     "2a08cc3bb784dbe02e2ba04254218251b77fb2a56678ff11e15ae9fdca464b07",
+     "a6373023520ed5674292c27368103727f29b95df22a2f32030305b83fe130018"
+    ],
+    "evaluate_v2.py": [
+     "21ed3cf08850ed938ef9c7576299250539113f671b66afec8a38d20059d24bb7",
+     "e98bb4e8bb6190103c51206fbb31931744054aacd2b53e4f42bb813353710115"
+    ]
+   }
+  },
+  "reasons": {
+   "evals2/amend.py": "Splits and sizes can no longer be amended.",
+   "evals2/plan.py": "The last decision holds the hash of the amendments, and only one decision may exist. The training runs come from a fixed, ordered list; the second alone is never used; cut-off or malformed first reads count as failed, as in the evidence; every counted answer must come from the right model and engine.",
+   "evals2/score.py": "Results get their name in one step and are never replaced, a later run is only compared; the first scoring goes into the official folder; the report says what each amendment changed and names the readers and runs that really ran; the 1% table refuses entries made for another target or with other weights.",
+   "evals2/world.py": "Amendments are checked again when they are read: they may change this file, the rules and the scoring code, must start from the value that held before, and splits and sizes are closed after the 8 receipts of the first amendment. The adapter must be one of the two training runs in evals2/runs.json.",
+   "evaluate_v2.py": "A command to register the second training run; the choice takes no folders any more; nothing is written before it is checked."
+  }
  }
 ]

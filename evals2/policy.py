@@ -34,9 +34,10 @@ def readers(adapter: str | Path | None, engine: str) -> dict[str, dict]:
 def measured_with(which: str) -> dict[str, dict]:
     """The readers behind a frozen plan."""
     plan = protocol.read(world.plan_path(which))
-    plain = {"revision": MODEL_REVISION, "engine": world.ENGINE}
+    stock = plan if which == "stock" else protocol.read(world.plan_path("stock"))      # part 2 names part 1, where the second reader comes from
+    plain = {"revision": stock["model_revision"], "engine": stock["engine"]}
     if which == "stock":
-        return {"first": {"revision": plan["model_revision"], "engine": plan["engine"]}, "second": plain}
+        return {"first": plain, "second": plain}
     return {"first": {k: plan["version2"]["adapter"][k] for k in ("revision", "engine", "sha256", "config_sha256")}, "second": plain}
 
 

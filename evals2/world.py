@@ -35,11 +35,13 @@ CACHE2 = Path(os.environ.get("PAKKA_CACHE2", config.ROOT / "cache2"))
 RESULTS2 = config.ROOT / "results_v2"
 ADAPTER, NO_ADAPTER = HERE / "adapter.json", HERE / "no_adapter.json"
 RULES = HERE / "rules.json"
+RUNS = HERE / "runs.json"                            # the training runs that count, in the order of the rule
 LISTED = config.ROOT / "tune" / "adapters.json"      # both hashes of every adapter that counts
 TIER = "V2"
 SIZES = {"gst": {"fit": 150, "calibrate": 400, "test": 252}, "cord": json.loads((PUBLIC2 / "cord.json").read_text(encoding="utf-8"))["sizes"]}
 FOLDERS = {"fit": "gst", "calibrate": "gst2", "test": "gst2_test"}         # under $PAKKA_DATA2 (~/data): where the images of each split are
 SPLITS = {"calibrate2": "calibrate", "test2": "test"}                      # what their author calls them
+RECEIPTS_AMENDED = "b6114c15fc9c079f59ee0d0bb2d027b75c4f2d25845037f7a27ed57deb195e4e"     # the one amendment that changed a split: 212 calibrate receipts. No other may
 ENGINE = "transformers-cuda/fp16"
 ADAPTED = frozenset({READ_A, *(crop_question(f) for f in FIELD_WORDS)})     # the same set as tune.engine.ADAPTED, which needs torch to import
 SAME_ON_BOTH = ("cord",)                             # sets without an adapted version
@@ -64,15 +66,26 @@ def amendments_path(world: str) -> Path:
     return HERE / f"amendments_{world}.json"
 
 
+def candidates() -> list[dict]:
+    """The training runs of runs.json, in its order, as far as they have ended: name, hashes of both files and what follows from them."""
+    out = []
+    for r in json.loads(RUNS.read_text(encoding="utf-8"))["runs"]:
+        if r["sha256"] and r["config_sha256"]:
+            out.append({"name": r["name"], "sha256": r["sha256"], "config_sha256": r["config_sha256"], "revision": f"{MODEL_REVISION}+{r['name']}-{r['sha256'][:12]}",
+                        "engine": f"transformers-cuda+{r['name']}/fp16", "steps": r["steps"]})
+    listed = json.loads(LISTED.read_text(encoding="utf-8"))
+    if bad := [a["name"] for a in out if listed.get(a["name"]) != {"adapter_model.safetensors": a["sha256"], "adapter_config.json": a["config_sha256"]}]:
+        raise IntegrityError(f"{', '.join(bad)}: weights and configuration are not those written down in {config.show(LISTED)}")
+    return out
+
+
 def adapter() -> dict:
-    """{"name", "sha256", "config_sha256", "revision", "engine"}, written by `evaluate_v2.py --adapter FOLDER`. Both hashes are those of tune/adapters.json."""
+    """One of the runs of runs.json, as `evaluate_v2.py --adapter` or `--choose` wrote it down."""
     if not ADAPTER.exists():
         raise IntegrityError(f"{config.show(ADAPTER)} is missing: there is no adapter yet (python evaluate_v2.py --adapter FOLDER)")
     a = json.loads(ADAPTER.read_text(encoding="utf-8"))
-    if a["revision"] != f"{MODEL_REVISION}+{a['name']}-{a['sha256'][:12]}":
-        raise IntegrityError(f"{config.show(ADAPTER)}: the revision does not follow from the name and the hash of the adapter")
-    if json.loads(LISTED.read_text(encoding="utf-8")).get(a["name"]) != {"adapter_model.safetensors": a["sha256"], "adapter_config.json": a.get("config_sha256")}:
-        raise IntegrityError(f"{config.show(ADAPTER)}: weights and configuration are not those written down for {a['name']} in {config.show(LISTED)}")
+    if a not in candidates():
+        raise IntegrityError(f"{config.show(ADAPTER)} is not one of the runs in {config.show(RUNS)}, both files and the number of steps included")
     return a
 
 
@@ -210,20 +223,41 @@ def _splits(names) -> dict[str, str]:
     return out
 
 
+def entry_hash(a: dict) -> str:
+    return protocol._sha(protocol._canonical(a))
+
+
+def ledger() -> str | None:
+    """Hash of the amendments to part 1. The last decision holds it; after that they are closed. The adapted plan has none: it is the last decision itself."""
+    if amendments_path("adapted").exists():
+        raise IntegrityError(f"{config.show(amendments_path('adapted'))} may not exist: part 2 is never amended")
+    path = amendments_path("stock")
+    return truth._file_hash(path) if path.exists() else None
+
+
 def amended(plan: dict) -> dict:
-    """The plan with what evals2/amend.py recorded beside the code: splits, settings, rules, scoring. Each change names the old and the new value; anything else still stops."""
+    """The plan with the changes that evals2/amend.py recorded. Each entry is checked again when it is read: it may change the code in evals2/world.py, the rules and
+    the scoring code, it must start from the value that held before it, and only the one known entry changed a split."""
     plan = deepcopy(plan)
     for a in protocol.amendments(plan["sha256"]):
-        for part, changes in a.get("also", {}).items():
+        also = a.get("also", {})
+        allowed = {"scoring", "version2"} | ({"splits", "settings"} if entry_hash(a) == RECEIPTS_AMENDED else set())
+        if set(a["files"]) - {"evals2/world.py"} or set(also) - allowed or set(also.get("version2", {})) - {"rules"}:
+            raise IntegrityError(f"{config.show(config.AMENDED)}: the entry of {a['at']} changes something that is not amended")
+        for part, changes in (("code", a["files"]), *also.items()):
             where = plan["version2"] if part == "version2" else plan["version2"]["scoring"] if part == "scoring" else plan[part]
             for k, (old, new) in changes.items():
-                if where.get(k) == old:
-                    where[k] = new
+                if where.get(k) != old:
+                    raise IntegrityError(f"{config.show(config.AMENDED)}: the entry of {a['at']} does not start from the {k} that held before it")
+                where[k] = new
     return plan
 
 
 def _check(plan: dict, tier: str) -> list[str]:
-    return _was["check"](amended(plan) if "version2" in plan else plan, tier)
+    if "version2" not in plan:
+        return _was["check"](plan, tier)
+    now = amended(plan)                                      # its code is version 1's business (`protocol.amended`), which reads the same entries
+    return _was["check"](now | {"code": plan["code"]}, tier)
 
 
 def _code() -> dict[str, str]:

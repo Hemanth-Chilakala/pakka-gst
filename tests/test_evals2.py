@@ -12,7 +12,9 @@ from pakka.reader.keys import MODEL_REVISION, Request, cache_key
 V1 = {r: config.ROOT / "bench/public/manifests" / f"cord_{r}.jsonl" for r in ("fit", "calibrate", "test")}
 SHA = "ab" * 32
 CONFIG = "cd" * 32
-MINE = {"name": "x", "sha256": SHA, "config_sha256": CONFIG, "revision": f"{MODEL_REVISION}+x-{SHA[:12]}", "engine": "transformers-cuda+x/fp16"}
+MINE = {"name": "x", "sha256": SHA, "config_sha256": CONFIG, "revision": f"{MODEL_REVISION}+x-{SHA[:12]}", "engine": "transformers-cuda+x/fp16", "steps": 5}
+RUN = {k: MINE[k] for k in ("name", "steps", "sha256", "config_sha256")}
+SECOND = {"name": "y", "steps": 7, "sha256": None, "config_sha256": None}
 
 
 @pytest.fixture
@@ -26,8 +28,9 @@ def world(tmp_path, monkeypatch):
     from evals2 import world as w
 
     (tmp_path / "adapter.json").write_text(json.dumps(MINE))
+    (tmp_path / "runs.json").write_text(json.dumps({"runs": [RUN, SECOND]}))
     (tmp_path / "listed.json").write_text(json.dumps({"x": {"adapter_model.safetensors": SHA, "adapter_config.json": CONFIG}}))
-    for name, value in {"CACHE2": tmp_path / "cache2", "HERE": tmp_path, "ADAPTER": tmp_path / "adapter.json", "NO_ADAPTER": tmp_path / "no.json", "LISTED": tmp_path / "listed.json"}.items():
+    for name, value in {"CACHE2": tmp_path / "cache2", "HERE": tmp_path, "ADAPTER": tmp_path / "adapter.json", "NO_ADAPTER": tmp_path / "no.json", "LISTED": tmp_path / "listed.json", "RUNS": tmp_path / "runs.json"}.items():
         monkeypatch.setattr(w, name, value)
     w.enter("stock")
     yield w
@@ -145,8 +148,22 @@ def test_the_configuration_belongs_to_the_adapter(world, tmp_path):
             steps.fold([home], tmp_path / "jobs")
     assert not world.cache_folder("adapted").exists()
     world.ADAPTER.write_text(json.dumps(MINE | {"config_sha256": "ef" * 32}))
+    with pytest.raises(IntegrityError, match="not one of the runs"):
+        world.adapter()
+    world.ADAPTER.write_text(json.dumps(MINE))
+    world.LISTED.write_text(json.dumps({"x": {"adapter_model.safetensors": SHA, "adapter_config.json": "ef" * 32}}))
     with pytest.raises(IntegrityError, match="written down"):
         world.adapter()
+
+
+def test_a_fold_of_nothing_is_no_success(world, tmp_path):
+    from evals2 import steps
+
+    empty = session(tmp_path / "empty", [])
+    for inputs in ([tmp_path / "missing"], [empty], [], [session(tmp_path / "good", [rec(READ_B)]), tmp_path / "missing"]):
+        with pytest.raises(IntegrityError, match="no answers"):
+            steps.fold(inputs, tmp_path / "jobs")
+    assert not world.cache_folder("stock").exists()
 
 
 def test_original_patram_has_one_home(world):
@@ -216,28 +233,82 @@ def test_the_bills_are_the_sealed_ones(world, tmp_path, monkeypatch):
             protocol.splits(["gst"])
 
 
-def test_part_1_changes_only_by_amendment(world, monkeypatch):
-    """Rules, scoring code, splits and sizes: a difference stops, unless amendments_stock.json names the old and the new value."""
+def ledger_world(world, monkeypatch, **was):
+    """A part 1 that differs from now in the rules, in a scoring file and in 212 receipts, and the entry that accounts for it."""
     from evals2 import plan
 
     v2 = plan.fixed("stock")
-    monkeypatch.setattr(protocol, "committed", lambda *a: None)
-    monkeypatch.setitem(world._was, "check", lambda p, tier: p["splits"] == {"cord/calibrate": "212"} or pytest.fail("the splits are not the amended ones"))
-    path, part2 = world.plan_path("stock"), world.plan_path("adapted")
-    path.write_text(json.dumps({"splits": {"cord/calibrate": "220"}, "settings": {}, "version2": v2 | {"rules": "old", "scoring": v2["scoring"] | {"evals2/score.py": "old"}}}), encoding="utf-8")
-    entry = lambda old: [{"plan": truth._file_hash(path), "at": "", "why": "", "pages": 1, "files": {}, "also": {
-        "version2": {"rules": ["old", v2["rules"]]}, "scoring": {"evals2/score.py": [old, v2["scoring"]["evals2/score.py"]]}, "splits": {"cord/calibrate": ["220", "212"]}}}]
-    world.amendments_path("stock").write_text(json.dumps(entry("another")))
-    with pytest.raises(IntegrityError, match="scoring"):
-        plan.check(path, "stock")
-    world.amendments_path("stock").write_text(json.dumps(entry("old")))
+    monkeypatch.setattr(protocol, "committed", lambda *a: None), monkeypatch.setitem(world._was, "check", lambda p, tier: p["splits"] == {"cord/calibrate": "212"} or 1 / 0)
+    path = world.plan_path("stock")
+    path.write_text(json.dumps({"code": {}, "splits": {"cord/calibrate": "220"}, "settings": {}, "version2": v2 | {"rules": "old", "scoring": v2["scoring"] | {"evals2/score.py": "old"}}}), encoding="utf-8")
+    entry = {"plan": truth._file_hash(path), "at": "", "why": "", "pages": 1, "files": {}, "also": {
+        "version2": {"rules": ["old", v2["rules"]]}, "scoring": {"evals2/score.py": ["old", v2["scoring"]["evals2/score.py"]]}, "splits": {"cord/calibrate": ["220", "212"]}}}
+
+    def write(*entries, name="stock"):
+        world.amendments_path(name).write_text(json.dumps(entries))
+        if entries:
+            monkeypatch.setattr(world, "RECEIPTS_AMENDED", world.entry_hash(entry))
+
+    return path, entry, write
+
+
+def test_part_1_changes_only_by_amendment(world, monkeypatch):
+    """Rules, scoring code and the 212 receipts: a difference stops, unless the entry starts from the old value and gives the new one."""
+    from evals2 import plan
+
+    path, entry, write = ledger_world(world, monkeypatch)
+    write(entry)
     plan.check(path, "stock")
-    monkeypatch.setitem(world._was, "check", lambda *a: [])
-    part2.write_text(json.dumps({"version2": plan.fixed("adapted")}), encoding="utf-8")
-    assert plan.decided() == ["stock", "adapted"]
-    monkeypatch.setattr(world, "sealed", lambda: {})
-    with pytest.raises(IntegrityError, match="sealed"):
+    monkeypatch.setattr(world, "RULES", world.HERE / "rules.json")          # now the rules differ from what the entry says
+    world.RULES.write_text("{}")
+    with pytest.raises(IntegrityError, match="rules"):
         plan.check(path, "stock")
+
+
+def test_a_ledger_is_checked_when_it_is_read(world, monkeypatch):
+    from evals2 import plan
+
+    path, entry, write = ledger_world(world, monkeypatch)
+    more = lambda files=None, **also: {**entry, "files": files or {}, "also": also}
+    for bad, words in ((more(splits={"cord/calibrate": ["212", "9"]}), "not amended"), (more(settings={"sizes": [None, 1]}), "not amended"), (more(version2={"sealed": [None, 1]}), "not amended"),
+                       (more(files={"evals/judge.py": [None, "x"]}), "not amended"), (more(scoring={"evals2/score.py": ["another", "x"]}), "does not start")):
+        write(entry, bad)
+        with pytest.raises(IntegrityError, match=words):
+            plan.check(path, "stock")
+    changed = json.loads(json.dumps(entry))
+    changed["also"]["splits"]["cord/calibrate"][1] = "211"                   # the known entry with another split
+    world.amendments_path("stock").write_text(json.dumps([changed]))
+    with pytest.raises(IntegrityError, match="not amended"):
+        plan.check(path, "stock")
+
+
+def test_the_last_decision_closes_the_ledger(world, monkeypatch):
+    """Part 2 and no_adapter.json hold the hash of the amendments. A word changed in a reason is enough to stop."""
+    from evals2 import plan
+
+    path, entry, write = ledger_world(world, monkeypatch)
+    write(entry)
+    part2 = world.plan_path("adapted")
+    world.enter("adapted")
+    decision = {"why": "x", "part1": truth._file_hash(path), "scoring": plan.scoring(), "amendments": world.ledger()}
+    final = {"code": {}, "splits": {"cord/calibrate": "212"}, "settings": {}, "version2": plan.fixed("adapted")}
+    for file, body, expected in ((part2, final, ["stock", "adapted"]), (world.NO_ADAPTER, decision, ["stock"])):
+        write(entry)
+        file.write_text(json.dumps(body))
+        assert plan.decided() == expected
+        monkeypatch.setattr(world, "entry_hash", lambda a: world.RECEIPTS_AMENDED)      # even an entry that passes every other check
+        write({**entry, "why": "another reason"})
+        with pytest.raises(IntegrityError, match="amendments"):
+            plan.decided()
+        file.unlink()
+    write(entry)
+    part2.write_text(json.dumps(final)), world.NO_ADAPTER.write_text(json.dumps(decision))
+    with pytest.raises(IntegrityError, match="both there"):
+        plan.decided()
+    world.NO_ADAPTER.unlink()
+    write(name="adapted")
+    with pytest.raises(IntegrityError, match="may not exist"):
+        plan.decided()
 
 
 def test_an_amendment_needs_a_reason_for_each_change_and_comes_in_time(world, monkeypatch, tmp_path):
@@ -250,6 +321,10 @@ def test_an_amendment_needs_a_reason_for_each_change_and_comes_in_time(world, mo
     for reasons in ({}, {"version2 rules": " "}, {"version2 rules": "a", "evals2/score.py": "b"}):
         with pytest.raises(IntegrityError, match="a reason is needed"):
             amend.amend("why", reasons)
+    monkeypatch.setitem(world._was, "splits", lambda names: {"cord/calibrate": "new"})
+    with pytest.raises(IntegrityError, match="another experiment"):          # splits and sizes are closed
+        amend.amend("why", {"version2 rules": "a", "splits cord/calibrate": "b"})
+    monkeypatch.setitem(world._was, "splits", lambda names: {})
     write(version1={})
     with pytest.raises(IntegrityError, match="another experiment"):
         amend.amend("why", {"version2 version1": "a"})
@@ -305,12 +380,82 @@ def test_which_training_run(world, monkeypatch):
     assert plan.better_run(first, ok)["second_replaces_first"]
     for k, v in (("right", 1492), ("invented", 9), ("clean_right", 164)):
         assert not plan.better_run(first, ok | {k: [v, first[k][1]]})["second_replaces_first"]
-    runs = [MINE | {"name": n, "revision": n, "step": 5, "of": 5} for n in "ab"]
-    monkeypatch.setattr(plan, "counted", lambda run: run | {"fit": {"a": first, "b": ok}[run["name"]]})
-    assert plan.choose(runs)["chosen"] == "b" and plan.choose(runs[:1], "it stopped")["chosen"] == "a"
-    for bad in ((runs[:1], ""), (runs, "why"), ([runs[0], runs[0]], ""), ([runs[0], runs[1] | {"step": 4}], "")):
+
+
+def test_the_candidates_come_from_the_list(world, monkeypatch, tmp_path):
+    """Run 1, then run 2, both with both hashes and the planned number of steps. Never run 2 alone, never another order, and nothing is written on a refusal."""
+    import hashlib
+
+    import evaluate_v2 as cli
+    from evals2 import plan
+
+    def folder(name, steps, step=None):
+        f = tmp_path / name
+        f.mkdir(exist_ok=True)
+        (f / "adapter_model.safetensors").write_bytes(name.encode()), (f / "adapter_config.json").write_text("{}")
+        (f / "training.json").write_text(json.dumps({"step": step or steps, "of": steps}))
+        return f
+
+    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    x, y, z = folder("x", 5), folder("y", 7), folder("z", 7)
+    world.RUNS.write_text(json.dumps({"runs": [cli.hashes(x), SECOND]}))
+    listed = {f.name: {n: sha(f / n) for n in ("adapter_model.safetensors", "adapter_config.json")} for f in (x, y, z)}
+    world.LISTED.write_text(json.dumps({"x": listed["x"]})), world.ADAPTER.unlink()
+    for bad in (lambda: cli.adapter(y), lambda: cli.adapter(z), lambda: cli.register(y), lambda: cli.register(z), lambda: cli.register(folder("x", 5, 4))):
         with pytest.raises(IntegrityError):
-            plan.choose(*bad)
+            bad()
+    assert not world.ADAPTER.exists() and json.loads(world.RUNS.read_text())["runs"][1] == SECOND
+    folder("x", 5), world.LISTED.write_text(json.dumps(listed))
+    assert [r["name"] for r in json.loads((config.ROOT / "evals2/runs.json").read_text(encoding="utf-8"))["runs"]] == list(plan.RUN_ORDER)
+    monkeypatch.setattr(plan, "RUN_ORDER", ("x", "y"))
+    monkeypatch.setattr(plan, "counted", lambda run: run | {"fit": {"right": [{"x": 90, "y": 92}[run["name"]], 100], "invented": [0, 9], "clean_right": [9, 9]}})
+    with pytest.raises(IntegrityError, match="not registered"):
+        cli.choose("")
+    assert not world.ADAPTER.exists() and not (tmp_path / plan.CHOICE).exists()
+    cli.choose("it did not end in time")
+    assert world.adapter()["name"] == "x"
+    cli.register(y), cli.register(y)
+    with pytest.raises(IntegrityError, match="both"):
+        cli.choose("I prefer the first one")
+    cli.choose("")
+    assert world.adapter()["name"] == "y" and [r["name"] for r in plan.choose()["runs"]] == ["x", "y"]
+    first, second = json.loads(world.RUNS.read_text())["runs"]
+    for order in ([second, first], [second], [first | {"sha256": None}, second], [first, second, second]):
+        world.RUNS.write_text(json.dumps({"runs": order}))
+        with pytest.raises(IntegrityError):
+            cli.choose("" if len(order) > 1 else "why")
+    world.RUNS.write_text(json.dumps({"runs": [first, second]})), (y / "adapter_model.safetensors").write_bytes(b"other")
+    world.LISTED.write_text(json.dumps(listed | {"y": listed["y"] | {"adapter_model.safetensors": sha(y / "adapter_model.safetensors")}}))
+    with pytest.raises(IntegrityError, match="registered with other files"):
+        cli.register(y)
+
+
+def test_first_reads_are_judged_as_in_the_evidence(world, monkeypatch, tmp_path):
+    """A cut-off answer or one that is no whole JSON object is a failed page, even if a value could be rescued from it. An answer of another engine stops."""
+    from evals2 import plan
+    from pakka.pipeline import TOPK
+    from pakka.prompts import READ_A_TOKENS
+    from pakka.reader.cache import write_shard
+    from pakka.types import Token
+
+    field = {"present": True, "legible": True, "valid": True, "printed": "7", "norm": "7"}
+    pages = [truth.Page(str(i), str(i), "fit", "clean", {"total": field, "cgst": field | {"present": False}}) for i in range(4)]
+    monkeypatch.setattr(truth, "load", lambda *a: pages)
+    evidence.write(world.cache_folder("stock") / "evidence/gst.jsonl.gz", [{"doc_id": p.doc_id, "images": [p.doc_id * 64]} for p in pages])
+    good, cut_off = '{"total": "7", "cgst": "7"}', '{"total": "7", "cgst": "7"'
+
+    def shard(texts, why=None, be="transformers-cuda+x"):
+        def one(i, t):
+            r = Request([str(i) * 64], READ_A, READ_A_TOKENS, TOPK, MINE["revision"])
+            return dumps(encode(r, [Token(t, -.1, [(t, -.1)], 1)], 1, .1, be, "fp16", why if i == 3 else None) | {"ad": [SHA, CONFIG]})
+        write_shard(world.cache_folder("adapted") / "x-fp16.jsonl.gz", [one(i, t) for i, t in enumerate(texts)])
+        return plan.counted(MINE)["fit"]
+
+    assert shard([good] * 4) == {"right": [4, 4], "invented": [4, 4], "clean_right": [4, 4]}
+    three = {"right": [3, 4], "invented": [3, 4], "clean_right": [3, 4]}
+    assert shard([good] * 3 + [cut_off]) == three and shard([good] * 4, why="loop") == three
+    with pytest.raises(IntegrityError, match="another model or engine"):
+        shard([good] * 4, be="bogus")
 
 
 def test_receipts_no_version_has_opened(world):
@@ -346,8 +491,33 @@ def test_the_second_target_uses_its_own_frozen_thresholds(world):
     assert entry["target"] == .01 and entry["weights"] == first["weights"]
     out = score.at_second_target(system, f["fit"], f["calibrate"], f["test"], entry)
     assert out.policy.target == .01 and (out.certified or "not certified" in out.note)
-    with pytest.raises(IntegrityError, match="second target"):
-        score.at_second_target(system, f["fit"], f["calibrate"], f["test"], first | {"target": .01})
+    for bad in (first | {"target": .01}, first):             # a complete entry of the 2% target is refused as well
+        with pytest.raises(IntegrityError, match="the rules say 1%" if bad is first else "second target"):
+            score.at_second_target(system, f["fit"], f["calibrate"], f["test"], bad)
+
+
+def test_the_second_target_keeps_the_weights(world):
+    from evals2 import score
+
+    entry = lambda w: {"target": .01, "weights": [w]}
+    world.plan_path("adapted").write_text(json.dumps({"version2": {"second_target": {"stock": {"ours": entry(1.5)}}}}))
+    ready = {"version": {"gate": "signal", "other": "proof", "config": {}}, "systems": {"ours": entry(1.0)}}
+    with pytest.raises(IntegrityError, match="other weights"):
+        score.second_side("stock", {}, ready, None)
+
+
+def test_the_report_names_the_readers_and_runs_that_ran(world, monkeypatch):
+    from evals2 import score
+
+    text = lambda e, r: f"Before. All model answers come from one engine, {e}, and one model revision, {r[:10]}. After."
+    for which, engine, revision in (("stock", world.ENGINE, MODEL_REVISION), ("adapted", f"{world.ENGINE} and {MINE['engine']}", MINE["revision"])):
+        out = score.checked(which, {"engine": engine, "model_revision": revision}, text(engine, revision))
+        assert "one engine" not in out and "one model revision" not in out and ("adapter x" in out) == (which == "adapted") and "Read B): original Patram" in out
+    with pytest.raises(IntegrityError):
+        score.checked("stock", {"engine": "a", "model_revision": "b"}, "other words")
+    run = lambda n: {"name": n, "fit": {"right": [9, 10], "invented": [0, 1]}}
+    say = lambda **c: monkeypatch.setattr(score.protocol, "read", lambda p: {"version2": {"choice": c}}) or score.run_choice()
+    assert "rule for the second" not in say(runs=[run("x")], chosen="x", only_run="it stopped") and "Second run: y" in say(runs=[run("x"), run("y")], chosen="y")
 
 
 def test_the_report_states_two_facts_and_no_verdict(world):
@@ -367,23 +537,64 @@ def test_the_report_states_two_facts_and_no_verdict(world):
     assert "better" not in json.dumps(json.loads(world.RULES.read_text(encoding="utf-8"))["wording"])
 
 
-def test_stored_results_are_replaced_only_by_the_same_run(world, tmp_path):
+def test_stored_results_are_only_compared(world, tmp_path):
+    """The first run gets the name in one step. After that nothing changes a stored file: not other inputs, not another byte, not one file more or less."""
     from evals2 import score
 
     out = tmp_path / "results"
 
-    def go(now, text="a"):
-        tmp = score.fresh(out)
-        (tmp / "stock").mkdir(), (tmp / "stock/gst.md").write_text(text), (tmp / "main_run.json").write_text(json.dumps({"inputs": now}))
-        return score.publish(tmp, out, "main_run.json", now)
+    def go(now, text="a", more=None, record="main_run.json", home=out):
+        tmp = score.fresh(home)
+        (tmp / "stock").mkdir(), (tmp / "stock/gst.md").write_text(text), (tmp / record).write_text(json.dumps({"inputs": now}))
+        if more:
+            (tmp / more).write_text("more")
+        return score.publish(tmp, home, record, now)
 
-    assert "first time" in go({"samples": 2000}) and "every file came out the same" in go({"samples": 2000})
-    with pytest.raises(IntegrityError, match="samples"):
-        go({"samples": 300}, "b")
-    assert (out / "stock/gst.md").read_text() == "a" and "stock/gst.md" in go({"samples": 2000}, "b")
+    now, all_ = {"samples": 2000}, lambda: {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    assert "first time" in go(now)
+    first = all_()
+    assert "file by file" in go(now)
+    for args, words in (({"now": {"samples": 300}}, "samples"), ({"now": now, "text": "b"}, "gst.md"), ({"now": now, "more": "extra.md"}, "extra.md")):
+        with pytest.raises(IntegrityError, match=words):
+            go(**args)
+        assert all_() == first
+    photos = {"record": "photos_run.json", "home": out / "photos"}
+    assert "first time" in go(now, **photos) and "file by file" in go(now) and "file by file" in go(now, **photos)
+    with pytest.raises(IntegrityError, match="gst.md"):
+        go(now, "b", **photos)
     (out / "main_run.json").unlink()
     with pytest.raises(IntegrityError, match="finished run"):
-        go({"samples": 2000})
+        go(now)
+
+
+def test_the_first_scoring_is_the_official_one(world, monkeypatch, tmp_path):
+    from evals2 import plan, score
+
+    official = tmp_path / "results_v2"
+    monkeypatch.setattr(world, "RESULTS2", official), monkeypatch.setattr(plan, "decided", lambda: 1 / 0)
+    with pytest.raises(ZeroDivisionError):                   # made-up data, with its plan elsewhere: any folder
+        score.main_run(tmp_path / "x", 300, 1)
+    monkeypatch.setattr(world, "HERE", config.ROOT / "evals2")
+    for run in (score.main_run, score.photo_run):
+        with pytest.raises(IntegrityError, match="first scoring"):
+            run(tmp_path / "x", 2000, 1)
+        with pytest.raises(ZeroDivisionError):
+            run(official, 2000, 1)
+    official.mkdir(), (official / "main_run.json").write_text("{}")
+    with pytest.raises(ZeroDivisionError):
+        score.main_run(tmp_path / "x", 300, 1)
+
+
+def test_the_photos_come_after_the_main_results(world, monkeypatch, tmp_path):
+    from evals2 import plan, score, seed
+
+    monkeypatch.setattr("sys.argv", ["seed", "--cache", str(tmp_path / "cache"), "--photos"]), monkeypatch.setattr(world, "RESULTS2", tmp_path / "none")
+    monkeypatch.setattr(seed, "Cache", lambda *a: pytest.fail("the answers of version 1 were opened"))
+    with pytest.raises(IntegrityError):
+        seed.main()                                          # no decision
+    monkeypatch.setattr(plan, "decided", lambda: ["stock"]), monkeypatch.setattr(score, "last_plan", lambda worlds: {"sha256": "x"})
+    with pytest.raises(IntegrityError, match="main results come first"):
+        seed.main()
 
 
 def test_a_run_that_fails_leaves_nothing(world, tmp_path, monkeypatch):
@@ -398,7 +609,7 @@ def test_a_run_that_fails_leaves_nothing(world, tmp_path, monkeypatch):
     monkeypatch.setattr(plan, "decided", lambda: ["stock", "adapted"]), monkeypatch.setattr(score, "one_world", half)
     with pytest.raises(IntegrityError, match="something is missing"):
         score.main_run(tmp_path / "results", 2000, 1)
-    assert not [p for p in tmp_path.iterdir() if p.name.startswith("results")]
+    assert not [p for p in tmp_path.iterdir() if "results" in p.name]
 
 
 def test_the_official_folder_takes_2000_samples(world, monkeypatch, capsys):
@@ -436,6 +647,7 @@ def test_a_policy_is_certified_for_its_two_readers_only(world, tmp_path):
     (results / name).parent.mkdir(parents=True)
     (results / name).write_bytes((config.ROOT / "results/policies/gst_ours.json").read_bytes())
     plan_file.write_text(json.dumps({"version2": {"adapter": MINE}}))
+    world.plan_path("stock").write_text(json.dumps({"model_revision": MODEL_REVISION, "engine": world.ENGINE}))
     record = lambda sha: (results / "main_run.json").write_text(json.dumps({"files": {name: sha}, "inputs": {"plans": {"adapted": truth._file_hash(plan_file)}}}))
     record(hashlib.sha256((results / name).read_bytes()).hexdigest())
     folder = tmp_path / "x"

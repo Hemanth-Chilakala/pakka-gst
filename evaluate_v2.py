@@ -7,8 +7,9 @@ Before that, in this order. Every step refuses if the one before it is not commi
 
     python evaluate_v2.py --freeze-plan stock      part 1, from fit: rules, comparisons, everything about original Patram. No adapter needed
     python evaluate_v2.py --freeze cord            the receipt test
-    python evaluate_v2.py --adapter FOLDER         write down name and hashes of an adapter, so that its fit answers can be collected
-    python evaluate_v2.py --choose RUN1 [RUN2]     the final checkpoints of the training runs (folders): counts on fit, and the rule for the second run. With one: --only-run "WHY"
+    python evaluate_v2.py --register FOLDER        the second training run has ended: its hashes go into evals2/runs.json
+    python evaluate_v2.py --adapter FOLDER         work with this run, so that its fit answers can be collected
+    python evaluate_v2.py --choose                 count both runs on fit and apply the rule for the second one. Without a second run: --choose --only-run "WHY"
     python evaluate_v2.py --freeze-plan adapted    part 2, from fit: go or no-go, then weights and thresholds of version 2
     python evaluate_v2.py --no-adapter "WHY"       instead of the two steps above, if the adapter fails the rule or comes too late
     python evaluate_v2.py --freeze gst             the test bills, which stay closed until here
@@ -33,27 +34,53 @@ from evals import config, truth
 from evals2 import plan, score, world
 
 
-def described(folder: Path) -> dict:
-    sha, made = hashlib.sha256((folder / "adapter_model.safetensors").read_bytes()).hexdigest(), json.loads((folder / "training.json").read_text(encoding="utf-8"))
-    return {"name": folder.name, "sha256": sha, "config_sha256": hashlib.sha256((folder / "adapter_config.json").read_bytes()).hexdigest(),
-            "revision": f"{world.MODEL_REVISION}+{folder.name}-{sha[:12]}", "engine": f"transformers-cuda+{folder.name}/fp16", "step": made["step"], "of": made["of"]}
+def hashes(folder: Path) -> dict:
+    """Of the final checkpoint of a run; another one is refused."""
+    made = json.loads((folder / "training.json").read_text(encoding="utf-8"))
+    if not made.get("step") or made["step"] != made.get("of"):
+        raise truth.IntegrityError(f"{folder.name}: not the final checkpoint of its run. Only that one counts")
+    sha, config_sha = (hashlib.sha256((folder / f).read_bytes()).hexdigest() for f in ("adapter_model.safetensors", "adapter_config.json"))
+    return {"name": folder.name, "steps": made["of"], "sha256": sha, "config_sha256": config_sha}
 
 
-def adapter(body: dict) -> str:
-    if world.plan_path("adapted").exists():
-        raise truth.IntegrityError("part 2 of the plan is frozen; the adapter can no longer change")
-    world.ADAPTER.write_text(json.dumps(body, indent=1) + "\n", encoding="utf-8", newline="\n")
-    world.adapter()
-    return f"{config.show(world.ADAPTER)}: {body['revision']}"
+def open_choice() -> None:
+    if world.plan_path("adapted").exists() or world.NO_ADAPTER.exists():
+        raise truth.IntegrityError("the last decision is made; the adapter can no longer change")
 
 
-def choose(folders: list[Path], why_one: str) -> str:
-    runs = [described(f) for f in folders]
-    if world.plan_path("adapted").exists():
-        raise truth.IntegrityError("part 2 of the plan is frozen; the adapter can no longer change")
-    found = plan.choose(runs, why_one)
+def register(folder: Path) -> str:
+    """Fill in the hashes of a run that has ended. Its name and number of steps were written down before, and a run that has its hashes keeps them."""
+    open_choice()
+    body, now = json.loads(world.RUNS.read_text(encoding="utf-8")), hashes(folder)
+    run = next((r for r in body["runs"] if r["name"] == now["name"] and r["steps"] == now["steps"]), None)
+    if run is None or run["sha256"] and run != now:
+        raise truth.IntegrityError(f"{folder.name}, {now['steps']} steps: not a run of {config.show(world.RUNS)}, or registered with other files")
+    if json.loads(world.LISTED.read_text(encoding="utf-8")).get(folder.name) != {"adapter_model.safetensors": now["sha256"], "adapter_config.json": now["config_sha256"]}:
+        raise truth.IntegrityError(f"{folder.name}: {config.show(world.LISTED)} does not hold these two files yet")
+    run |= now
+    world.RUNS.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    return f"{config.show(world.RUNS)}: {folder.name}, {now['sha256'][:12]}. Commit it."
+
+
+def use(run: dict) -> str:
+    world.ADAPTER.write_text(json.dumps(run, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return f"{config.show(world.ADAPTER)}: {run['revision']}"
+
+
+def adapter(folder: Path) -> str:
+    open_choice()
+    now = hashes(folder)
+    run = next((r for r in world.candidates() if all(r[k] == now[k] for k in now)), None)
+    if run is None:
+        raise truth.IntegrityError(f"{folder.name} is not a registered run (python evaluate_v2.py --register FOLDER)")
+    return use(run)
+
+
+def choose(why_one: str) -> str:
+    open_choice()
+    found = plan.choose(why_one)
     (world.HERE / plan.CHOICE).write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    return json.dumps(found, indent=1) + "\n" + adapter(next(x for x in runs if x["name"] == found["chosen"])) + f"\nCommit it together with {config.show(world.HERE / plan.CHOICE)}."
+    return json.dumps(found, indent=1) + "\n" + use(next(x for x in world.candidates() if x["name"] == found["chosen"])) + f"\nCommit it together with {config.show(world.HERE / plan.CHOICE)}."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,7 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--freeze-plan", choices=["stock", "adapted"])
     ap.add_argument("--freeze", choices=["cord", "gst"])
     ap.add_argument("--adapter", type=Path, metavar="FOLDER")
-    ap.add_argument("--choose", type=Path, nargs="+", metavar="RUN")
+    ap.add_argument("--register", type=Path, metavar="FOLDER")
+    ap.add_argument("--choose", action="store_true")
     ap.add_argument("--only-run", default="", metavar="WHY")
     ap.add_argument("--no-adapter", metavar="WHY")
     ap.add_argument("--samples", type=int, default=config.SAMPLES)
@@ -79,9 +107,11 @@ def main(argv: list[str] | None = None) -> int:
         elif a.freeze:
             print(plan.freeze_test(a.freeze))
         elif a.adapter:
-            print(adapter(described(a.adapter)))
+            print(adapter(a.adapter))
+        elif a.register:
+            print(register(a.register))
         elif a.choose:
-            print(choose(a.choose, a.only_run))
+            print(choose(a.only_run))
         elif a.no_adapter:
             print(plan.no_adapter(a.no_adapter))
         else:

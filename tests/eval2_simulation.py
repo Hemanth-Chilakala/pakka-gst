@@ -27,7 +27,7 @@ def main(root: Path, words: Path | None) -> int:
     import eval_fake
     import evaluate_v2
     from evals import collect
-    from evals2 import amend, steps, world
+    from evals2 import amend, plan, steps, world
     from pakka.reader import JobQueue
     from pakka.reader.batch import settle
     from pakka.reader.cache import dumps
@@ -45,7 +45,7 @@ def main(root: Path, words: Path | None) -> int:
     sha = world.truth._file_hash(bills / "fit.jsonl")
     (bills / "sealed.json").write_text(json.dumps({r: {"sha256": sha} for r in ("fit", "calibrate", "test")}))
     shutil.copy(world.RULES, root / "rules.json")
-    world.RULES, world.LISTED = root / "rules.json", root / "listed.json"
+    world.RULES, world.LISTED, world.RUNS = root / "rules.json", root / "listed.json", root / "runs.json"
     world.BILLS, world.SEALED, world.HERE, world.ADAPTER, world.NO_ADAPTER = bills, bills / "sealed.json", root, root / "adapter.json", root / "no_adapter.json"
     (root / "crops").mkdir()
     if words:
@@ -81,7 +81,7 @@ def main(root: Path, words: Path | None) -> int:
             answered.update(r.key for r in waiting)
             seen = {p.name: p.read_text() for p in (root / "crops").iterdir()}
             known = pages | {k: pages[v[1:]] for k, v in seen.items() if v[0] == "="}, {k: v for k, v in seen.items() if v[0] != "="}
-            stock, adapted = eval_fake.FitOnlyModel(*known, slip=6), eval_fake.FitOnlyModel(*known, slip=20 if which == "adapted" and world.adapter()["name"] == "sim-b" else 40)
+            stock, adapted = eval_fake.FitOnlyModel(*known, slip=6), eval_fake.FitOnlyModel(*known, slip=60 if which == "adapted" and world.adapter()["name"] == "sim-b" else 12)
             with open(root / "answers.jsonl", "w", encoding="utf-8") as f:
                 for r in waiting:
                     mine = r.revision != world.MODEL_REVISION
@@ -131,15 +131,21 @@ def main(root: Path, words: Path | None) -> int:
         (f / "adapter_model.safetensors").write_bytes(f.name.encode()), (f / "adapter_config.json").write_text("{}"), (f / "training.json").write_text('{"step": 9, "of": 9}')
     sha = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
     world.LISTED.write_text(json.dumps({f.name: {n: sha(f / n) for n in ("adapter_model.safetensors", "adapter_config.json")} for f in runs}))
-    assert ask("--adapter", str(runs[1])) == 0
-    answer("adapted", "fit", "gst", only_once=True)          # the first read of the second run is enough to count it
-    folder = runs[0]
-    assert ask("--adapter", str(folder)) == 0
+    plan.RUN_ORDER = ("sim-a", "sim-b")
+    planned = lambda f: {"name": f.name, "steps": 9, "sha256": None, "config_sha256": None}
+    world.RUNS.write_text(json.dumps({"runs": [evaluate_v2.hashes(runs[0]), planned(runs[1])]}))
+    assert ask("--adapter", str(runs[1])) == 1, "a run that is not registered was taken"
+    assert ask("--adapter", str(runs[0])) == 0
     assert refused("adapted", "collect", "--roles", "calibrate"), "the adapter read calibrate before part 2"
     answer("adapted", "fit", "gst")
     assert ask("--freeze-plan", "adapted") == 1, "part 2 without the choice between the runs"
-    assert ask("--choose", *map(str, runs)) == 0 and world.adapter()["name"] == "sim-a"
-    assert ask("--freeze-plan", "adapted") == 0 and ask("--adapter", str(folder)) == 1 and ask("--no-adapter", "x") == 1
+    assert ask("--choose") == 1, "the first run alone needs a reason"
+    assert ask("--register", str(runs[1])) == 0 and ask("--adapter", str(runs[1])) == 0
+    answer("adapted", "fit", "gst", only_once=True)          # the first read is enough to count the second run
+    assert ask("--choose") == 0 and world.adapter()["name"] == "sim-b"
+    assert ask("--freeze-plan", "adapted") == 1, "part 2 on the evidence of the other run"
+    answer("adapted", "fit", "gst")                          # the winner still needs its closer looks
+    assert ask("--freeze-plan", "adapted") == 0 and ask("--adapter", str(runs[0])) == 1 and ask("--no-adapter", "x") == 1
     assert ask("--freeze", "gst") == 0
     answer("stock", "test", "gst")
     answer("adapted", "calibrate test", "gst")
@@ -147,7 +153,7 @@ def main(root: Path, words: Path | None) -> int:
     assert ask(*out) == 0
     say("scored")
     text = (root / "results/results.md").read_text(encoding="utf-8")
-    assert "When only 1% may be wrong" in text and "Changes to the plan" in text and "a simulation" in text and "better" not in text
+    assert "When only 1% may be wrong" in text and "Changes to the plan" in text and "a simulation" in text and "better" not in text and "one model revision" not in text
     files = lambda: {p.relative_to(root): p.read_bytes() for p in (root / "results").rglob("*") if p.is_file()}
     first = files()
     assert ask(*out) == 0 and files() == first, "a second run gives other results"
@@ -156,6 +162,11 @@ def main(root: Path, words: Path | None) -> int:
     answer("adapted", "test", "photo")
     assert ask("--photos", *out) == 0 and {k: v for k, v in files().items() if k.parts[1] != "photos"} == first
     say("photos scored")
+    ledger = world.amendments_path("stock")                  # after part 2 the amendments are closed
+    kept = ledger.read_text(encoding="utf-8")
+    ledger.write_text(kept.replace("a simulation", "another reason"), encoding="utf-8")
+    assert ask(*out) == 1, "an amendment changed after part 2"
+    ledger.write_text(kept, encoding="utf-8")
     world.plan_path("adapted").rename(root / "part2")        # the other end: no adapter
     assert ask("--no-adapter", "a simulation") == 0 and ask("--out", str(root / "without")) == 0
     text = (root / "without/results.md").read_text(encoding="utf-8")
