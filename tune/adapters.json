@@ -2,5 +2,9 @@
  "pakka-v2a-s615": {
   "adapter_model.safetensors": "85f03ca039cb7cc3360e611585529138b56642edc55f564e2692e254bf40ba2a",
   "adapter_config.json": "d9a161d93ad301c1e77069af01ac1ba7183239ce5bae81a68c2e401b559e89b4"
+ },
+ "pakka-v2b-s802": {
+  "adapter_model.safetensors": "0ed27b4cb56662131175593754e2f02764f401a9cac0f4298cbe4f5eb4595d74",
+  "adapter_config.json": "d9a161d93ad301c1e77069af01ac1ba7183239ce5bae81a68c2e401b559e89b4"
  }
 }
