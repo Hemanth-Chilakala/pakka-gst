@@ -117,6 +117,16 @@ class Pages(torch.utils.data.Dataset):
         return [data.join([data.encode(self.processor, e) for e in g]) for g in groups]
 
 
+def hold_back(pages: list[dict], n: int, seed: int) -> tuple[list[dict], list[dict]]:
+    """Held back to watch the loss, and the rest. Whole bills are held back, not single versions of one. Same seed, same pages (tune/mix.py relies on it)."""
+    pages = list(pages)
+    random.Random(seed).shuffle(pages)
+    bills = sorted({p["base_id"] for p in pages})
+    random.Random(seed + 1).shuffle(bills)
+    back = set(bills[:n])
+    return [p for p in pages if p["base_id"] in back][:n], [p for p in pages if p["base_id"] not in back]
+
+
 def packs(group: list[dict], limit: int = 3400) -> list[list[dict]]:
     """Pages alone, crops together up to `limit` tokens."""
     out, box, used = [[x] for x in group if x["kind"] == "read_a"], [], 0
@@ -149,6 +159,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-connector", action="store_true")
     ap.add_argument("--vision-from", type=int, help="also train the vision layers from this one on")
     ap.add_argument("--held-out", type=int, default=40, help="pages kept back to watch the loss")
+    ap.add_argument("--watch", nargs="+", type=Path, help="manifests of pages to watch the loss on, instead of --held-out; none may be in --manifest")
+    ap.add_argument("--init", help="go on from this adapter instead of a new one")
     ap.add_argument("--every", type=int, default=150, help="steps between checks and checkpoints")
     ap.add_argument("--overfit", type=int, help="use only this many pages, for training and for the check")
     ap.add_argument("--hours", type=float, default=2.8, help="save and stop after this long")
@@ -157,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=20261224)
     a = ap.parse_args(argv)
 
-    from peft import LoraConfig, get_peft_model
+    from peft import LoraConfig, PeftModel, get_peft_model
     from transformers import AutoModelForImageTextToText, AutoProcessor
 
     began = time.time()
@@ -167,29 +179,34 @@ def main(argv: list[str] | None = None) -> int:
     processor = AutoProcessor.from_pretrained(a.model, trust_remote_code=True)
     model = AutoModelForImageTextToText.from_pretrained(a.model, trust_remote_code=True, dtype=torch.bfloat16, attn_implementation="sdpa", device_map=a.device)
     layers = len(model.model.vision_tower.layers)
-    peft = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=0.0, bias="none",
-                                            target_modules=targets(not a.no_connector, a.vision_from, layers)))
+    if a.init:                                                  # go on from this adapter, with its own modules and rank
+        peft = PeftModel.from_pretrained(model, a.init, is_trainable=True)
+    else:
+        peft = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=0.0, bias="none",
+                                                target_modules=targets(not a.no_connector, a.vision_from, layers)))
     model.model.language_model.gradient_checkpointing_enable({"use_reentrant": False})
     model.train()
     trained = [p for p in model.parameters() if p.requires_grad]
     visual = torch.tensor(processor.visual_token_ids)
 
     pages = data.rows(a.manifest)
-    random.Random(a.seed).shuffle(pages)
-    if a.overfit:
-        pages = held = pages[:a.overfit]
-    else:                                                       # whole bills are held back, not single versions of one
-        bills = sorted({p["base_id"] for p in pages})
-        random.Random(a.seed + 1).shuffle(bills)
-        back = set(bills[:a.held_out])
-        held, pages = [p for p in pages if p["base_id"] in back][:a.held_out], [p for p in pages if p["base_id"] not in back]
+    if a.watch:
+        held = {f.stem: data.rows(f) for f in a.watch}
+        assert not {p["id"] for v in held.values() for p in v} & {p["id"] for p in pages}
+    elif a.overfit:
+        random.Random(a.seed).shuffle(pages)
+        pages = pages[:a.overfit]
+        held = {"": pages}
+    else:
+        back, pages = hold_back(pages, a.held_out, a.seed)
+        held = {"": back}
     total = a.steps or round(a.epochs * len(pages) / a.batch)
     order = [e * len(pages) + i for e in range(math.ceil(total * a.batch / len(pages)))
              for i in random.Random(f"{a.seed}/{e}").sample(range(len(pages)), len(pages))][:total * a.batch]
     keep = lambda b: b
     train = torch.utils.data.DataLoader(Pages(processor, a.data, pages, a.crops, a.asks, a.seed), a.batch, sampler=order, num_workers=a.workers, collate_fn=keep,
                                         prefetch_factor=3 if a.workers else None)
-    watch = [[x for x in Pages(processor, a.data, held, 1, a.asks, 7)[i]] for i in range(len(held))]
+    watch = {k: [x for x in Pages(processor, a.data, v, 1, a.asks, 7)] for k, v in held.items()}
     opt = torch.optim.AdamW(trained, lr=a.lr, betas=(0.9, 0.95), weight_decay=0.0)
     warm = max(1, round(a.warmup * total))
     plan = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warm) * (0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * min(1, s / total)))))
@@ -203,11 +220,11 @@ def main(argv: list[str] | None = None) -> int:
 
     @torch.no_grad()
     def check(step: int) -> None:
-        got = {"read_a": [0.0, 0, 0], "crop": [0.0, 0, 0]}
-        for group in watch:
+        got = {(k + " " + kind).strip(): [0.0, 0, 0] for k in watch for kind in ("read_a", "crop")}
+        for k, group in ((k, g) for k, v in watch.items() for g in v):
             for pack in packs(group):
                 for x, (l, n, r) in zip(pack, losses(model, pack, visual, a.vision_from)):
-                    g = got[x["kind"]]
+                    g = got[(k + " " + x["kind"]).strip()]
                     g[0], g[1], g[2] = g[0] + float(l), g[1] + n, g[2] + r
         note(step=step, held_out={k: {"loss": round(v[0] / max(1, v[1]), 4), "tokens_right": round(v[2] / max(1, v[1]), 4)} for k, v in got.items()})
 
@@ -217,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         (folder / "training.json").write_text(json.dumps({**{k: str(v) for k, v in vars(a).items()}, "step": step, "of": total, "pages": len(pages)}, indent=1))
         (folder / "COMPLETE").touch()
 
-    note(pages=len(pages), held_out=len(held), steps=total, trained_parameters=sum(p.numel() for p in trained), start_seconds=round(time.time() - began, 1))
+    note(pages=len(pages), held_out=sum(map(len, held.values())), steps=total, trained_parameters=sum(p.numel() for p in trained), start_seconds=round(time.time() - began, 1))
     check(0)
     t0, tokens, sums, feed, waited = time.time(), 0, [0.0, 0, 0], iter(train), 0.0
     for step in range(1, total + 1):

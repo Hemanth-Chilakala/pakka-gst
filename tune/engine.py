@@ -30,6 +30,7 @@ from pakka.reader.local import LocalEngine
 from pakka.reader.run import drive, todo
 from pakka.types import Generation, MissingGeneration
 
+LISTED = Path(__file__).with_name("adapters.json")
 ADAPTED = frozenset({READ_A, *(crop_question(f) for f in FIELD_WORDS)})
 
 
@@ -44,6 +45,17 @@ def sha256(path: Path) -> str:
 def revision_of(folder: str | Path) -> str:
     folder = Path(folder)
     return f"{MODEL_REVISION}+{folder.name}-{sha256(folder / 'adapter_model.safetensors')[:12]}"
+
+
+def verified(folder: str | Path) -> dict[str, str]:
+    """Hashes of both files that decide what an adapter does. The revision names the weights only; a changed rank or alpha in the config would give other
+    answers under the same name. So an adapter that is listed in tune/adapters.json (all that count) must have exactly the files written there."""
+    folder = Path(folder)
+    got = {f: sha256(folder / f) for f in ("adapter_model.safetensors", "adapter_config.json")}
+    listed = json.loads(LISTED.read_text(encoding="utf-8")).get(folder.name)
+    if listed is not None and listed != got:
+        raise ValueError(f"{folder.name} is not the adapter written down in tune/adapters.json: {got}")
+    return {"adapter": folder.name, "revision": revision_of(folder), "listed": listed is not None, **got}
 
 
 class Lora:
@@ -82,8 +94,9 @@ class Lora:
 class AdapterEngine(LocalEngine):
     def __init__(self, model_dir: str | Path, adapters: Sequence[str | Path], **engine_args):
         super().__init__(model_dir, **engine_args)
-        self.plain, self.adapters = self.name, {}
+        self.plain, self.adapters, self.files = self.name, {}, []
         for folder in adapters:
+            self.files.append(verified(folder))
             lora = Lora(self.model, folder)
             self.adapters[revision_of(folder)] = (Path(folder).name, lora)
             if self.first.type == "cuda":
@@ -149,7 +162,10 @@ def main(argv: list[str] | None = None) -> int:
     requests = todo(jobs, a.out)
     print(f"{len(requests)} requests to answer", flush=True)
     if requests:
+        a.out.mkdir(parents=True, exist_ok=True)
         engine = AdapterEngine(a.model, a.adapter, device=a.device, dtype=a.dtype, batch=a.batch)
+        with open(a.out / "runs.jsonl", "a", encoding="utf-8") as f:                  # which files answered
+            f.write(json.dumps({"requests": len(requests), "adapters": engine.files}) + "\n")
         print(json.dumps(drive(engine, jobs, requests, a.out / "answers.jsonl", a.hours)), flush=True)
     return 0
 

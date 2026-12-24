@@ -2,7 +2,7 @@
 
     python -m tune.kaggle_run images --jobs QUEUE [QUEUE ...]                once: the page and crop images as a private dataset
     python -m tune.kaggle_run start --adapter FOLDER ... [--crops fit_aims.jsonl --base CACHE] [--check 8] [--hours 1.2]
-    python -m tune.kaggle_run start --adapter FOLDER --jobs QUEUE --hours 4    any queue: its requests with their own images, both models mixed
+    python -m tune.kaggle_run start --adapter FOLDER --jobs QUEUE --done CACHE ... --hours 4    any queue: what no CACHE has, both models mixed
     python -m tune.kaggle_run fetch --home FOLDER                              waits and brings the answers home
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from pakka.reader.jobs import JobQueue
 from pakka.reader.kaggle import ASSETS, FINISHED, ROOT, cli, quota, username, wait_for
 from pakka.reader.keys import MODEL_REVISION, Request
 
-from .engine import revision_of
+from .engine import revision_of, verified
 
 IMAGES, KERNEL, STATE = "pakka-tune-images", "pakka-tune", Path("~/work/T/kaggle.json").expanduser()
 
@@ -42,6 +42,7 @@ def main() -> None:
     ap.add_argument("--shas", type=Path, default=Path("~/work/T/fit_shas.json").expanduser())
     ap.add_argument("--crops", type=Path)
     ap.add_argument("--base", type=Path)
+    ap.add_argument("--done", nargs="+", default=[], type=Path, help="caches with answers: what is in one of them is not asked again")
     ap.add_argument("--check", type=int, default=0, help="also this many Read A of the original model, to compare with the stored ones")
     ap.add_argument("--hours", type=float, default=1.2)
     ap.add_argument("--home", type=Path)
@@ -66,6 +67,7 @@ def main() -> None:
             if foreign := {r.revision for r in requests} - known:
                 raise SystemExit(f"requests for models that are not attached: {foreign}")
             base = Cache(a.base) if a.crops else None
+            files = [verified(folder) for folder in a.adapter]
             for folder in a.adapter:
                 shutil.copytree(folder, box / "adapters" / folder.name)
                 if jobs:
@@ -75,6 +77,11 @@ def main() -> None:
                 if a.crops:
                     for rec in (base.record(json.loads(x)["key"]) for x in a.crops.read_text().splitlines()):
                         requests.append(Request(rec["im"], rec["p"], rec["n"], rec["tk"], rev))
+            have = [Cache(d) for d in a.done]                  # a queue keeps its answered requests
+            asked, requests = len(requests), [r for r in requests if not any(r.key in c for c in have)]
+            print(f"{asked} requests, {asked - len(requests)} of them answered already", flush=True)
+            if not requests:
+                raise SystemExit("nothing to ask")
             for r in requests:
                 (box / "requests" / f"{r.key}.json").write_text(json.dumps(r.to_json(), ensure_ascii=False), encoding="utf-8")
             for part in ("pakka", "tune"):
@@ -96,7 +103,7 @@ def main() -> None:
             print(out.strip()[-300:], flush=True)
             if "error" in out.lower():
                 raise SystemExit(1)
-        STATE.write_text(json.dumps({"run": run, "requests": len(requests), "hours": a.hours, "adapters": [str(x) for x in a.adapter]}))
+        STATE.write_text(json.dumps({"run": run, "requests": len(requests), "hours": a.hours, "adapters": files}))
         print("started", run, len(requests), "requests", flush=True)
     else:
         user = username()

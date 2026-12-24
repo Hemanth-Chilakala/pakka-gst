@@ -114,6 +114,48 @@ def test_gradients_and_saved_adapter(processor, examples, tmp_path, vision_from)
         assert float(train.losses(base, x, visual, None)[0][0]) == before            # on, with scale 0
 
 
+def test_going_on_from_an_adapter(processor, examples, tmp_path):
+    """`--init`: the first loss is the saved adapter's, the same parts are trained, and they are float32."""
+    x, visual = examples[1:2], torch.tensor(processor.visual_token_ids)
+    first = tiny()
+    wrapped = peft.get_peft_model(first, peft.LoraConfig(r=4, lora_alpha=8, target_modules=train.targets(True, None, 10)))
+    with torch.no_grad():
+        for n, p in first.named_parameters():
+            if "lora_B" in n:
+                p.normal_(0, 0.05)
+        want = float(train.losses(first, x, visual, None)[0][0])
+        plain = float(train.losses(tiny(), x, visual, None)[0][0])
+    wrapped.save_pretrained(tmp_path / "ad")
+    again = tiny()
+    peft.PeftModel.from_pretrained(again, tmp_path / "ad", is_trainable=True)
+    loss = train.losses(again, x, visual, None)[0][0]
+    assert float(loss) == pytest.approx(want, rel=1e-5) and abs(want - plain) > 1e-3
+    loss.backward()
+    names = lambda m: {n for n, p in m.named_parameters() if p.requires_grad}
+    assert names(again) == names(first) and all(p.dtype == torch.float32 for p in again.parameters() if p.requires_grad)
+    assert any(p.grad is not None and p.grad.abs().sum() for n, p in again.named_parameters() if "lora_A" in n)
+
+
+def test_the_mix_keeps_watched_pages_out(tmp_path):
+    from tune import mix
+    for name in ("old", "new"):
+        (tmp_path / name / "images").mkdir(parents=True)
+        rows = [{"id": f"{name}{i}", "base_id": f"{name}-{i // 2}", "image": f"images/{name}{i}.jpg", "tags": ["swapped_parties"] * (i % 10 == 9)} for i in range(60)]
+        for r in rows:
+            (tmp_path / name / r["image"]).write_bytes(r["id"].encode())
+        (tmp_path / name / "m.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    mix.main(["--old", str(tmp_path / "old"), "m.jsonl", "--new", str(tmp_path / "new"), "m.jsonl", "--old-pages", "20", "--held-out", "5", "--out", str(tmp_path / "out")])
+    got = {f: data.rows(tmp_path / "out/manifests" / f"{f}.jsonl") for f in ("train", "old", "new")}
+    was, _ = train.hold_back(data.rows(tmp_path / "old/m.jsonl"), 5, 20261224)
+    assert [r["id"] for r in got["old"]] == [r["id"] for r in was] and len(got["new"]) == 5
+    watched = {r["base_id"] for k in ("old", "new") for r in got[k]}
+    assert not watched & {r["base_id"] for r in got["train"]} and sum(r["id"].startswith("old") for r in got["train"]) == 20
+    assert {r["id"] for r in got["train"] if r["id"].startswith("old") and r["tags"]} == {f"old{i}" for i in range(9, 60, 10)} - {r["id"] for r in got["old"]}
+    for rows in got.values():
+        for r in rows:
+            assert (tmp_path / "out" / r["image"]).read_bytes() == r["id"].encode()
+
+
 def test_only_the_answer_counts(processor, examples):
     for x in examples:
         assert not any(x["weight"][: x["prompt"]]) and x["ids"][-1] == data.END and x["weight"][-1] == 1
@@ -127,6 +169,56 @@ def test_only_the_answer_counts(processor, examples):
     on = processor.tokenizer.decode([t for t, w in zip(x["ids"], x["weight"]) if w])
     assert "27ABCDE" not in on and '"buyer_gstin":' in on and '"total": null' in on
     assert "27ABCDE1234F1Z5" in processor.tokenizer.decode(x["ids"])
+
+
+def test_a_changed_config_is_noticed(tmp_path, monkeypatch):
+    folder = tmp_path / "x"
+    folder.mkdir()
+    (folder / "adapter_model.safetensors").write_bytes(b"weights")
+    (folder / "adapter_config.json").write_text('{"r": 4, "lora_alpha": 8}')
+    monkeypatch.setattr(engine, "LISTED", tmp_path / "adapters.json")
+    engine.LISTED.write_text("{}")
+    got = engine.verified(folder)
+    assert not got["listed"] and got["revision"] == engine.revision_of(folder)
+    engine.LISTED.write_text(json.dumps({"x": {k: v for k, v in got.items() if k.startswith("adapter_")}}))
+    assert engine.verified(folder)["listed"]
+    (folder / "adapter_config.json").write_text('{"r": 4, "lora_alpha": 16}')
+    assert engine.revision_of(folder) == got["revision"]
+    with pytest.raises(ValueError, match="not the adapter"):
+        engine.verified(folder)
+
+
+def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
+    import zipfile
+
+    from pakka.reader.cache import Cache
+    from pakka.reader.jobs import JobQueue
+    from pakka.reader.keys import Request
+    from tune import kaggle_run
+    jobs, sent = JobQueue(tmp_path / "jobs"), {}
+    asks = [Request.of([Image.new("RGB", (40, 40 + i))], "q", 8, 5) for i in range(5)]
+    for r in asks:
+        jobs.add(r)
+    for i, keys in enumerate((asks[:2], asks[2:3])):
+        (tmp_path / f"c{i}").mkdir()
+        (tmp_path / f"c{i}/answers.jsonl").write_text("".join(json.dumps({"k": r.key}) + "\n" for r in keys))
+    assert asks[0].key in Cache(tmp_path / "c0")
+    (tmp_path / "shas.json").write_text("{}")
+
+    def upload(slug, box):
+        with zipfile.ZipFile(box / "box.zip") as z, zipfile.ZipFile(box / "images.zip") as y:
+            sent.update(requests={Path(n).stem for n in z.namelist() if n.startswith("requests/") and n.endswith(".json")}, images=y.namelist())
+    monkeypatch.setattr(kaggle_run, "upload", upload)
+    monkeypatch.setattr(kaggle_run, "username", lambda: "u")
+    monkeypatch.setattr(kaggle_run, "quota", lambda: "")
+    monkeypatch.setattr(kaggle_run, "cli", lambda *a, **k: "ok")
+    monkeypatch.setattr(kaggle_run, "STATE", tmp_path / "state.json")
+    real = kaggle_run.tempfile.TemporaryDirectory
+    monkeypatch.setattr(kaggle_run.tempfile, "TemporaryDirectory", lambda dir=None: real(dir=tmp_path))
+    args = ["kaggle_run", "start", "--jobs", str(tmp_path / "jobs"), "--shas", str(tmp_path / "shas.json"), "--done", str(tmp_path / "c0"), str(tmp_path / "c1")]
+    monkeypatch.setattr("sys.argv", args)
+    kaggle_run.main()
+    assert sent["requests"] == {r.key for r in asks[3:]} and len(sent["images"]) == 2
 
 
 def test_the_cache_key_names_the_adapter(tmp_path):
