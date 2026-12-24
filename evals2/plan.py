@@ -1,7 +1,8 @@
 """The two parts of the plan, and the go or no-go rule. The protections are those of version 1 (evals/protocol.py): each part is made from fit only, once,
 from committed files, and holds hashes of the code, prompts, settings, splits, fit data and answers. Everything stops when one of them changes.
 
-Part 1 also fixes what no adapter can change: the rules (rules.json), the policy of version 1, and the hash of the test bills. Part 2 names part 1 and the adapter.
+Part 1 also fixes what no adapter can change: the rules (rules.json), the policy of version 1, and the hash of the test bills. Part 2 names part 1, the adapter,
+and which of the two training runs it comes from. What changed in between is in amendments_stock.json with its reason (amend.py), and nothing else may differ.
 """
 from __future__ import annotations
 
@@ -11,12 +12,18 @@ from pathlib import Path
 
 from evals import config, evidence, protocol, run, truth
 from evals.frame import build
+from evals.systems import OTHER, OURS, PRIMARY_BASELINE, TRUST, propose, wanted
 from evals.truth import IntegrityError
+from pakka.prompts import READ_A, READ_A_TOKENS
+from pakka.pipeline import TOPK
+from pakka.reader.cache import Cache
+from pakka.reader.keys import MODEL_REVISION, cache_key
 
 from . import world
 
 V1_POLICY = config.ROOT / "results" / "policies" / "gst_ours.json"
-SCORING = ("evals2/plan.py", "evals2/score.py", "evaluate_v2.py")      # part 1 records them too. A repair is possible until the last decision (part 2), and is reported
+SCORING = ("evals2/plan.py", "evals2/score.py", "evals2/amend.py", "evaluate_v2.py", "tune/fit.py")      # may change until part 2, with an amendment
+CHOICE = "choice.json"                               # in world.HERE: which training run, by the rule in rules.json ("second_run")
 SETS = {"stock": ["gst", "cord"], "adapted": ["gst"]}
 
 
@@ -57,6 +64,72 @@ def go(stock: dict, adapted: dict) -> dict:
     return {"stock": stock, "adapted": adapted, "gain_points": round(gain, 2), "clean_loss_points": round(loss, 2), "met": tests, "go": all(tests.values())}
 
 
+# ------------------------------------------------------------------------------------------------ which training run
+def first_reads(revision: str, home: Path) -> dict:
+    """The same three numbers from the stored Read A alone, so that a run can be counted before it has made any closer look. Before part 2, the numbers of
+    original Patram and of the chosen run must be those that `reading` finds in the evidence."""
+    from tune.fit import cells, counts
+
+    world.enter("stock")
+    pages, answers = truth.load("gst", world.TIER, ("fit",)), Cache(home)
+    docs = evidence.read(config.EVIDENCE / "gst.jsonl.gz")
+    seen = {p.doc_id: docs[p.doc_id]["turned"]["image"] if "turned" in docs[p.doc_id] else docs[p.doc_id]["images"][0] for p in pages}
+    keys = {i: cache_key([sha], READ_A, READ_A_TOKENS, TOPK, revision) for i, sha in seen.items()}
+    if missing := sum(k not in answers for k in keys.values()):
+        raise IntegrityError(f"{revision.split('+')[-1]}: {missing} of {len(keys)} fit pages have no answer yet")
+    got = cells(pages, lambda i: "".join(answers.record(keys[i])["t"]))
+    everything, clean_ = counts(got, got), counts(got, [(p.doc_id, n) for p in pages if p.condition == "clean" for n in p.fields])
+    return {"right": list(everything[:2]), "invented": list(everything[2:]), "clean_right": list(clean_[:2])}
+
+
+def better_run(first: dict, second: dict) -> dict:
+    """The rule for the second run, on the same fit pages: may it replace the first?"""
+    r, pct = rules()["second_run"], lambda x: 100 * x[0] / x[1]
+    if any(first[k][1] != second[k][1] for k in first):
+        raise IntegrityError("the two runs were not asked about the same values")
+    gain, loss = pct(second["right"]) - pct(first["right"]), pct(first["clean_right"]) - pct(second["clean_right"])
+    tests = {"gain": gain >= r["gain_points"] - 1e-9, "invented": second["invented"][0] <= r["invented_max"], "clean": loss <= r["clean_loss_points"] + 1e-9}
+    return {"gain_points": round(gain, 2), "clean_loss_points": round(loss, 2), "met": tests, "second_replaces_first": all(tests.values())}
+
+
+def counted(run: dict) -> dict:
+    """A run with its counts, from its own answers. `run`: as in adapter.json."""
+    path = world.cache_folder("adapted") / f"{run['name']}-fp16.jsonl.gz"
+    if not path.exists():
+        raise IntegrityError(f"{config.show(path)} is missing: fold the fit answers of {run['name']} first")
+    if bad := sum(json.loads(x).get("ad") != world.files_of(run) for x in Cache(path).lines.values()):
+        raise IntegrityError(f"{bad} answers in {config.show(path)} do not say that they were made with both files of {run['name']}")
+    return {**run, "fit": first_reads(run["revision"], path)}
+
+
+def choose(runs: list[dict], why_one: str = "") -> dict:
+    """One or both training runs, the first one first. Computed again when part 2 is made."""
+    if len(runs) not in (1, 2) or (len(runs) == 1) != bool(why_one.strip()) or len({x["revision"] for x in runs}) != len(runs):
+        raise IntegrityError("name the final checkpoints of both training runs, the first one first, or the only one and --only-run \"WHY\"")
+    if early := [x["name"] for x in runs if not x.get("step") or x["step"] != x.get("of")]:
+        raise IntegrityError(f"{', '.join(early)}: not the final checkpoint of its run. Only that one counts")
+    found = [counted(x) for x in runs]
+    verdict = better_run(found[0]["fit"], found[1]["fit"]) if len(found) == 2 else {"only_run": why_one.strip(), "second_replaces_first": False}
+    return {"runs": found, **verdict, "chosen": found[verdict["second_replaces_first"]]["name"]}
+
+
+def chosen(stock: dict, adapted: dict) -> dict:
+    """The committed choice, still true, and the adapter of this plan is the one it names."""
+    path = world.HERE / CHOICE
+    if not path.exists():
+        raise IntegrityError(f"{config.show(path)} is missing: python evaluate_v2.py --choose RUN1 [RUN2]")
+    was = json.loads(path.read_text(encoding="utf-8"))
+    now = choose([{k: v for k, v in x.items() if k != "fit"} for x in was["runs"]], was.get("only_run", ""))
+    mine = world.adapter()
+    if was != now or was["chosen"] != mine["name"] or not any(all(x[k] == mine[k] for k in mine) for x in was["runs"]):
+        raise IntegrityError(f"{config.show(path)} is not what the stored answers of the runs give now, or names another adapter than {config.show(world.ADAPTER)}")
+    alone = first_reads(MODEL_REVISION, world.cache_folder("stock")), next(x["fit"] for x in was["runs"] if x["name"] == mine["name"])
+    if alone != (stock, adapted):
+        raise IntegrityError("the counts from Read A alone are not those of the evidence")
+    return was
+
+
+# ------------------------------------------------------------------------------------------------ writing and checking
 def fit_frame(which: str, name: str = "gst"):
     """The fit pages of this world, while its evidence holds nothing else."""
     world.enter(which)
@@ -74,6 +147,16 @@ def stock_fit(part1: dict):
     return f
 
 
+def second_systems(pick: dict) -> list:
+    """The systems of the second target (rules.json, "second_target"), with the version that was chosen for the first."""
+    return [s for s in wanted(TRUST, False, run.gate_of(pick), run.other_gate(pick)) if s.name in (PRIMARY_BASELINE, OURS, *OTHER.values())]
+
+
+def second_target(f, pick: dict) -> dict[str, dict]:
+    """Weights and ordered thresholds for it, from fit."""
+    return {s.name: propose(s, run.as_chosen(f, pick), target=rules()["bills"]["second_target"]["target"]) for s in second_systems(pick)}
+
+
 def write(which: str, pool) -> str:
     world.enter(which)
     path = config.PLAN
@@ -85,7 +168,11 @@ def write(which: str, pool) -> str:
         world.enter(which)
     made_from, extra = protocol.commit(), fixed(which)
     if which == "adapted":
-        verdict = go(reading(stock_fit(part1)), reading(fit_frame("adapted")))
+        before = stock_fit(part1)
+        counts = reading(before), reading(fit_frame("adapted"))
+        extra["choice"] = chosen(*counts)
+        world.enter(which)
+        verdict = go(*counts)
         if not verdict["go"]:
             raise IntegrityError(f"NO-GO, by the rule fixed in part 1: {json.dumps(verdict)}\nWrite it down with: python evaluate_v2.py --no-adapter \"WHY\"")
         extra["go"] = verdict
@@ -94,7 +181,10 @@ def write(which: str, pool) -> str:
     if path.exists():
         raise IntegrityError(f"{config.show(path)} exists: a plan is frozen once")
     try:
-        plan = protocol.write(tmp, world.TIER, made_from, fits, run.plan(pool, fits)) | {"version2": extra}
+        plan = protocol.write(tmp, world.TIER, made_from, fits, run.plan(pool, fits))
+        if which == "adapted":
+            extra["second_target"] = {"stock": second_target(before, part1["sets"]["gst"]["version"]), "adapted": second_target(fits["gst"], plan["sets"]["gst"]["version"])}
+        plan |= {"version2": extra}
     finally:
         tmp.unlink(missing_ok=True)
     path.write_text(json.dumps(plan, indent=1, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
@@ -103,14 +193,13 @@ def write(which: str, pool) -> str:
 
 
 def check(path: Path, which: str) -> dict:
-    """The part is there, committed and still true, code and rules included."""
+    """The part is there, committed and still true, code and rules included. What was amended after part 1 counts as amended, with its reason."""
     world.enter(which)
     plan = protocol.read(path)
     protocol.committed(path, "Commit the plan first.")
     protocol.check(plan, world.TIER)
-    now, was = fixed(which), plan["version2"]
-    late = ("scoring",) if which == "stock" else ()       # the last decision holds the code that counts, see `decided`
-    if bad := [k for k in now if now[k] != was.get(k) and k not in late]:
+    now, was = fixed(which), world.amended(plan)["version2"]
+    if bad := [k for k in now if now[k] != was.get(k)]:
         raise IntegrityError(f"this is not what was frozen in {config.show(path)}. Different now: {', '.join(bad)}")
     return plan
 
@@ -138,10 +227,10 @@ def decided() -> list[str]:
     return ["stock", "adapted"]
 
 
-def repaired() -> list[str]:
-    """Scoring files that changed between part 1 and the last decision. Allowed, because nothing was scored in between, and always reported."""
-    was = protocol.read(world.plan_path("stock"))["version2"]["scoring"]
-    return [n for n, h in scoring().items() if was.get(n) != h]
+def amendments() -> list[dict]:
+    """What changed between part 1 and the last decision. Allowed, because nothing was scored in between, and always reported."""
+    world.enter("stock")
+    return protocol.amendments(protocol.read(world.plan_path("stock"))["sha256"])
 
 
 def freeze_test(name: str) -> str:

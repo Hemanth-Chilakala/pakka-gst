@@ -6,14 +6,15 @@
  "seed": "pakka-2026",
  "sizes": {
   "fit": 200,
-  "calibrate": 220,
+  "calibrate": 212,
   "test": 254
  },
  "notes": {
   "official_split": "train",
   "not_in_version_1": 300,
   "dropped_near_duplicates": 46,
-  "opened_calibrate_left_out": 80
+  "opened_calibrate_left_out": 80,
+  "calibrate_dropped_near_fit": 8
  },
  "test_sha256": "774c4d92cf94633cf4bcec173c6d486aee4ea64387b4670bc6c9fada8958e089"
 }

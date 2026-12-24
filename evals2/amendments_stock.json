@@ -1,0 +1,119 @@
+[
+ {
+  "plan": "8366e3e260b6ff1f863be962ee710b086335e42b64eb2b2fc3eb24fb4a068c03",
+  "at": "2026-12-24T06:40:41+00:00",
+  "why": "The review of the version 2 evaluation asked for these changes, and one descriptive table was added. All of it was made before part 2 and before any number was computed from a calibrate or test page. No signal, weight or threshold of part 1 changes.",
+  "pages": 816,
+  "files": {
+   "evals2/world.py": [
+    "f34ebf38a518d32773ab0ce29e7c8e2821ba090eafe02962efd51fbc4803ceb8",
+    "b65b953dacb55b5be07d1d5b57e671714787278b33bbd619fce0cbacc6caf72a"
+   ]
+  },
+  "also": {
+   "splits": {
+    "cord": [
+     "2dd8f53ea242f78eb99f32ac2062fc4f93865be87e58949cfd94a8f632760315",
+     "774d942813730b66bd9734b919ec6c2335caa67707a6a99038f05ea280998488"
+    ],
+    "cord/calibrate": [
+     "aee3683cedc5ad4f8eda023c1f5932f8970748bfbbecdd7ef4b3beeaafb55544",
+     "55c88429e23188eae706c8715195fad44cb65471dde75397bf95b595913fe2e7"
+    ]
+   },
+   "settings": {
+    "sizes": [
+     {
+      "gst": {
+       "fit": 150,
+       "calibrate": 400,
+       "test": 252
+      },
+      "challenge": {
+       "test": 40
+      },
+      "photo": {
+       "test": 32
+      },
+      "cord": {
+       "fit": 200,
+       "calibrate": 220,
+       "test": 254
+      },
+      "dude": {
+       "fit": 60,
+       "calibrate": 80,
+       "test": 120,
+       "per_doc": 2
+      }
+     },
+     {
+      "gst": {
+       "fit": 150,
+       "calibrate": 400,
+       "test": 252
+      },
+      "challenge": {
+       "test": 40
+      },
+      "photo": {
+       "test": 32
+      },
+      "cord": {
+       "fit": 200,
+       "calibrate": 212,
+       "test": 254
+      },
+      "dude": {
+       "fit": 60,
+       "calibrate": 80,
+       "test": 120,
+       "per_doc": 2
+      }
+     }
+    ]
+   },
+   "scoring": {
+    "evals2/amend.py": [
+     null,
+     "5a441ccfa22b472a6efe89add7a6e159588a5c9c08c58e70056478987f1deb6f"
+    ],
+    "evals2/plan.py": [
+     "b11625b35926767bfdc651bf66f2b5154c0d17d1a379475fc469bd4d82cfd440",
+     "64fc695a63aaef6e56742c8b3bb126321e5e71ef452e5b9cc3db202ba04559a4"
+    ],
+    "evals2/score.py": [
+     "5ae48871fa75da8c1b702d7950e7c5a7aac2b411a33d77bfdbe13c8d78da9544",
+     "2a08cc3bb784dbe02e2ba04254218251b77fb2a56678ff11e15ae9fdca464b07"
+    ],
+    "evaluate_v2.py": [
+     "7c94c859a502fa66c1ab4e35cc0937d4a4edfe97c0d5a5d3e188a19d9765e5ff",
+     "21ed3cf08850ed938ef9c7576299250539113f671b66afec8a38d20059d24bb7"
+    ],
+    "tune/fit.py": [
+     null,
+     "b068ef1f8bd5db00cb933d5d2be23ec8824d3aa539e92d267fea3c587e9c04a2"
+    ]
+   },
+   "version2": {
+    "rules": [
+     "8fc23a85c8eef3c4fd39aa199b6fe3a41f0ce060002a32696065632e1f193820",
+     "1f7e1acb31c7c07af879fc98299aef2441d912ad9845415ae7308d3e8076b9f4"
+    ]
+   }
+  },
+  "reasons": {
+   "evals2/amend.py": "New: this record.",
+   "evals2/plan.py": "The choice between the two training runs is computed and goes into part 2; part 1 is compared with its amendments applied, scoring code included. Part 2 also holds the thresholds of the second target, from fit.",
+   "evals2/score.py": "The two facts instead of \"better\"; reports of one model are called descriptive and name both models; model calls per page; a run writes its files only when all are complete and never over results from other inputs; the changes to the plan are listed in the report. The comparison with token_rules on the adapted answers stands directly below the primary one, in the same form. The table at the second target.",
+   "evals2/world.py": "Every adapted answer must carry the hashes of the adapter's weights and of its configuration; an adapted cache may not hold another answer of original Patram than the stock cache; every split is built alone, so that a calibrate page cannot change the hash of the fit data; test pages are used only when their freeze is committed; amendments like this one are read.",
+   "evaluate_v2.py": "Commands for the choice between the training runs; the official folder takes 2,000 samples only.",
+   "settings sizes": "212 calibrate receipts instead of 220.",
+   "splits cord": "Sizes and notes of the receipts, see cord/calibrate.",
+   "splits cord/calibrate": "8 of the 220 calibrate receipts look like a fit receipt by the near-duplicate rule of version 1. They are left out, counted by fingerprints only, without a look at a receipt or an answer.",
+   "tune/fit.py": "Counts the first reads of a training run. Recorded because the choice depends on it.",
+   "version2 rules": "The word \"better\" is gone, because its rule would have let much more coverage hide more wrong accepts. The report states two facts, coverage and share of wrong accepts, each with its interval. The rule for the second training run (docs/notes/v2_plan.md) is written down here as well. The receipts left out of calibrate are described. A descriptive table at a second target of 1% wrong was added after the rehearsal on the fit pages; it says so itself."
+  },
+  "pages_left_out": 8
+ }
+]

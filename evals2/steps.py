@@ -26,11 +26,11 @@ from functools import partial
 from pathlib import Path
 
 from evals import collect, config, ocr, protocol, run, truth, tune
-from pakka.reader.cache import Cache, read_lines, record_key, shard_files, source, write_shard
+from pakka.reader.cache import Cache, dumps, read_lines, record_key, shard_files, source, write_shard
 from pakka.reader.jobs import JobQueue
 from pakka.reader.keys import MODEL_REVISION
 
-from . import world
+from . import plan, world
 
 
 def fill(names, roles, workers: int) -> None:
@@ -56,17 +56,37 @@ def prune(jobs: Path) -> int:
     return len(waiting) - len(done)
 
 
+def allowed(names, roles) -> None:
+    """Outside fit, part 1 with its rules must be as it was committed. Test bills, and the photos of them, are not touched before the plan is complete: part 2, or
+    the decision against the adapter. Every test set is frozen and committed."""
+    now = world.WORLD
+    if set(roles) - {"fit"}:
+        plan.decided() if "test" in roles and {"gst", "photo"} & set(names) else plan.check(world.plan_path("stock"), "stock")
+        world.enter(now)
+    for name in names if "test" in roles else ():
+        truth.check_frozen(name)
+
+
 def fold(inputs: list[Path], jobs: Path) -> None:
-    """Answers of two models may come home in one file. Each goes into the cache of its own model, and nothing else is let in. Then the queue `jobs` is pruned."""
+    """Answers of two models may come home in one file. Each goes into the cache of its own model, and nothing else is let in. Then the queue `jobs` is pruned.
+
+    The key of an adapted answer names the weights only. So `adapters.json`, which the session wrote beside its answers from the files it had loaded, must show
+    both hashes of our adapter, and every adapted answer is stored together with them ("ad")."""
     mine = world.adapter()
     places = {(MODEL_REVISION, world.ENGINE): world.cache_folder("stock") / "transformers-cuda-fp16.jsonl.gz",
               (mine["revision"], mine["engine"]): world.cache_folder("adapted") / f"{mine['name']}-fp16.jsonl.gz"}
     new: dict[Path, dict[str, str]] = {p: {} for p in places.values()}
     for path in (f for i in inputs for f in shard_files(i)):
+        beside = path.parent / "adapters.json"
+        loaded = json.loads(beside.read_text(encoding="utf-8")).get(mine["revision"], {}) if beside.exists() else {}
         for key, line in read_lines(path):
             rec = json.loads(line)
             if record_key(rec) != key or (where := places.get((rec["rev"], source(rec)))) is None:
                 raise truth.IntegrityError(f"{path.name}: answer {key[:12]} from {source(rec)}, revision {rec['rev']}, belongs to neither model or not to its key")
+            if rec["rev"] == mine["revision"]:
+                if [loaded.get("sha256"), loaded.get("config_sha256")] != world.files_of(mine):
+                    raise truth.IntegrityError(f"{beside.name} beside {path.name} does not show that the session loaded both files of {mine['name']} (weights and configuration)")
+                line = dumps(rec | {"ad": world.files_of(mine)})
             new[where].setdefault(key, line)
     for path, lines in new.items():
         old = dict(read_lines(path)) if path.exists() else {}
@@ -93,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.world == "adapted" and "cord" in a.only:
             raise truth.IntegrityError("receipts are read by original Patram only (rules.json)")
+        if a.step in ("ocr", "collect", "check"):
+            allowed(a.only, a.roles)
         if a.step == "ocr":
             fill(a.only, a.roles, a.workers)
         elif a.step == "fold":

@@ -3,7 +3,8 @@
     python -m bench.public2.cord            writes cord.json and cord_{fit,calibrate,test}.jsonl next to this file
 
     fit        the 200 fit receipts of version 1
-    calibrate  the calibrate receipts of version 1 that no version has read: tier M opened the first 80 of 300, so 220 are left
+    calibrate  the calibrate receipts of version 1 that no version has read: tier M opened the first 80 of 300, so 220 are left;
+               without those that look like a fit receipt, which leaves 212 (an amendment after part 1 of the plan, evals2/amendments_stock.json)
     test       every train receipt that is in no manifest of version 1, without those that look like a receipt of version 1 or like each other's twin
 
 The order and the near-duplicate rule are those of `bench.public.subsets`. No model output is looked at. CORD train is public, so Patram may have been
@@ -60,13 +61,16 @@ def main(root: Path = ROOT, workers: int = 3) -> None:
     left = sorted((d for i, d in docs.items() if i.startswith("cord-train-") and i not in used), key=lambda d: subsets.order("cord", d["doc_id"]))
     close = twins(left, known)
     new = [d for d in left if d["doc_id"] not in close]
-    unopened = [docs[d["doc_id"]] for d in sorted(old["calibrate"], key=lambda d: d["rank"])[OPENED:]]
-    roles = {"fit": [docs[d["doc_id"]] for d in sorted(old["fit"], key=lambda d: d["rank"])], "calibrate": unopened, "test": new}
+    fit, unopened = ([docs[d["doc_id"]] for d in sorted(old[r], key=lambda d: d["rank"])] for r in ("fit", "calibrate"))
+    unopened = unopened[OPENED:]
+    known_fit = np.array([d["fp"] for d in fit])
+    apart = [d for d in unopened if (known_fit != d["fp"]).sum(1).min() > subsets.NEAR]
+    roles = {"fit": fit, "calibrate": apart, "test": new}
     out = [d for r, ds in roles.items() for d in subsets.take([{k: d[k] for k in ("doc_id", "gold", "pages")} for d in ds], r, len(ds))]
     for r in subsets.ROLES:
         (HERE / f"cord_{r}.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in out if d["role"] == r), encoding="utf-8", newline="\n")
     man = {"dataset": "cord", "source": CORD["home"], "revision": CORD["revision"], "licence": CORD["licence"], "seed": subsets.SEED, "sizes": {r: len(ds) for r, ds in roles.items()},
-           "notes": {"official_split": "train", "not_in_version_1": len(left), "dropped_near_duplicates": len(close), "opened_calibrate_left_out": OPENED},
+           "notes": {"official_split": "train", "not_in_version_1": len(left), "dropped_near_duplicates": len(close), "opened_calibrate_left_out": OPENED, "calibrate_dropped_near_fit": len(unopened) - len(apart)},
            "test_sha256": subsets.frozen_hash(out)}
     (HERE / "cord.json").write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(man["sizes"], man["notes"], man["test_sha256"][:16])

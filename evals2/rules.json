@@ -7,6 +7,13 @@
   "clean_loss_points": 1.0,
   "rule": "The adapter is used only if (1) it reads at least 4 points more of the printed values right than original Patram on the same pages, (2) it does not give a value for a larger share of the fields that are not printed, and (3) on clean pages it loses at most 1 point. All three, computed by evals2/plan.py from the same stored answers as the plan."
  },
+ "second_run": {
+  "where": "fit bills only, first read (Read A) of the final checkpoint of each run, on the same pages",
+  "gain_points": 1.0,
+  "invented_max": 8,
+  "clean_loss_points": 1.0,
+  "rule": "As in docs/notes/v2_plan.md, written there before the second run started: it replaces the first only if it reads at least 1 point more of the printed values right, gives a value for no more than 8 of the 220 fields that are not printed, and loses at most 1 point on clean pages. Otherwise the first run is used. No third run. Computed by evals2/plan.py; hashes and counts of both runs go into part 2."
+ },
  "version_choice": "The rule of version 1, unchanged (docs/DATA.md, evals/systems.py choose_version), on the adapted fit pages: GATE or SIGNAL with KEEP first, then KEEP or ADOPT with that gate; the looser one only if it accepts at least 2 points more. The one chosen is Pakka version 2 and carries the headline. The other gate is shown beside it.",
  "thresholds": "The recipe of version 1, unchanged, for every system alike: weights and an ordered list of thresholds from fit, one test on calibrate. If none passes, the loosest candidate whose share of wrong accepts on calibrate is within 2%, marked \"empirical, not certified\".",
  "bills": {
@@ -23,21 +30,26 @@
   "primary": ["adapted_ours", "stock_token_rules"],
   "secondary": [["adapted_ours", "adapted_token_rules"], ["adapted_ours", "v1"], ["stock_ours", "v1"], ["v1", "stock_token_rules"]],
   "measure": "Coverage at the threshold frozen for 2% wrong: the difference with a paired 95% interval, 2000 bootstrap samples over source bills. Beside it, always, the difference in the share of wrong accepts, by the headline count and by the strict count. An interval that includes 0 is reported as \"not clearly different\". Every condition of the test pages is listed separately.",
+  "second_target": {
+   "target": 0.01,
+   "systems": ["stock_token_rules", "stock_ours", "adapted_token_rules", "adapted_ours", "adapted_other"],
+   "pairs": [["adapted_ours", "stock_token_rules"], ["adapted_ours", "adapted_token_rules"]],
+   "how": "The recipe of the 2% target with 1% in its place: an ordered list of thresholds from fit, fixed in part 2, one test on calibrate; if none passes, the loosest candidate within 1% on calibrate, marked \"empirical, not certified\". Weights are the same, and the version chosen for 2% is kept. Version 1 as published has one threshold and is not in this table. Without an adapter the table is left out.",
+   "added": "Added on 24 December 2026, after part 1 and after the rehearsal on the fit pages with the first training run. There the share of wrong values that Pakka accepted was far below 2% (4 of 1,348), so at 2% the vetoes limit it and not the threshold. The table answers what each system accepts when wrong values must be rarer. It is descriptive and decides nothing about the primary comparison."
+  },
   "one_primary": "There is one primary comparison. All others are descriptive."
  },
  "receipts": {
   "systems": "The systems of version 1's report on receipts, on original Patram only. The adapter was made for bills and is not tried on receipts, not even on fit.",
   "primary": ["ours", "token_rules"],
-  "certificate": "Not expected: with 220 calibrate receipts even a run without a single error cannot pass the 2% test at the coverage seen on fit. The thresholds will be empirical for every system.",
+  "certificate": "Not expected: with 212 calibrate receipts even a run without a single error cannot pass the 2% test at the coverage seen on fit. The thresholds will be empirical for every system.",
+  "near_duplicates": "8 of the 220 calibrate receipts look like a fit receipt (the fingerprint rule of version 1). They were left out after part 1 and before any number from calibrate was computed, so 212 are used.",
   "caveat": "All receipts come from the official CORD train split. Original Patram may have been trained on it. That holds for every system in the table alike, so it touches the levels more than the comparison."
  },
  "wording": {
   "for": "The primary comparison of the bills and that of the receipts, by the same rule. evals2/score.py writes the sentence. The other comparisons get the same words, marked descriptive.",
-  "better": "Only if the 95% interval of the coverage difference lies above 0 and the interval of the difference in wrong accepts (headline count) does not lie above 0.",
-  "accepts more, and lets more wrong values through": "If both intervals lie above 0.",
-  "accepts more; wrong accepts cannot be compared": "If the coverage interval lies above 0 and one side accepted nothing, or there are too few bills for an interval.",
-  "accepts less": "If the coverage interval lies below 0.",
-  "not clearly different": "If the coverage interval includes 0, or there is none.",
+  "two facts": "One sentence says both, each with its difference and 95% interval: the coverage is clearly higher, clearly lower or not clearly different, and the share of wrong values among the accepted is clearly lower, clearly higher or not clearly different. They are not added up into one verdict.",
+  "clearly": "Only if the interval of the difference does not include 0. Without an interval (one side accepted nothing, or too few bills): \"cannot be compared\".",
   "target": "Beside it, for both sides: the 2% target is met on the test pages if the share of wrong among accepted there (headline count) is not above 2%, otherwise not met. With the counts and the interval. If nothing was accepted, that is said instead."
  },
  "left_out": "Patram's own abstention and the run with the injection defence switched off are not run again. They are in the results of version 1.",

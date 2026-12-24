@@ -2,7 +2,8 @@
 
     python -m bench.public2.seal calibrate ~/data/gst2/manifests/calibrate2.jsonl ~/data/gst2/calibrate2.FROZEN      copy it, once its author has marked it as final
     python -m bench.public2.seal test ~/data/gst2_test/manifests/test2.jsonl ~/data/gst2_test/test2.FROZEN --hash-only   before the plan: only the hashes, nothing is copied
-    python -m bench.public2.seal test (the same paths)                                                              after part 2: copy it. It must have that hash
+    python -m bench.public2.seal test (the same paths)                                                              after part 2: copy it. It must have that hash.
+                                                                                                                    Refused as long as the plan is not complete and committed
 
 Nothing in a file is shown. sealed.json is part of the plan (evals2/plan.py).
 """
@@ -26,6 +27,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("mark", type=Path, help="the FROZEN file of the author, which holds the hash")
     ap.add_argument("--hash-only", action="store_true")
     a = ap.parse_args(argv)
+    if a.role == "test" and not a.hash_only:             # before the file is even opened
+        from evals import truth
+        from evals2 import plan
+
+        try:
+            plan.decided()
+        except truth.IntegrityError as e:
+            raise SystemExit(f"the test bills stay closed until the plan is complete and committed: {e}") from e
     data, path = a.manifest.read_bytes().replace(b"\r\n", b"\n"), HERE / "sealed.json"
     marked = set_hash([json.loads(x) for x in data.decode("utf-8").splitlines() if x.strip()])          # the authors mark this hash, or the one of the file
     sha, known = hashlib.sha256(data).hexdigest(), json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
