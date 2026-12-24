@@ -154,5 +154,23 @@
    "evals2/world.py": "Amendments are checked again when they are read: they may change this file, the rules and the scoring code, must start from the value that held before, and splits and sizes are closed after the 8 receipts of the first amendment. The adapter must be one of the two training runs in evals2/runs.json.",
    "evaluate_v2.py": "A command to register the second training run; the choice takes no folders any more; nothing is written before it is checked."
   }
+ },
+ {
+  "plan": "8366e3e260b6ff1f863be962ee710b086335e42b64eb2b2fc3eb24fb4a068c03",
+  "at": "2026-12-24T07:28:52+00:00",
+  "why": "The comparison of a second run with the stored results was too strict for a judge on another system. Changed before part 2 and before any number was computed from a calibrate or test page. No signal, weight, threshold or result changes.",
+  "pages": 816,
+  "files": {},
+  "also": {
+   "scoring": {
+    "evals2/score.py": [
+     "a6373023520ed5674292c27368103727f29b95df22a2f32030305b83fe130018",
+     "621f1f009c4d200d2a45b4f786455685eb0929086e42f6b010a77231f97a8adf"
+    ]
+   }
+  },
+  "reasons": {
+   "evals2/score.py": "A later run is compared with the stored results by content: every table, number, policy and word must be there again, up to line ends, order of keys and rounding of floats. Other bytes of a figure, and what git can say about the order of commits in another copy, are a remark. Stored files are still never replaced, and the message names the place of a difference."
+  }
  }
 ]

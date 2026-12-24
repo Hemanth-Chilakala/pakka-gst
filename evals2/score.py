@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -249,8 +250,44 @@ def fresh(folder: Path) -> Path:
     return Path(tempfile.mkdtemp(dir=folder.parent, prefix=f".{folder.name}.unfinished-"))
 
 
+NUMBER = re.compile(r"(?<![\w.])[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?(?![\w.]*\w)")
+
+# what `protocol.history` says: it is about the copy at hand (a clone, a ZIP without git, a new repository), not about the results
+GIT = re.compile(r"There is no git history here, so the order of commits was not checked\."
+                 r"|Commit \w+ is (?:NOT )?in the history of this copy\. The plan file (?:itself is NOT committed as it is here|was last committed in \w+ of [\w:+-]+)\.")
+
+
+def first_difference(a, b, at: str = "") -> str | None:
+    """Where two contents part, or None. Numbers as in `protocol.differs`: up to rounding, which is not the same on every machine."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        if a.keys() != b.keys():
+            return f"{at or 'top'}: other keys ({', '.join(sorted(map(str, a.keys() ^ b.keys()))[:3])})"
+        return next((x for k in a if (x := first_difference(a[k], b[k], f"{at}/{k}"))), None)
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return f"{at or 'top'}: {len(b)} entries instead of {len(a)}"
+        return next((x for i, (p, q) in enumerate(zip(a, b)) if (x := first_difference(p, q, f"{at}[{i}]"))), None)
+    if not protocol.differs(a, b):
+        return None
+    a, b = str(a), str(b)
+    start = max(0, len(os.path.commonprefix([a, b])) - 20)       # a line can be long: show the place
+    return f"{at or 'top'}: {b[start:start + 60]} instead of {a[start:start + 60]}"
+
+
+def content(path: Path, record: str):
+    """What a file says, without what a system or a checkout does to its bytes."""
+    text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    if path.suffix == ".json":
+        body = json.loads(text)
+        return {k: v for k, v in body.items() if k != "files"} if path.name == Path(record).name else body       # "files": hashes of the bytes of the first run
+    lines = {}
+    for n, line in enumerate(GIT.sub("GIT", text).split("\n"), 1):
+        lines[f"line {n}"] = {"words": NUMBER.sub("#", line), "numbers": [float(x) for x in NUMBER.findall(line)]}
+    return lines
+
+
 def publish(tmp: Path, folder: Path, record: str, now: dict) -> str:
-    """The first complete run gets the name, in one step. After that a run is compared with it, and any difference stops."""
+    """The first complete run gets the name, in one step. After that a run is only compared with it: every table, number and word must be there again."""
     if not folder.exists():
         tmp.chmod(0o755)                                     # mkdtemp makes it private
         os.rename(tmp, folder)
@@ -263,9 +300,20 @@ def publish(tmp: Path, folder: Path, record: str, now: dict) -> str:
     before = json.loads(was[record].read_text(encoding="utf-8"))["inputs"]
     if other := sorted(k for k in {*before, *now} if before.get(k) != now.get(k)):
         raise IntegrityError(f"{config.show(folder)} holds results from other inputs ({', '.join(other)}). They stay as they are")
-    if differ := sorted(n for n in {*was, *new} if n not in was or n not in new or was[n].read_bytes() != new[n].read_bytes()):
-        raise IntegrityError(f"the same inputs gave other files than the stored ones: {', '.join(differ)}. The stored ones stay as they are; for the new ones use another --out")
-    return "the same as the stored results, file by file"
+    stays = "The stored results stay as they are; for the new ones use another --out"
+    if differ := sorted(was.keys() ^ new.keys()):
+        raise IntegrityError(f"the same inputs gave other files than the stored ones: {', '.join(differ)}. {stays}")
+    figures = sorted(n for n in was if was[n].suffix == ".png")
+    if wrong := [f"{n}, {x}" for n in sorted(was.keys() - set(figures)) if (x := first_difference(content(was[n], record), content(new[n], record)))]:
+        raise IntegrityError("the same inputs did not give the stored results again:\n  " + "\n  ".join(wrong) + f"\n{stays}")
+    tables = sum(line.startswith("|--") for n in was if n.endswith(".md") for line in was[n].read_text(encoding="utf-8").splitlines())
+    policies = sum("policies/" in n for n in was)
+    said = lambda d: [GIT.findall(p.read_text(encoding="utf-8")) for n, p in sorted(d.items()) if n.endswith(".md")]
+    drawn = sum(was[n].read_bytes() != new[n].read_bytes() for n in figures)
+    return (f"All {tables} tables{f' and {policies} policies' if policies else ''} give the stored numbers again. Stored results unchanged."
+            + (f" Remark: {drawn} of {len(figures)} figures have other bytes than the stored ones, which happens with another system or version of the plotting library; "
+               "their numbers are in the tables." if drawn else "")
+            + (" Remark: git says something else about the order of commits in this copy than it did in the first one." if said(was) != said(new) else ""))
 
 
 def short(x) -> str:

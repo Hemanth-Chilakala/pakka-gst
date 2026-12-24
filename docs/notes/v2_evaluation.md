@@ -60,8 +60,9 @@ RapidOCR; a Kaggle login; the folders of the training runs with `adapter_model.s
 `adapted` command is refused. If part 2 is written but not committed, delete `evals2/frozen_plan_adapted.json` first: both decisions together stop everything.
 
 `fold` takes the answers together with `adapters.json`, which the session wrote from the files it had loaded, and takes answered requests out of the queue.
-`python evaluate_v2.py` writes all reports or none. A second run is only compared with the stored files and stops at any difference. On another machine a figure can differ in its bytes; then
-`--out FOLDER` writes the new files elsewhere, which is possible only after the official results exist.
+`python evaluate_v2.py` writes all reports or none. A second run never replaces the stored files. It compares every table, policy and record with
+them, up to line ends and the rounding of floats, and ends with "Stored results unchanged"; another number or word stops it and is named. Figures may have other bytes on
+another system, and git may know less about the order of commits in another copy (a ZIP, a new repository); both are only remarked. `--out FOLDER` writes the files elsewhere, which is possible only after the official results exist.
 
 What stops a run: calibrate or test without the committed plan; test bills before part 2; another hash of code, prompts, settings, splits, answers, or of the adapter's weights or configuration; a test set whose freeze is not committed; an answer from
 the wrong model; evidence that was not made again with the same result. `tests/test_evals2.py` tests these, and `tests/eval2_simulation.py` runs all steps on made-up answers.

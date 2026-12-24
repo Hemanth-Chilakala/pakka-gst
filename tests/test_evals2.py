@@ -538,7 +538,7 @@ def test_the_report_states_two_facts_and_no_verdict(world):
 
 
 def test_stored_results_are_only_compared(world, tmp_path):
-    """The first run gets the name in one step. After that nothing changes a stored file: not other inputs, not another byte, not one file more or less."""
+    """The first run gets the name in one step. After that nothing changes a stored file: not other inputs, not another word, not one file more or less."""
     from evals2 import score
 
     out = tmp_path / "results"
@@ -553,18 +553,66 @@ def test_stored_results_are_only_compared(world, tmp_path):
     now, all_ = {"samples": 2000}, lambda: {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
     assert "first time" in go(now)
     first = all_()
-    assert "file by file" in go(now)
+    assert "Stored results unchanged" in go(now)
     for args, words in (({"now": {"samples": 300}}, "samples"), ({"now": now, "text": "b"}, "gst.md"), ({"now": now, "more": "extra.md"}, "extra.md")):
         with pytest.raises(IntegrityError, match=words):
             go(**args)
         assert all_() == first
     photos = {"record": "photos_run.json", "home": out / "photos"}
-    assert "first time" in go(now, **photos) and "file by file" in go(now) and "file by file" in go(now, **photos)
+    assert "first time" in go(now, **photos) and "unchanged" in go(now) and "unchanged" in go(now, **photos)
     with pytest.raises(IntegrityError, match="gst.md"):
         go(now, "b", **photos)
     (out / "main_run.json").unlink()
     with pytest.raises(IntegrityError, match="finished run"):
         go(now)
+
+
+def test_a_judge_on_another_system_gets_the_stored_numbers(world, tmp_path, monkeypatch):
+    """Line ends, order of keys, the last digits of a float, the bytes of a figure and what git knows of this copy are no difference. A number or a word is, and the
+    message says where."""
+    from evals import protocol
+    from evals2 import score
+
+    def go(home, md="| a | b |\n|---|---|\n| Pakka | 74.9% [72.0, 77.8] (4/1348) |\n", threshold=-1.786931, png=b"one", ends="\n", turn=False, record="main_run.json"):
+        tmp = score.fresh(home)
+        (tmp / "stock/policies").mkdir(parents=True)
+        write = lambda name, text: (tmp / name).write_bytes(text.replace("\n", ends).encode())
+        policy = {"threshold": threshold, "plan": {"bets": [1, 1.0]}, "note": "certified"}
+        write("stock/gst.md", md), write("stock/policies/gst_ours.json", json.dumps(dict(reversed(policy.items())) if turn else policy, indent=1))
+        (tmp / "stock/gst.png").write_bytes(png)
+        write(record, json.dumps({"inputs": {"samples": 2000}, "files": {"stock/gst.png": str(png)}}))
+        return score.publish(tmp, home, record, {"samples": 2000})
+
+    main = tmp_path / "results"
+    go(main)
+    for home, record in ((main, "main_run.json"), (main / "photos", "photos_run.json")):
+        if home != main:
+            go(home, record=record)
+        stored = {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}
+        assert go(home, record=record) == "All 1 tables and 1 policies give the stored numbers again. Stored results unchanged."
+        note = go(home, threshold=-1.786931 + 1e-9, png=b"two", ends="\r\n", turn=True, record=record)
+        assert note.startswith("All 1 tables and 1 policies give the stored numbers again. Stored results unchanged.") and "1 of 1 figures" in note
+        for change, place in (({"threshold": -1.7868}, "stock/policies/gst_ours.json, /threshold: -1.7868 instead of -1.786931"),
+                              ({"md": "| a | b |\n|---|---|\n| Pakka | 74.9% [72.0, 77.8] (5/1348) |\n"}, "stock/gst.md, /line 3"),
+                              ({"md": "| a | b |\n|---|---|\n| Pakkb | 74.9% [72.0, 77.8] (4/1348) |\n"}, "stock/gst.md, /line 3")):
+            with pytest.raises(IntegrityError) as e:
+                go(home, record=record, **change)
+            assert place in str(e.value)
+        assert {p: p.read_bytes() for p in home.rglob("*") if p.is_file()} == stored
+
+    def in_a_copy(log, known=True, dirty=""):                # the real sentence of version 1, in every form it has
+        git = {"rev-parse": "abc", "merge-base": "" if known else None, "log": log, "status": dirty}
+        monkeypatch.setattr(protocol, "_git", lambda what, *_: None if log is None else git[what])
+        return f"Order of events. {protocol.history({'commit': '60a78590ea00'}, tmp_path / 'plan.json')} 4 bills.\n"
+
+    copies = [in_a_copy("cb2185d of 2026-12-23T10:36:51+05:30"), in_a_copy("1b2c3d4 of 2026-12-28T10:00:00Z", known=False), in_a_copy("", known=False), in_a_copy(None)]
+    assert len(set(copies)) == 4
+    go(tmp_path / "git", md=copies[0])
+    assert "Remark" not in go(tmp_path / "git", md=copies[0])
+    for text in copies[1:]:
+        assert "unchanged. Remark: git says" in go(tmp_path / "git", md=text)
+        with pytest.raises(IntegrityError, match="5 bills|line 1/numbers"):
+            go(tmp_path / "git", md=text.replace("4 bills", "5 bills"))
 
 
 def test_the_first_scoring_is_the_official_one(world, monkeypatch, tmp_path):
