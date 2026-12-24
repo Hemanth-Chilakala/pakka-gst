@@ -32,6 +32,7 @@ LABELS = {
     "simulated": "Sample data, no version of Pakka decided",
     "stored": "Stored results, version not recorded",
 }
+RELEASE_2 = "Version 2 (Patram with our adapter). "          # before the label; version 1 has nothing there
 STATES = {
     "certified": "Tested on separate bills",
     "not_confirmed": "Error limit not confirmed on separate bills",
@@ -58,12 +59,18 @@ class VersionInfo:
     state: str
     technical: str
     measured: dict[str, Any] | None = None      # its figures on the test bills, from `measured_for`
+    release: int = 1                            # version 1 or 2 of Pakka
+
+    @property
+    def label(self) -> str:
+        return (RELEASE_2 if self.release == 2 else "") + LABELS.get(self.kind, "")
 
     def as_state(self) -> dict[str, Any]:
         return {
             "policy_kind": self.kind,
             "policy_state": self.state,
-            "policy_note": LABELS.get(self.kind, self.kind),
+            "policy_note": self.label or self.kind,
+            "policy_release": self.release,
             "policy_technical": self.technical,
             "calibrated": self.state == "certified",
             "calibration_note": STATES.get(self.state, self.state),
@@ -72,6 +79,8 @@ class VersionInfo:
 
     def as_meta(self) -> dict[str, Any]:
         meta = {"policy_kind": self.kind, "policy_state": self.state, "policy_version": self.technical}
+        if self.release != 1:
+            meta["policy_release"] = self.release
         return {**meta, "policy_measured": self.measured} if self.measured else meta
 
     @property
@@ -80,7 +89,7 @@ class VersionInfo:
         m = self.measured
         tested = (f"On {m['bills']} test bills with new layouts: {m['accepted']}% of values accepted, {m['wrong']}% of those wrong"
                   if m else STATES.get(self.state, self.state))
-        return ". ".join(x for x in (LABELS.get(self.kind, self.kind), tested) if x) + f". [{self.technical}]"
+        return ". ".join(x for x in (self.label or self.kind, tested) if x) + f". [{self.technical}]"
 
 
 def load_plan(path: str | Path | None = None) -> dict[str, Any] | None:
@@ -115,7 +124,7 @@ def measured_for(policy: Policy, entry: str | None, results: dict[str, Any] | No
 
     try:
         reported = results["policies"][entry]
-        if policy.threshold is None or not policy.certified or not reported["certified"] or abs(reported["threshold"] - policy.threshold) > 1e-6:
+        if policy.threshold is None or policy.certified != reported["certified"] or abs(reported["threshold"] - policy.threshold) > 1e-6:
             return None
         accepted, wrong = figures(entry)
         out = {"bills": int(results["sizes"]["test_groups"]), "accepted": accepted, "wrong": wrong}
@@ -124,6 +133,11 @@ def measured_for(policy: Policy, entry: str | None, results: dict[str, Any] | No
         return out
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def plan_name(policy: Policy, plan: dict[str, Any] | None) -> str | None:
+    """Which system of this plan the policy is, or None."""
+    return _plan_entry(policy, plan)
 
 
 def load_proven(base: Policy, beside: Path, plan: dict[str, Any] | None) -> Policy | None:
@@ -157,12 +171,12 @@ def technical_name(policy: Policy, adopt_crop: bool) -> str:
 
 
 def describe(base: Policy, *, setup: dict[str, Any], plan: dict[str, Any] | None = None, strict: bool = False, setup_ok: bool = True,
-             results: dict[str, Any] | None = None) -> VersionInfo:
+             results: dict[str, Any] | None = None, release: int = 1) -> VersionInfo:
     """`base`: the policy as loaded. `setup`: `pakka.pipeline.setup_of` of this run. `setup_ok`: False when the run is known to differ from the plan."""
     used = (base.with_mode(GATE) if strict else base).check("gst").under(setup)
     technical = technical_name(used, bool(setup.get("adopt_crop")))
     if strict and by_signal(base.model.system):
-        return VersionInfo("strict", "strict", technical)
+        return VersionInfo("strict", "strict", technical, release=release)
     entry = _plan_entry(base, plan)
     kind = {"ours": "main", "ours_gate": "gate"}.get(entry or "", "hand" if base.task is None and base.plan is None else "custom")
     if kind == "hand":
@@ -177,8 +191,8 @@ def describe(base: Policy, *, setup: dict[str, Any], plan: dict[str, Any] | None
         state = "not_confirmed"
     else:
         state = "fit_only"
-    measured = measured_for(base, entry, results) if state == "certified" else None
-    return VersionInfo("strict" if strict else kind, state, technical, measured)
+    measured = measured_for(base, entry, results) if state == "certified" or release == 2 and state == "not_confirmed" else None
+    return VersionInfo("strict" if strict else kind, state, technical, measured, release)
 
 
 @dataclass(frozen=True)
@@ -211,7 +225,7 @@ def stored_version(doc: dict[str, Any]) -> VersionInfo:
     if doc.get("simulated"):
         return VersionInfo("simulated", "", technical)
     if meta.get("policy_kind"):
-        return VersionInfo(str(meta["policy_kind"]), str(meta.get("policy_state") or ""), technical, meta.get("policy_measured"))
+        return VersionInfo(str(meta["policy_kind"]), str(meta.get("policy_state") or ""), technical, meta.get("policy_measured"), int(meta.get("policy_release") or 1))
     kind = {"SIGNAL": "main", "GATE": "gate"}.get(str(meta.get("policy_mode")))
     if kind is None:
         return VersionInfo("stored", "", technical)

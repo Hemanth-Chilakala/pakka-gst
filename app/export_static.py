@@ -73,6 +73,7 @@ def export_static(out_dir: Path, demo_dir: Path = DEFAULT_DEMO_DIR) -> dict:
         "remote_host": "",
         "stored_kind": version["policy_kind"],
         "stored_note": version["policy_note"],
+        "stored_release": version["policy_release"],
         **version,
         "bills": bills_data,
     }

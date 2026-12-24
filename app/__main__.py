@@ -5,6 +5,10 @@ Modes:
     python -m app --model WEIGHTS [--device cpu|cuda] [--cache local/app_cache] [--policy policy.json]
     python -m app --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache local/app_cache]
     python -m app --cache-only [--cache cache]
+
+Version 2 (Patram with our adapter), with the same modes except --server:
+    python -m app --version 2 --demo
+    python -m app --version 2 --model WEIGHTS --adapter FOLDER --device cuda --dtype fp16
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ from pathlib import Path
 DEFAULT_DEMO_DIR = Path(__file__).resolve().parent / "demo"
 
 
+DEFAULT_VERSION = 1                            # of Pakka; the one place to change when version 2 becomes the default
 OWN_CACHE = Path("local") / "app_cache"       # never cache/: a private bill must not end up among the released answers
 
 
@@ -29,26 +34,32 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--server", type=str, help="URL of a running vLLM Patram server (e.g. http://127.0.0.1:8000)")
     mode.add_argument("--cache-only", action="store_true", help="Read only cached answers from --cache (no GPU needed)")
 
+    ap.add_argument("--version", type=int, choices=(1, 2), default=DEFAULT_VERSION, help=f"Version of Pakka: 1 original Patram; 2 first reads by Patram with our adapter (default: {DEFAULT_VERSION})")
+    ap.add_argument("--adapter", type=Path, default=None, help="Folder of the adapter (needed for --version 2 with --model)")
     ap.add_argument("--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1)")
     ap.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
-    ap.add_argument("--demo-dir", type=Path, default=DEFAULT_DEMO_DIR, help="Folder of stored demo bills")
+    ap.add_argument("--demo-dir", type=Path, default=None, help="Folder of stored demo bills (default: app/demo; for version 2 app/demo_v2)")
     ap.add_argument("--load-demo", action="store_true", help="Also preload stored demo bills in live mode")
     ap.add_argument("--device", default="cpu", help="Device for --model (default: cpu)")
     ap.add_argument("--dtype", default="bf16", help="Model dtype for --model / --server (default: bf16)")
     ap.add_argument("--tokenizer", type=Path, default=None, help="Path to tokenizer.json (needed for --server)")
     ap.add_argument("--server-model", default="patram", help="Model name served by --server (default: patram)")
     ap.add_argument("--cache", type=Path, default=None, help="Folder for Patram and OCR answers. Default: local/app_cache for your own bills "
-                    "(ignored by git, apart from the released answers); with --cache-only the released answers in cache/")
-    ap.add_argument("--policy", type=Path, default=None, help="Policy file (default: results/policies/gst_ours.json, the tested version)")
-    ap.add_argument("--plan", type=Path, default=None, help="Evaluation plan with the pipeline settings (default: evals/frozen_plan.json)")
+                    "(ignored by git, apart from the released answers); with --cache-only the released answers in cache/. For version 2: local/app_cache_v2 and cache2/")
+    ap.add_argument("--policy", type=Path, default=None, help="Policy file (default: results/policies/gst_ours.json, the tested version; for version 2 results_v2/adapted/policies/gst_ours.json)")
+    ap.add_argument("--plan", type=Path, default=None, help="Evaluation plan with the pipeline settings (default: evals/frozen_plan.json; for version 2 evals2/frozen_plan_adapted.json)")
     ap.add_argument("--rapid-models", type=Path, default=None, help="Optional folder with RapidOCR ONNX models")
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    two = args.version == 2
     if args.cache is None:
-        args.cache = Path("cache") if args.cache_only else OWN_CACHE
+        args.cache = Path("cache2" if two else "cache") if args.cache_only else OWN_CACHE.with_name("app_cache_v2") if two else OWN_CACHE
+    if args.demo_dir is None:
+        args.demo_dir = DEFAULT_DEMO_DIR.with_name("demo_v2") if two else DEFAULT_DEMO_DIR
+    readers = {"release": args.version, "adapter": args.adapter}
 
     import uvicorn
 
@@ -56,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     from .server import create_app
 
     try:
+        if two and (args.demo or args.load_demo) and not (args.demo_dir / "index.json").is_file():
+            raise FileNotFoundError(f"The demo bills of version 2 are not in {args.demo_dir} yet. Build them with: python -m app.build_real_demo --version 2")
         if args.demo:
             app = create_app(mode="demo", demo_dir=args.demo_dir)
             mode_label = f"demo ({args.demo_dir})"
@@ -66,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
                 policy_path=args.policy,
                 plan_path=args.plan,
                 rapid_model_dir=args.rapid_models,
+                **readers,
             )
             app = create_app(
                 mode="cache",
@@ -83,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
                 policy_path=args.policy,
                 plan_path=args.plan,
                 rapid_model_dir=args.rapid_models,
+                **readers,
             )
             app = create_app(
                 mode="model",
@@ -101,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
                 policy_path=args.policy,
                 plan_path=args.plan,
                 rapid_model_dir=args.rapid_models,
+                **readers,
             )
             app = create_app(
                 mode="server",

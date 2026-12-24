@@ -149,6 +149,9 @@
       version_simulated: "Sample data, no version of Pakka decided",
       version_stored: "Stored results, version not recorded",
       state_certified: "Tested on separate bills",
+      release_2: "Version 2 (Patram with our adapter).",
+      first_reads: "First read: original Patram {original}, with our adapter {adapted}.",
+      first_reads_none: "nothing",
       measured_line: "On {bills} test bills with new layouts: {accepted}% of values accepted, {wrong}% of those wrong.",
       measured_proven: "Version for “Only accept proven values”, same bills: {proven_accepted}% accepted, {proven_wrong}% of those wrong.",
       upload_demo_refused: "Your file was not read. Demo mode has no model and shows stored bills only. To read your own bills, start Pakka with --model WEIGHTS or --server URL.",
@@ -356,6 +359,9 @@
       version_simulated: "नमूना डेटा, निर्णय पक्का ने नहीं लिए",
       version_stored: "सहेजे गए परिणाम, संस्करण दर्ज नहीं है",
       state_certified: "अलग बिलों पर जांचा गया",
+      release_2: "संस्करण 2 (हमारे अडैप्टर के साथ Patram)।",
+      first_reads: "पहली रीडिंग: मूल Patram {original}, हमारे अडैप्टर के साथ {adapted}।",
+      first_reads_none: "कुछ नहीं",
       measured_line: "नए लेआउट वाले {bills} जांच बिलों पर: {accepted}% मान स्वीकार हुए, उनमें से {wrong}% गलत थे।",
       measured_proven: "“केवल प्रमाणित मान स्वीकार करें” वाला संस्करण, उन्हीं बिलों पर: {proven_accepted}% स्वीकार, उनमें से {proven_wrong}% गलत।",
       upload_demo_refused: "आपकी फ़ाइल पढ़ी नहीं गई। डेमो मोड में मॉडल नहीं है, केवल सहेजे हुए बिल दिखते हैं। अपने बिल पढ़ने के लिए पक्का को --model WEIGHTS या --server URL के साथ शुरू करें।",
@@ -508,6 +514,24 @@
   function coded(prefix, code, fallback) {
     const key = prefix + code;
     return code && I18N.en[key] ? t(key) : fallback || "";
+  }
+
+  function versionText(release, kind, fallback) {
+    const name = coded("version_", kind, "");
+    return name ? (release === 2 ? t("release_2") + " " : "") + name : fallback || "";
+  }
+
+  // Version 2, stored bills only: what the two models read first, where they differ
+  function firstReadsLine(f) {
+    const bill = getActiveBill();
+    const original = bill && bill.meta && bill.meta.original_reads;
+    if (!original || !(f.name in original)) return null;
+    const quoted = (v) => (v ? "“" + v + "”" : t("first_reads_none"));
+    return el(
+      "div",
+      { class: "provenance-line", "data-first-reads": f.name },
+      tf("first_reads", { original: quoted(original[f.name]), adapted: quoted(f.read_a) })
+    );
   }
 
   function progressText(b) {
@@ -1027,7 +1051,7 @@
           // In demo mode the line below already names the version; live, that line is about new bills
           const s = state.serverState;
           detailEl.textContent = t("real_demo_dev") + (s.can_upload
-            ? " " + t("real_demo_policy_prefix") + " " + coded("version_", s.stored_kind, s.stored_note)
+            ? " " + t("real_demo_policy_prefix") + " " + versionText(s.stored_release, s.stored_kind, s.stored_note)
             : "");
         }
       }
@@ -1051,7 +1075,7 @@
     const switchEl = document.getElementById("proven-switch");
     const reasonEl = document.getElementById("only-proven-reason");
 
-    noteEl.textContent = coded("version_", s.policy_kind, s.policy_note) || "—";
+    noteEl.textContent = versionText(s.policy_release, s.policy_kind, s.policy_note) || "—";
     noteEl.title = s.policy_technical || "";
 
     const stateText = coded("state_", s.policy_state, s.calibration_note);
@@ -1062,7 +1086,7 @@
     measuredEl.textContent = m
       ? tf("measured_line", m) + (m.proven_accepted ? " " + tf("measured_proven", m) : "")
       : "";
-    stateEl.hidden = !stateText || Boolean(m);
+    stateEl.hidden = !stateText || (Boolean(m) && s.policy_state === "certified");
     stateEl.textContent = stateText;
     stateEl.className = "status-pill " + (s.policy_state === "certified" ? "pill-ok" : "pill-warn");
 
@@ -1611,6 +1635,8 @@
     if (f.provenance_line) {
       card.appendChild(el("div", { class: "provenance-line", "data-provenance-line": f.name }, f.provenance_line));
     }
+    const firstReads = firstReadsLine(f);
+    if (firstReads) card.appendChild(firstReads);
 
     // Competing values if present
     if (f.competing && f.competing.length) {
@@ -1769,6 +1795,8 @@
         el("div", { class: "provenance-line provenance-compact", "data-provenance-line": f.name }, f.provenance_line)
       );
     }
+    const firstReads = firstReadsLine(f);
+    if (firstReads) row.appendChild(firstReads);
 
     if (isEditing) {
       const form = el("form", { class: "edit-form" });

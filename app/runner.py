@@ -14,14 +14,17 @@ from PIL.Image import Image
 
 from pakka.types import DocResult, Generation, MissingGeneration, Reader
 
+from . import version2
 from .policy_adapter import (
     DEFAULT_POLICY,
+    PROVEN_POLICY,
     PolicySelection,
     VersionInfo,
     describe,
     load_plan,
     load_proven,
     load_results,
+    plan_name,
     select_policy,
 )
 
@@ -39,7 +42,7 @@ class BillRunner(Protocol):
     ) -> DocResult: ...
 
 
-RELEASED_CACHE = Path(__file__).resolve().parent.parent / "cache"      # only read, never written
+RELEASED_CACHE = Path(__file__).resolve().parent.parent / "cache"      # only read, never written; version 2 has version2.CACHE
 
 
 def friendly_error_message(exc: BaseException) -> str:
@@ -143,6 +146,22 @@ def load_policy(path: Path) -> Any:
         raise ValueError(f"This file is not a Pakka policy: {path}") from exc
 
 
+def load_version2(source: Path, plan_path: Path, plan: dict[str, Any] | None) -> tuple[Any, Any, dict[str, Any] | None]:
+    """(policy, the one for the switch, the report of its test). Only a policy of version 2's plan. "Certified" only for the files of the scored run, as in evals2/policy.py."""
+    if source == version2.POLICY and not source.is_file():
+        raise FileNotFoundError("Version 2 has no policy yet: results_v2/adapted/policies/gst_ours.json comes from its one scored run (python evaluate_v2.py).")
+
+    policy = load_policy(source)
+    if not plan_name(policy, plan):
+        raise ValueError(f"{source} is not a policy of version 2, so it was made with other readers. For version 1 leave --version 2 out.")
+    proven = load_proven(policy, source, plan)
+    if not version2.scored(source, plan_path):
+        return policy.uncertified("this file is not the one of the scored run"), None, None
+    if proven is not None and not version2.scored(source.parent / PROVEN_POLICY, plan_path):
+        proven = None
+    return policy, proven, version2.results(source, plan_path)
+
+
 def build_witnesses(cache_dir: str | Path, *, rapid_model_dir: str | Path | None = None, stored: bool = False) -> tuple[list[Any], list[str], str]:
     """Both OCR engines, Tesseract first because it decides where crops are cut. Returns `(witnesses, names that can run, warning)`.
 
@@ -215,24 +234,40 @@ class PipelineRunner:
         plan_path: str | Path | None = None,
         rapid_model_dir: str | Path | None = None,
         only_proven: bool | None = None,
+        release: int = 1,
+        adapter: str | Path | None = None,
     ):
         modes = sum(bool(x) for x in (model, server_url, cache_only))
         if modes != 1:
             raise ValueError("Specify exactly one of `model`, `server_url`, or `cache_only=True`.")
 
         from pakka.pipeline import Pipeline
-        from pakka.reader import CachingReader, ReplayReader
+        from pakka.reader import Cache, CachingReader, ReplayReader
         from pakka.trust import Policy, default_policy
 
         # Settings first: a wrong plan or policy should not wait until the model is loaded.
+        self.release, self._two = release, None
+        if release == 2:
+            plan_path = Path(plan_path or version2.PLAN)
+            readers = version2.Readers.of(plan_path)
+            if server_url:
+                raise ValueError("Version 2 switches the adapter on and off inside the model, which a model server cannot do. Use --model WEIGHTS --adapter FOLDER.")
+            if model:
+                adapter = version2.check_adapter(adapter, readers)
+        elif adapter is not None:
+            raise ValueError("The adapter belongs to version 2. Add --version 2, or leave --adapter out.")
         self._plan = load_plan(plan_path)
         self._results = load_results()
-        source = Path(policy_path) if policy_path else DEFAULT_POLICY
-        if policy_path or source.is_file():
+        source = Path(policy_path) if policy_path else version2.POLICY if release == 2 else DEFAULT_POLICY
+        if release == 2:
+            self._base_policy, self._proven_policy, self._results = load_version2(source, plan_path, self._plan)
+        elif policy_path or source.is_file():
             self._base_policy = load_policy(source)
             self._proven_policy = load_proven(self._base_policy, source, self._plan)
         else:
             self._base_policy, self._proven_policy = default_policy(), None
+        if release == 1 and version2.PLAN.is_file() and not plan_name(self._base_policy, self._plan) and plan_name(self._base_policy, load_plan(version2.PLAN)):
+            raise ValueError(f"{source} is a policy of version 2, which reads with our adapter. Start Pakka with --version 2.")
         self._base_config = pipeline_config(self._plan, self._base_policy.setup)
 
         cache = Path(cache_dir)
@@ -240,12 +275,19 @@ class PipelineRunner:
             answers, cache = cache, cache.parent
         else:
             answers = cache
-            if not cache_only and cache.resolve().is_relative_to(RELEASED_CACHE):
-                raise ValueError("cache/ holds the released answers, and new bills must not be mixed in. Leave --cache out, or name another folder.")
+            if not cache_only and (held := next((d for d in (RELEASED_CACHE, version2.CACHE) if cache.resolve().is_relative_to(d)), None)):
+                raise ValueError(f"{held.name}/ holds the released answers, and new bills must not be mixed in. Leave --cache out, or name another folder.")
+            if release == 2 and cache_only and not cache.is_dir():
+                raise FileNotFoundError(f"The answers of version 2 are not here yet: there is no folder {cache}.")
             cache.mkdir(parents=True, exist_ok=True)
 
+        if release == 2:
+            stored = Cache(answers)
+            version2.check_answers(stored, readers, need=cache_only, own=not cache_only)
         if cache_only:
-            self._reader: Reader = ReplayReader(answers)
+            if release == 2:
+                self._two = version2.TwoReaders([stored], readers)
+            self._reader: Reader = self._two or ReplayReader(answers)
         elif model:
             model_path = Path(model)
             if not model_path.exists():
@@ -265,10 +307,15 @@ class PipelineRunner:
                         "No GPU (CUDA) is available on this machine. "
                         "Use --demo for stored bills, --server URL to connect to a GPU server, or --device cpu."
                     )
-            from pakka.reader.local import LocalReader
+            if release == 2:
+                engine = version2.live_engine(model_path, adapter, device, dtype)
+                self._reader = self._two = version2.TwoReaders([stored], readers, engine, out=cache / "live.jsonl")
+                self._two.as_measured = f"{engine.name}/{engine.dtype_name}" == readers.base_engine
+            else:
+                from pakka.reader.local import LocalReader
 
-            base_reader: Reader = LocalReader(model_path, device=device, dtype=dtype)
-            self._reader = CachingReader(base_reader, cache)
+                base_reader: Reader = LocalReader(model_path, device=device, dtype=dtype)
+                self._reader = CachingReader(base_reader, cache)
         else:
             from pakka.reader.http import HttpReader
 
@@ -281,8 +328,11 @@ class PipelineRunner:
             )
             self._reader = CachingReader(base_reader, cache)
 
+        if release == 1:
+            version2.check_answers(self._reader.cache, None)
+        words = cache / "stock" if cache_only and release == 2 and (cache / "stock" / "witness").is_dir() else cache
         self._witnesses, self.ocr_engines, self.ocr_warning = build_witnesses(
-            cache, rapid_model_dir=rapid_model_dir, stored=cache_only and cache.resolve() == RELEASED_CACHE
+            words, rapid_model_dir=rapid_model_dir, stored=cache_only and cache.resolve() in (RELEASED_CACHE, version2.CACHE)
         )
         host = (urlsplit(str(server_url)).hostname or str(server_url)) if server_url else ""
         self.remote_host = "" if host in ("", "localhost", "127.0.0.1", "::1") else host
@@ -302,8 +352,9 @@ class PipelineRunner:
             setup=setup,
             plan=self._plan,
             strict=strict,
-            setup_ok=len(self.ocr_engines) == 2 and ocr_as_planned(self._plan),
+            setup_ok=len(self.ocr_engines) == 2 and ocr_as_planned(self._plan) and (self._two is None or self._two.as_measured),
             results=self._results,
+            release=self.release,
         )
         self.selection = sel
         return sel
@@ -357,7 +408,9 @@ class PipelineRunner:
         )
         doc = pipe.run(image, doc_id)
         if version.state == "certified" and not doc.certified:     # an OCR engine did not run on this page
-            version = VersionInfo(version.kind, "changed", version.technical)
+            version = VersionInfo(version.kind, "changed", version.technical, release=version.release)
+        if self._two is not None and (not self._two.as_measured or "ocr_missing" in doc.flags):
+            version = VersionInfo(version.kind, "changed", version.technical, release=version.release)
         self.last_version = version
         if on_progress:
             on_progress("finalizing", "Applying GST checks and trust policy...")

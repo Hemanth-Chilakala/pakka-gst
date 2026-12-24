@@ -12,7 +12,7 @@ from typing import Any
 
 from pakka.types import GST_FIELDS, DocResult, FieldResult, RuleOutcome, Status
 
-from .policy_adapter import LABELS, stored_version
+from .policy_adapter import stored_version
 
 VALID_ACTIONS = frozenset({"confirm", "correct", "not_on_bill", "reset"})
 VALID_STATUSES = frozenset({s.value for s in Status})
@@ -555,7 +555,7 @@ def summarize_bill(
         "error_message": error_message,
         "simulated": bool(doc.get("simulated", False)),
         "policy": doc.get("policy", ""),
-        "policy_label": LABELS.get(stored_version(doc).kind, ""),
+        "policy_label": stored_version(doc).label,
         "flags": flags,
         "page_hold": page_hold,
         "image_width": image_width,

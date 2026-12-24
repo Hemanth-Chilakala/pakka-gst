@@ -20,7 +20,7 @@ from .models import (
     sanitize_display_name,
     summarize_bill,
 )
-from .policy_adapter import LABELS, stored_state, stored_version
+from .policy_adapter import stored_state, stored_version
 from .runner import BillRunner, friendly_error_message
 from .validation import ValidatedPage
 
@@ -277,7 +277,8 @@ class BillStore:
                 "queue_active": any(b["processing_state"] in ("queued", "processing") for b in bills),
                 "remote_host": "",
                 "stored_kind": stored.kind if stored else "",
-                "stored_note": LABELS.get(stored.kind, "") if stored else "",
+                "stored_note": stored.label if stored else "",
+                "stored_release": stored.release if stored else 1,
                 **self._version_state(bills),
                 "bills": bills,
             }
