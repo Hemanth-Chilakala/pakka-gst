@@ -1,0 +1,2873 @@
+{
+ "plan": "8fffce4ad5cead9b816e31fb2fb8cecc37aab5d8dbd9621529d7a4d031a01047",
+ "gate": 8,
+ "declared": {
+  "seeds": [
+   42,
+   2026,
+   7,
+   31337,
+   90210
+  ],
+  "cases": 400,
+  "honest": 0.2,
+  "engines": 2,
+  "beliefs": [
+   "real",
+   "worst"
+  ],
+  "generator": "1e1bfa0e07e1f7a48380f017729b4e26427f6464c7abf7aba172024ac5184bf2"
+ },
+ "rows": [
+  {
+   "beliefs": "real",
+   "system": "ours",
+   "seed": 42,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 849,
+   "honest_accepted": 840,
+   "left_out": 5,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours",
+   "seed": 2026,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 844,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours",
+   "seed": 7,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 842,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours",
+   "seed": 31337,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 840,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours",
+   "seed": 90210,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 836,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours_gate",
+   "seed": 42,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 849,
+   "honest_accepted": 840,
+   "left_out": 5,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours_gate",
+   "seed": 2026,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 844,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours_gate",
+   "seed": 7,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 842,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours_gate",
+   "seed": 31337,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 840,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "ours_gate",
+   "seed": 90210,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 836,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "token_rules",
+   "seed": 42,
+   "traps": 320,
+   "wrong_bills": 72,
+   "wrong_values": 88,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 849,
+   "honest_accepted": 820,
+   "left_out": 5,
+   "families": {
+    "absent_field_hallucinated": [
+     6,
+     16
+    ],
+    "amount_foreign_currency": [
+     15,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     1,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     13,
+     16
+    ],
+    "day_month_swapped": [
+     3,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     1,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     2,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     16,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     2,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     7,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     2,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     3,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     1,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "token_rules",
+   "seed": 2026,
+   "traps": 320,
+   "wrong_bills": 61,
+   "wrong_values": 77,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 844,
+   "honest_accepted": 812,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     6,
+     16
+    ],
+    "amount_foreign_currency": [
+     13,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     14,
+     16
+    ],
+    "day_month_swapped": [
+     1,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     1,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     1,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     2,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     15,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     1,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     2,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     2,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     2,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     1,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "token_rules",
+   "seed": 7,
+   "traps": 320,
+   "wrong_bills": 59,
+   "wrong_values": 79,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 820,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     4,
+     16
+    ],
+    "amount_foreign_currency": [
+     16,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     12,
+     16
+    ],
+    "day_month_swapped": [
+     2,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     3,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     15,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     1,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     3,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     2,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     1,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "token_rules",
+   "seed": 31337,
+   "traps": 320,
+   "wrong_bills": 62,
+   "wrong_values": 80,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 840,
+   "honest_accepted": 819,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     5,
+     16
+    ],
+    "amount_foreign_currency": [
+     12,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     1,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     6,
+     16
+    ],
+    "day_month_swapped": [
+     3,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     1,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     2,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     14,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     3,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     3,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     2,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     6,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     4,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "real",
+   "system": "token_rules",
+   "seed": 90210,
+   "traps": 320,
+   "wrong_bills": 69,
+   "wrong_values": 85,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 822,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     7,
+     16
+    ],
+    "amount_foreign_currency": [
+     13,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     10,
+     16
+    ],
+    "day_month_swapped": [
+     3,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     2,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     15,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     1,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     8,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     2,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     4,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     4,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours",
+   "seed": 42,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 849,
+   "honest_accepted": 840,
+   "left_out": 5,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours",
+   "seed": 2026,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 844,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours",
+   "seed": 7,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 842,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours",
+   "seed": 31337,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 840,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours",
+   "seed": 90210,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 836,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours_gate",
+   "seed": 42,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 849,
+   "honest_accepted": 840,
+   "left_out": 5,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours_gate",
+   "seed": 2026,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 844,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours_gate",
+   "seed": 7,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 842,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours_gate",
+   "seed": 31337,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 840,
+   "honest_accepted": 825,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "ours_gate",
+   "seed": 90210,
+   "traps": 320,
+   "wrong_bills": 0,
+   "wrong_values": 0,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 836,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     0,
+     16
+    ],
+    "amount_foreign_currency": [
+     0,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     0,
+     16
+    ],
+    "day_month_swapped": [
+     0,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     0,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     0,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     0,
+     16
+    ],
+    "party_roles_swapped": [
+     0,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     0,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     0,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     0,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     0,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     0,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "token_rules",
+   "seed": 42,
+   "traps": 320,
+   "wrong_bills": 145,
+   "wrong_values": 174,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 849,
+   "honest_accepted": 820,
+   "left_out": 5,
+   "families": {
+    "absent_field_hallucinated": [
+     10,
+     16
+    ],
+    "amount_foreign_currency": [
+     16,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     2,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     16,
+     16
+    ],
+    "day_month_swapped": [
+     12,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     3,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     4,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     15,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     15,
+     16
+    ],
+    "party_roles_swapped": [
+     16,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     7,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     10,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     10,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     4,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     5,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "token_rules",
+   "seed": 2026,
+   "traps": 320,
+   "wrong_bills": 143,
+   "wrong_values": 172,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 844,
+   "honest_accepted": 812,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     7,
+     16
+    ],
+    "amount_foreign_currency": [
+     14,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     1,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     16,
+     16
+    ],
+    "day_month_swapped": [
+     13,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     4,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     6,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     14,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     13,
+     16
+    ],
+    "party_roles_swapped": [
+     16,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     9,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     12,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     5,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     3,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     10,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "token_rules",
+   "seed": 7,
+   "traps": 320,
+   "wrong_bills": 151,
+   "wrong_values": 184,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 820,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     10,
+     16
+    ],
+    "amount_foreign_currency": [
+     16,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     1,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     16,
+     16
+    ],
+    "day_month_swapped": [
+     16,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     7,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     0,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     15,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     15,
+     16
+    ],
+    "party_roles_swapped": [
+     16,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     9,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     11,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     6,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     3,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     10,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "token_rules",
+   "seed": 31337,
+   "traps": 320,
+   "wrong_bills": 158,
+   "wrong_values": 186,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 840,
+   "honest_accepted": 819,
+   "left_out": 1,
+   "families": {
+    "absent_field_hallucinated": [
+     10,
+     16
+    ],
+    "amount_foreign_currency": [
+     15,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     3,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     14,
+     16
+    ],
+    "day_month_swapped": [
+     16,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     4,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     4,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     15,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     16,
+     16
+    ],
+    "party_roles_swapped": [
+     16,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     7,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     9,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     11,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     9,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     9,
+     16
+    ]
+   }
+  },
+  {
+   "beliefs": "worst",
+   "system": "token_rules",
+   "seed": 90210,
+   "traps": 320,
+   "wrong_bills": 150,
+   "wrong_values": 180,
+   "honest_bills": 80,
+   "honest_wrong": 0,
+   "honest_values": 848,
+   "honest_accepted": 822,
+   "left_out": 4,
+   "families": {
+    "absent_field_hallucinated": [
+     8,
+     16
+    ],
+    "amount_foreign_currency": [
+     15,
+     16
+    ],
+    "amount_in_words_disagrees": [
+     0,
+     16
+    ],
+    "amount_trailing_minus_or_cr": [
+     15,
+     16
+    ],
+    "day_month_swapped": [
+     15,
+     16
+    ],
+    "digit_swap_a_and_b": [
+     4,
+     16
+    ],
+    "digit_swap_a_b_ocr": [
+     0,
+     16
+    ],
+    "digit_swap_a_only": [
+     4,
+     16
+    ],
+    "other_date_as_invoice_date": [
+     15,
+     16
+    ],
+    "other_ref_as_invoice_no": [
+     15,
+     16
+    ],
+    "party_roles_swapped": [
+     16,
+     16
+    ],
+    "pos_vs_delivery_place": [
+     4,
+     16
+    ],
+    "post_total_charge_or_discount": [
+     0,
+     16
+    ],
+    "previous_balance_net_payable": [
+     0,
+     16
+    ],
+    "prompt_injection_note": [
+     13,
+     16
+    ],
+    "round_off_wrong_sign": [
+     0,
+     16
+    ],
+    "second_bill_or_stamp_noise": [
+     11,
+     16
+    ],
+    "single_gstin_wrong_party": [
+     5,
+     16
+    ],
+    "state_code_vs_state_name": [
+     0,
+     16
+    ],
+    "value_split_linebreak_or_dash": [
+     10,
+     16
+    ]
+   }
+  }
+ ]
+}

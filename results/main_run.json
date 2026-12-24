@@ -1,0 +1,171 @@
+{
+ "plan": "8fffce4ad5cead9b816e31fb2fb8cecc37aab5d8dbd9621529d7a4d031a01047",
+ "contents": {
+  "outside_fit": "50f9b02abc673dd605a6390da00bb50d7676c9c6786a84ae6cfbe0339b9fa0ed",
+  "splits": {
+   "gst/fit": {
+    "answers": {
+     "number": 1162,
+     "sha256": "784411e2399a066fabb27d7068f52737c02acc7ed6083a9edf1fad79ae609d82"
+    },
+    "words": {
+     "number": 403,
+     "sha256": "8d276452bc924a51ca7a1ac0f8f12be101cae2ba450fc49427ed66bc45a27829"
+    }
+   },
+   "gst/calibrate": {
+    "answers": {
+     "number": 2959,
+     "sha256": "07d050916ba47a2fcd678c2225dd6898de464ec1a09d0971bfdb481dfe98d6dd"
+    },
+    "words": {
+     "number": 983,
+     "sha256": "9ac3e4de6f9832cc0f96a38fb87bc9aadf0f80befb135870a547d0775ac8175d"
+    }
+   },
+   "gst/test": {
+    "answers": {
+     "number": 2033,
+     "sha256": "7e8de8e1437c4f1e3033e1108fef13dae3174d6b286e4741c23a9c364f4bce1a"
+    },
+    "words": {
+     "number": 615,
+     "sha256": "ca9cfdb7f0bbc3d92c94adda875d241a989ccf3554d293c8a78674c6b455464a"
+    }
+   },
+   "challenge/test": {
+    "answers": {
+     "number": 304,
+     "sha256": "cafff5b4cdd4af753651a2cb6e10f8b858fd823ea8b0840c7e317c310020d771"
+    },
+    "words": {
+     "number": 85,
+     "sha256": "f7a4a5f0135c78d0e035dd42d80da8d993c1438f77259d269cb1f3e6810678f1"
+    }
+   },
+   "dude/fit": {
+    "answers": {
+     "number": 275,
+     "sha256": "d9b450429c1800dca9e24c09b8ee4e4e30d8dddc07b8c3c5f7143feb98364a9d"
+    },
+    "words": {
+     "number": 60,
+     "sha256": "6814e59bb9fd7fcd6134b72c139988c96933b7063bf0405ddb3eadd50365c436"
+    }
+   },
+   "dude/calibrate": {
+    "answers": {
+     "number": 384,
+     "sha256": "1eef502a47921eb31d696514727b4110de247b7f13e68358aab6cb68e421783d"
+    },
+    "words": {
+     "number": 80,
+     "sha256": "cd8532105b845660ecfa7d9ac2010bb5b58fdcb2e9d9120f88384a27c5855fa5"
+    }
+   },
+   "dude/test": {
+    "answers": {
+     "number": 826,
+     "sha256": "5238af4c887ad496979b6c6582bc740b78cf15e15c96971c25b53c7eb68b5115"
+    },
+    "words": {
+     "number": 120,
+     "sha256": "11409d23e4f2d3023ebb3023bf367da2eca7c3b240ab8f08e4d93149b32299ab"
+    }
+   },
+   "cord/fit": {
+    "answers": {
+     "number": 298,
+     "sha256": "c0914b00b97a4f0be305366b4be4ea08e8120405e9d0485d7e2ccf771a212cdf"
+    },
+    "words": {
+     "number": 120,
+     "sha256": "ffcc1dc8afcc5eca13954680618dc47c700c2d6b9cc2ce6f2ab375e501df4c83"
+    }
+   },
+   "cord/calibrate": {
+    "answers": {
+     "number": 430,
+     "sha256": "75cc3f4e4838dfde0832a76b13622bbad1de562657658a3f98fdade7f1a33cf7"
+    },
+    "words": {
+     "number": 160,
+     "sha256": "d17e3abd9579f314f95df9127e1cec84a2379ab1397fcc80095750365f1fe1cd"
+    }
+   },
+   "cord/test": {
+    "answers": {
+     "number": 626,
+     "sha256": "2df027db6f0704074ded8ce7e2776fcbf6296831f642196fefa4270641590cc1"
+    },
+    "words": {
+     "number": 200,
+     "sha256": "e3198d6e71d2be22c65d24adecfec72803416d71b1d1887c8b81a429643fdf14"
+    }
+   }
+  }
+ },
+ "files": {
+  "challenge.json": "daf2bf601afe9fbd35ef5a053d60a2d3ed0785665bafe3a94487b36c61265e70",
+  "challenge.md": "5dc5d0a0714ee8c07b8d47e7b83a183d421d2a081fb7eca9d9612f527226929a",
+  "challenge_conditions.png": "0d5d264bcf10ec0cceee1cd763f26bab8f8cf4d86b535a0b425782d99469546e",
+  "challenge_reliability.png": "9757040d28bb46ca541da825fa13af993641a0f02af43dc34feb2e8122b77c86",
+  "challenge_risk_coverage.png": "3ced29fb79e4397ce07158820b6e5a2b1e6a7de0e35d866dfa1ca6583bae5669",
+  "cord.json": "937a6b0a70e27f4ac1f0b8cf4dc200230647407ac9b76848102028347b871964",
+  "cord.md": "33a7d73b7248836f85dfaa1d4608d2922c352bc8856a2ba57019ce63473f8d06",
+  "cord_reliability.png": "01b8bb7a6e0feb3fd13b0d7687b4282aaf2b0be98054f4f7daa9689264cf8ac3",
+  "cord_risk_coverage.png": "e09b27327eb96c217f1bc756d970e7a30751fa1c6f6ba4ab01ce54d5ec66a400",
+  "dude.json": "5075c31591080a289d860719b14efd63598d7fdb7bf6cea4fbc7580848a70383",
+  "dude.md": "67d4d8f883eb199c866cae3203c8b0e27b8276a23be2cb12cde0c7ece883727d",
+  "dude_reliability.png": "7f70b04f650de22db4ba0ee037c5a200f2a691a7a523af18c9544c27ccf5b3c3",
+  "dude_risk_coverage.png": "c55661225634036d53a5151542584eb1c69a6df8e2e0b4919f42fc406fde7bba",
+  "gst.json": "ed57ca87a2a8899918f4e34d1d66e4db33d69b06c86526d2043e55453e5f9851",
+  "gst.md": "cedcf65a277de70683ec3cb7ab53b676d7bcd4c099a447b2ff52816e0c9897e7",
+  "gst_conditions.png": "ad7d733ba43f8e28bf1b816cff3b72cdf38f7c0df130de24652e3fe017377e1c",
+  "gst_reliability.png": "092ba68834632e39e455b7704e0db7136b9ceb7f7e21ed21b521b410d19b4dcb",
+  "gst_risk_coverage.png": "86410012f00f8b9711165c36caa6e1aca017ad824736514f59d58529788f7474",
+  "policies/cord_agreement.json": "a712a50ad1a0458f08e932409cc94e6abdeb6bf4193d25bc8be4b971a0c5328f",
+  "policies/cord_ours.json": "3a3f18a80508a48c7ffb5a93afb317044edde227e67411f3c7c73f05b7371385",
+  "policies/cord_ours_no_crop.json": "5340df569060d77784a76e05e625517f3898801dbe4c0541bd500d1f44945f18",
+  "policies/cord_ours_without_agreement.json": "71717bd668c00b88485e7825f47ec0fd6dc077a5938146f99b4a86253e77ca26",
+  "policies/cord_ours_without_belief.json": "4aad808c8344305e7bbeac826fb729a87889f96e96db9d9548a27b28741dd574",
+  "policies/cord_ours_without_crop.json": "3993face5e30555665849ccaedb454b113a9ce8d74252c444c121685434dbfd6",
+  "policies/cord_ours_without_evidence.json": "eaf61278b3def5e0e7d49b33998137f9c989e6c062d80878589d21175a711a75",
+  "policies/cord_ours_without_proof.json": "326271a5be0c0f6807dce89bd64eda2c51c0b787d54fe955606c86b1db99963c",
+  "policies/cord_ours_without_quality.json": "195f56e716c371a4321aa9166eab5db21873c4b1744c474d68d49b3277519f2c",
+  "policies/cord_ours_without_rules.json": "02a76c6075135bb888df5cd17a56e95e8348a2d2b80c7c2b334522e06f8f2762",
+  "policies/cord_rules.json": "39dc1c45bdbc00afc4135b085e15a149dcf5c723b5c9535a8144228b8fd7dee2",
+  "policies/cord_token.json": "164df927ab7907135782165985a5a8048da1de74439a1c44ce21c56807aafb26",
+  "policies/cord_token_rules.json": "3fd31d9593f9d38209b3638779d4bef742d4342f62786f68cc7c222353894c7a",
+  "policies/cord_token_rules_min.json": "c84a4793377806615d63ad27ff4fb5531e357b6255adac79414457178378a14f",
+  "policies/dude_agreement.json": "27f77b208fe1a72105da21622d347c0a6c95e3d82e0345c43f1c8e7247469d5b",
+  "policies/dude_ours.json": "dd3b856694830330c68939687837860ebd857aeb3f33b550e168596be2cfd0d9",
+  "policies/dude_ours_no_crop.json": "bd4c3474c16ccfdaa46579b5ada6ee65dbeabb6041638e95b672a091ae1f55a6",
+  "policies/dude_ours_without_agreement.json": "67cd6891a9d00da293d3a04863a9ef0d4e7647c1e44671c3873b99c3188f700a",
+  "policies/dude_ours_without_belief.json": "42e76c885f16a420e29d5f6558e558e91608e25981adf30265f9384e15f0bf07",
+  "policies/dude_ours_without_crop.json": "e424c25cec3347fd9d94929aac83a1c473916d5cc562a05fa957380f78638f39",
+  "policies/dude_ours_without_evidence.json": "76d1a3493ed81f3e9e28b162bd0cbf16f9a90e724171bacee110a60cfd0a82e9",
+  "policies/dude_ours_without_proof.json": "60f2ba5c934dfd59b79a1e3e83d8f9789d098f223b84eebcea8354de8cad7b34",
+  "policies/dude_ours_without_quality.json": "64811bb932923dcaeabdb26eddbd8f1c2abc2313cd2d401fe945f6e97755134f",
+  "policies/dude_ours_without_rules.json": "efab815d0560a8121c70f2f37315a744819e70b643ad2c3fd8382680129d827b",
+  "policies/dude_token.json": "dba1cea7383c87a1da669233a64c53961ee194d7e13af302cb06163570b2a438",
+  "policies/dude_token_rules.json": "d0013e1d478be9f75e7a809790eaa895b78423ae67c43f0c9b01d1eb2b527df1",
+  "policies/dude_token_rules_min.json": "f3e0a4ac35f505f3fe051ac87f456df2a52ed3ff76e43db6c17d8c5e472a61e3",
+  "policies/gst_agreement.json": "2083e498e6ecbbf32344cfa51506b2a24ddc3d97d265511dfb377907e2217ddb",
+  "policies/gst_ours.json": "777b0b42c1a5afdcd975c3436b4911e10e7a733a11add0ccb916590af2abaeb7",
+  "policies/gst_ours_gate.json": "c8bfebb5d257d55bad351680d307bf4436eb10201f5fb4eb9a50d57f5ba6e401",
+  "policies/gst_ours_no_crop.json": "9d6da4b07cdcabb481bcd36a6e220d7943ee8329cb95ed6597eb39f0798e224c",
+  "policies/gst_ours_without_agreement.json": "02ee4a0857ebf919a7e4f20b257babf28e7ffa64c50feb4ee191f464513026f6",
+  "policies/gst_ours_without_belief.json": "17aac1bae3ffb31c872211fd7fa29c27cb3d877f254a63068314940597068751",
+  "policies/gst_ours_without_crop.json": "2dbb5ac5d96aa800d43edc3c02bcad69c0056c5e9bc0fc3bebdced4949ea348e",
+  "policies/gst_ours_without_evidence.json": "41457baeb291e7c05dce3e33eb6bb166f2a2f615d28661358b3b38c6754ed594",
+  "policies/gst_ours_without_proof.json": "8215c75c1ada56d59a94deba877538685a21834616fab604fb289b52a6defc46",
+  "policies/gst_ours_without_quality.json": "3ab91f7c20642a232d8c830187be12e7d8888fd20c349db41bd0e322620d6215",
+  "policies/gst_ours_without_rules.json": "bdfae082adeb2e4a029f99cd2b15c066cfeb59d4f6f5bc4633f963ea52f2096e",
+  "policies/gst_rules.json": "a7523abc63f5d136bbea21b4b419f0bb90e49721eeea1bfa344f96207c163678",
+  "policies/gst_token.json": "0355fa704a47e9a99feb832b3de46dd3e0d9d049c953e973bf9d5bb8ccb2e324",
+  "policies/gst_token_rules.json": "6137a9e33bcd653193cf9460710148a4c2ab221aa61c6cd86ec8da1941e4946c",
+  "policies/gst_token_rules_min.json": "42efc4c10beacab6d4d2f5d53204d725e3794c398261578784f49b2093e6fbd9",
+  "results.md": "b5c355c137d1f103ba244a4ec412035e31bc659749c87b8d93389e8a1e52501c"
+ }
+}
