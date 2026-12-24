@@ -1,0 +1,104 @@
+"""Collect the answers of version 2. Every step refuses pages that the plan does not allow yet, and prints counts only.
+
+    python -m evals2.steps stock ocr --only cord gst --roles fit                 OCR words of the pages
+    python -m evals2.steps stock collect --only cord gst --roles fit --jobs Q    queue what is missing in Q. Exit code 3: answer the queue, then again
+    python -m evals2.steps stock check --only cord gst --roles fit               make the evidence again and note that it came out the same
+    python -m evals2.steps adapted fold ANSWERS ...                              put answers from tune.kaggle_run into the caches, each model's into its own
+    python -m evals2.steps stock tune --only cord                                what the fit pages say (fit only)
+
+`adapted` asks both models; run `stock` first, so that Read B is there. Original Patram alone can answer the queue of `stock`:
+python -m pakka.reader.batch Q --backend kaggle --engine local --cache cache2/stock
+"""
+from __future__ import annotations
+
+import os
+
+for _v in ("OMP_NUM_THREADS", "OMP_THREAD_LIMIT", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
+import argparse
+import json
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from pathlib import Path
+
+from evals import collect, config, ocr, protocol, run, truth, tune
+from pakka.reader.cache import read_lines, record_key, shard_files, source, write_shard
+from pakka.reader.keys import MODEL_REVISION
+
+from . import world
+
+
+def fill(names, roles, workers: int) -> None:
+    protocol.require(world.TIER, roles)
+    for name in names:
+        if "test" in roles:
+            truth.check_frozen(name)
+        pages = truth.load(name, world.TIER, roles)
+        if name == "cord":
+            collect.unpack_cord({p.doc_id for p in pages})
+        with ProcessPoolExecutor(workers) as pool:
+            n = sum(pool.map(partial(ocr.fill, name, str(world.cache_folder("stock"))), pages, chunksize=2), Counter())
+        print(f"{name}: {len(pages)} pages, " + ", ".join(f"{e} {k} {v}" for (e, k), v in sorted(n.items())), flush=True)
+
+
+def fold(inputs: list[Path]) -> None:
+    """Answers of two models may come home in one file. Each goes into the cache of its own model, and nothing else is let in."""
+    mine = world.adapter()
+    places = {(MODEL_REVISION, world.ENGINE): world.cache_folder("stock") / "transformers-cuda-fp16.jsonl.gz",
+              (mine["revision"], mine["engine"]): world.cache_folder("adapted") / f"{mine['name']}-fp16.jsonl.gz"}
+    new: dict[Path, dict[str, str]] = {p: {} for p in places.values()}
+    for path in (f for i in inputs for f in shard_files(i)):
+        for key, line in read_lines(path):
+            rec = json.loads(line)
+            if record_key(rec) != key or (where := places.get((rec["rev"], source(rec)))) is None:
+                raise truth.IntegrityError(f"{path.name}: answer {key[:12]} from {source(rec)}, revision {rec['rev']}, belongs to neither model or not to its key")
+            new[where].setdefault(key, line)
+    for path, lines in new.items():
+        old = dict(read_lines(path)) if path.exists() else {}
+        if changed := sum(json.loads(old[k])["t"] != json.loads(x)["t"] for k, x in lines.items() if k in old):
+            print(f"{changed} answers were there already with another text; the first ones stay")
+        both = lines | old
+        write_shard(path, (both[k] for k in sorted(both)))
+        print(f"{path.relative_to(world.CACHE2).as_posix()}: {len(both) - len(old)} new, {len(both)} in all")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("world", choices=["stock", "adapted"])
+    ap.add_argument("step", choices=["ocr", "collect", "check", "fold", "tune"])
+    ap.add_argument("answers", nargs="*", type=Path)
+    ap.add_argument("--only", nargs="+", choices=["gst", "cord", "photo"], default=["gst"])
+    ap.add_argument("--roles", nargs="+", choices=config.ROLES, default=["fit"])
+    ap.add_argument("--jobs", type=Path, default=Path("jobs"))
+    ap.add_argument("--workers", type=int, default=3)
+    a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    world.enter(a.world)
+    try:
+        if a.world == "adapted" and "cord" in a.only:
+            raise truth.IntegrityError("receipts are read by original Patram only (rules.json)")
+        if a.step == "ocr":
+            fill(a.only, a.roles, a.workers)
+        elif a.step == "fold":
+            fold(a.answers)
+        elif a.step == "check":
+            return collect.check(a.only, world.TIER, a.roles, workers=a.workers)
+        elif a.step == "collect":
+            state = collect.collect(a.only, world.TIER, a.roles, config.CACHE, a.jobs, a.workers)
+            print("; ".join(f"{n}: {d} pages done, {w} waiting for the model" for n, (d, w) in state.items()))
+            return 3 if any(w for _, w in state.values()) else 0
+        else:
+            with ProcessPoolExecutor(a.workers) as pool:
+                for n in a.only:
+                    print(tune.dataset(pool, run.load_fit(n, world.TIER, world.cache())), flush=True)
+    except truth.IntegrityError as e:
+        print(f"\nSTOPPED\n{e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,43 @@
+{
+ "what": "Every rule and comparison of version 2, fixed in part 1 of the plan: before the adapter exists, before a calibrate or test page is opened. evals2/ reads the numbers from here.",
+ "target": 0.02,
+ "go": {
+  "where": "fit bills only, first read (Read A), judged by evals/judge.py",
+  "gain_points": 4.0,
+  "clean_loss_points": 1.0,
+  "rule": "The adapter is used only if (1) it reads at least 4 points more of the printed values right than original Patram on the same pages, (2) it does not give a value for a larger share of the fields that are not printed, and (3) on clean pages it loses at most 1 point. All three, computed by evals2/plan.py from the same stored answers as the plan."
+ },
+ "version_choice": "The rule of version 1, unchanged (docs/DATA.md, evals/systems.py choose_version), on the adapted fit pages: GATE or SIGNAL with KEEP first, then KEEP or ADOPT with that gate; the looser one only if it accepts at least 2 points more. The one chosen is Pakka version 2 and carries the headline. The other gate is shown beside it.",
+ "thresholds": "The recipe of version 1, unchanged, for every system alike: weights and an ordered list of thresholds from fit, one test on calibrate. If none passes, the loosest candidate whose share of wrong accepts on calibrate is within 2%, marked \"empirical, not certified\".",
+ "bills": {
+  "systems": {
+   "stock_accept_all": "Original Patram, accept everything",
+   "stock_token_rules": "Token probability + rules on original Patram: primary baseline",
+   "v1": "Pakka version 1 exactly as published: results/policies/gst_ours.json, not calibrated again",
+   "stock_ours": "Pakka on original Patram with the threshold tested on the new calibrate pages: shows what new calibration alone changes",
+   "adapted_accept_all": "Patram with our adapter, accept everything",
+   "adapted_token_rules": "Token probability + rules on Patram with our adapter: how much is due to the trust layer alone",
+   "adapted_ours": "Pakka version 2, the gate chosen on fit",
+   "adapted_other": "Pakka version 2 with the gate that was not chosen"
+  },
+  "primary": ["adapted_ours", "stock_token_rules"],
+  "secondary": [["adapted_ours", "adapted_token_rules"], ["adapted_ours", "v1"], ["stock_ours", "v1"], ["v1", "stock_token_rules"]],
+  "measure": "Coverage at the threshold frozen for 2% wrong: the difference with a paired 95% interval, 2000 bootstrap samples over source bills. Beside it, always, the difference in the share of wrong accepts, by the headline count and by the strict count. An interval that includes 0 is reported as \"not clearly different\". Every condition of the test pages is listed separately.",
+  "one_primary": "There is one primary comparison. All others are descriptive."
+ },
+ "receipts": {
+  "systems": "The systems of version 1's report on receipts, on original Patram only. The adapter was made for bills and is not tried on receipts, not even on fit.",
+  "primary": ["ours", "token_rules"],
+  "certificate": "Not expected: with 220 calibrate receipts even a run without a single error cannot pass the 2% test at the coverage seen on fit. The thresholds will be empirical for every system.",
+  "caveat": "All receipts come from the official CORD train split. Original Patram may have been trained on it. That holds for every system in the table alike, so it touches the levels more than the comparison."
+ },
+ "left_out": "Patram's own abstention and the run with the injection defence switched off are not run again. They are in the results of version 1.",
+ "order": [
+  "Part 1 (evals2/frozen_plan_stock.json) is made from fit and committed. Then original Patram may read calibrate and the receipt test.",
+  "Part 2 (evals2/frozen_plan_adapted.json) is made from fit and committed. It names part 1. Then the adapter may read calibrate, and the test bills may be opened, frozen and read.",
+  "Until part 2 is committed nobody computes a number from any calibrate or test page. The commands print how many pages are done and nothing else.",
+  "Bills and receipts are scored by one command, once. The 32 phone photos follow in a run of their own and change nothing there."
+ ],
+ "no_adapter": "If the adapter fails the go or no-go rule, or part 2 is not committed by 27 December 2026, 12:00 IST, that is written down in evals2/no_adapter.json and committed. Then receipts and test bills are scored for the systems on original Patram only, version 1 is submitted, and the attempt is described.",
+ "whatever_comes_out": "The result is reported either way. The results of version 1 stay published as they are."
+}

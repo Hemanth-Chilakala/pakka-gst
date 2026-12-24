@@ -1,0 +1,20 @@
+{
+ "calibrate": {
+  "bytes": 1916529,
+  "file": "calibrate2.jsonl",
+  "set_hash": "8c0d3b05650ab3dacf3ea28e48682ee6d49accc45f70face22e92f63c16af0c9",
+  "sha256": "091761c3110d85c205c4ca00135eebcaa32d8aaa8887daa3f53ef695639ac121"
+ },
+ "fit": {
+  "bytes": 716661,
+  "file": "fit.jsonl",
+  "set_hash": "999d1e854a6aa3990d165a20dad088886702dab5c0bf6215bb955ba91612c205",
+  "sha256": "695fea1edc3a139eb1da71f83ec9af74061ca444ff57338d6dc875d579fe8722"
+ },
+ "test": {
+  "bytes": 1204772,
+  "file": "test2.jsonl",
+  "set_hash": "c30ab4a7a301769a62c53ed2426023e3881285d0dcf8be872bb8c909d3baafc4",
+  "sha256": "d787d06c3ec1ef62fae496ef0201aa2219090430bd9e6c2a8f7dadce3ddb4530"
+ }
+}

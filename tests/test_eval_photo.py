@@ -136,7 +136,9 @@ def distort(im, how, seed=0):
 
 
 @pytest.mark.skipif(not (PACK / "colour.pdf").exists() or not shutil.which("pdftoppm") or not shutil.which("tesseract"), reason="needs the print pack and Tesseract")
-def test_photos_of_the_first_four_pages_from_files_to_manifest(tmp_path, capsys):
+def test_photos_of_the_first_four_pages_from_files_to_manifest(tmp_path, capsys, monkeypatch):
+    (tmp_path / "root").mkdir(), (tmp_path / "root/bench").symlink_to(I.ROOT / "bench")
+    monkeypatch.setattr(I, "ROOT", tmp_path / "root")          # without the freeze mark: the real set is frozen by now
     data = Path("~/data/gst").expanduser()
     if not (data / "manifests/test.jsonl").exists():
         pytest.skip("needs the GST set")
