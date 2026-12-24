@@ -148,7 +148,12 @@
       version_custom: "Another version, not the one in the evaluation plan",
       version_simulated: "Sample data, no version of Pakka decided",
       version_stored: "Stored results, version not recorded",
-      state_certified: "Error limit tested on separate bills",
+      state_certified: "Tested on separate bills",
+      measured_line: "On {bills} test bills with new layouts: {accepted}% of values accepted, {wrong}% of those wrong.",
+      measured_proven: "Version for “Only accept proven values”, same bills: {proven_accepted}% accepted, {proven_wrong}% of those wrong.",
+      upload_demo_refused: "Your file was not read. Demo mode has no model and shows stored bills only. To read your own bills, start Pakka with --model WEIGHTS or --server URL.",
+      upload_static_refused: "Your file was not read and not sent anywhere. This page shows stored bills only.",
+      real_demo_dev: "Pakka’s weights were set on these bills. They are not test bills.",
       state_not_confirmed: "Error limit not confirmed on separate bills",
       state_fit_only: "Not yet tested on separate bills",
       state_changed: "Set up differently from the tested version",
@@ -350,7 +355,12 @@
       version_custom: "कोई अन्य संस्करण, मूल्यांकन योजना वाला नहीं",
       version_simulated: "नमूना डेटा, निर्णय पक्का ने नहीं लिए",
       version_stored: "सहेजे गए परिणाम, संस्करण दर्ज नहीं है",
-      state_certified: "त्रुटि सीमा अलग बिलों पर जांची गई",
+      state_certified: "अलग बिलों पर जांचा गया",
+      measured_line: "नए लेआउट वाले {bills} जांच बिलों पर: {accepted}% मान स्वीकार हुए, उनमें से {wrong}% गलत थे।",
+      measured_proven: "“केवल प्रमाणित मान स्वीकार करें” वाला संस्करण, उन्हीं बिलों पर: {proven_accepted}% स्वीकार, उनमें से {proven_wrong}% गलत।",
+      upload_demo_refused: "आपकी फ़ाइल पढ़ी नहीं गई। डेमो मोड में मॉडल नहीं है, केवल सहेजे हुए बिल दिखते हैं। अपने बिल पढ़ने के लिए पक्का को --model WEIGHTS या --server URL के साथ शुरू करें।",
+      upload_static_refused: "आपकी फ़ाइल न पढ़ी गई, न कहीं भेजी गई। यह पेज केवल सहेजे हुए बिल दिखाता है।",
+      real_demo_dev: "पक्का के वेट इन्हीं बिलों पर तय किए गए थे। ये जांच वाले बिल नहीं हैं।",
       state_not_confirmed: "त्रुटि सीमा की अलग बिलों पर पुष्टि नहीं हुई",
       state_fit_only: "अलग बिलों पर अभी जांचा नहीं गया",
       state_changed: "जांचे गए संस्करण से अलग सेटिंग",
@@ -849,7 +859,7 @@
 
     if (!fileList || !fileList.length) return;
     if (isStaticMode || !state.serverState.can_upload) {
-      feedback.textContent = isStaticMode ? t("upload_static_sub") : t("upload_demo_sub");
+      feedback.textContent = t(isStaticMode ? "upload_static_refused" : "upload_demo_refused");
       feedback.classList.add("is-info");
       feedback.hidden = false;
       return;
@@ -1016,9 +1026,9 @@
         if (detailEl) {
           // In demo mode the line below already names the version; live, that line is about new bills
           const s = state.serverState;
-          detailEl.textContent = s.can_upload
-            ? t("real_demo_policy_prefix") + " " + coded("version_", s.stored_kind, s.stored_note)
-            : "";
+          detailEl.textContent = t("real_demo_dev") + (s.can_upload
+            ? " " + t("real_demo_policy_prefix") + " " + coded("version_", s.stored_kind, s.stored_note)
+            : "");
         }
       }
     }
@@ -1045,7 +1055,14 @@
     noteEl.title = s.policy_technical || "";
 
     const stateText = coded("state_", s.policy_state, s.calibration_note);
-    stateEl.hidden = !stateText;
+    // Figures of the test, where this very version was tested; otherwise one word about its state
+    const m = s.measured;
+    const measuredEl = document.getElementById("version-measured");
+    measuredEl.hidden = !m;
+    measuredEl.textContent = m
+      ? tf("measured_line", m) + (m.proven_accepted ? " " + tf("measured_proven", m) : "")
+      : "";
+    stateEl.hidden = !stateText || Boolean(m);
     stateEl.textContent = stateText;
     stateEl.className = "status-pill " + (s.policy_state === "certified" ? "pill-ok" : "pill-warn");
 

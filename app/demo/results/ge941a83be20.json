@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Shree Rudrapushp Textiles",
       "status": "accept",
-      "trust": 0.9959,
+      "trust": 0.9983,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -52,7 +52,7 @@
       "name": "supplier_gstin",
       "value": "05FAQXL5537P1ZE",
       "status": "accept",
-      "trust": 0.9988,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -109,7 +109,7 @@
       "name": "buyer_gstin",
       "value": "05TGHXS7685B1Z6",
       "status": "accept",
-      "trust": 0.9989,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -165,7 +165,7 @@
       "name": "invoice_no",
       "value": "GST/25-26/8309",
       "status": "accept",
-      "trust": 0.9956,
+      "trust": 0.9981,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -219,7 +219,7 @@
       "name": "invoice_date",
       "value": "31/12/2025",
       "status": "accept",
-      "trust": 0.9656,
+      "trust": 0.9806,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -272,7 +272,7 @@
       "name": "place_of_supply",
       "value": "05 - Uttarakhand",
       "status": "accept",
-      "trust": 0.9938,
+      "trust": 0.9972,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -322,7 +322,7 @@
       "name": "taxable_value",
       "value": "39,285.77",
       "status": "review",
-      "trust": 0.9444,
+      "trust": 0.9662,
       "reasons": [
         "The rates printed on the lines give a tax of 1,964.29, but the tax shown is 1,564.28.",
         "Taxable value plus tax is 40,850.05, but the total shown is 41,250.00."
@@ -373,7 +373,7 @@
       "name": "cgst",
       "value": "982.14",
       "status": "review",
-      "trust": 0.5893,
+      "trust": 0.6378,
       "reasons": [
         "CGST (982.14) and SGST (582.14) should be equal.",
         "The rates printed on the lines give a tax of 1,964.29, but the tax shown is 1,564.28.",
@@ -426,7 +426,7 @@
       "name": "sgst",
       "value": "582.14",
       "status": "review",
-      "trust": 0.5751,
+      "trust": 0.6225,
       "reasons": [
         "CGST (982.14) and SGST (582.14) should be equal.",
         "The rates printed on the lines give a tax of 1,964.29, but the tax shown is 1,564.28.",
@@ -520,7 +520,7 @@
       "name": "total",
       "value": "₹ 41,250.00",
       "status": "review",
-      "trust": 0.9267,
+      "trust": 0.9535,
       "reasons": [
         "Taxable value plus tax is 40,850.05, but the total shown is 41,250.00."
       ],
@@ -569,7 +569,7 @@
       "name": "amount_in_words",
       "value": "INR Forty One Thousand Two Hundred Fifty Only",
       "status": "accept",
-      "trust": 0.978,
+      "trust": 0.9883,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -620,14 +620,23 @@
   "tokens": 13553,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "printed_wrong",
     "family": "letterhead_serif",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Shree Rudrapushp Textiles - GST-25-26-8309"

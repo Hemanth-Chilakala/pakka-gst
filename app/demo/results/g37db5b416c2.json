@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Rudrapurushp Sons Trading Co.",
       "status": "review",
-      "trust": 0.1561,
+      "trust": 0.1486,
       "reasons": [
         "Neither a second reading nor the OCR shows this value on the page.",
         "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
@@ -56,7 +56,7 @@
       "name": "supplier_gstin",
       "value": "24AFAK5415M1Z7",
       "status": "review",
-      "trust": 0.0046,
+      "trust": 0.0027,
       "reasons": [
         "The supplier's GSTIN does not have the 15-character GSTIN pattern.",
         "Neither a second reading nor the OCR shows this value on the page.",
@@ -112,7 +112,7 @@
       "name": "buyer_gstin",
       "value": "21AATEK9267R1ZD",
       "status": "review",
-      "trust": 0.0064,
+      "trust": 0.0039,
       "reasons": [
         "The buyer's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
         "Neither a second reading nor the OCR shows this value on the page.",
@@ -172,7 +172,7 @@
       "name": "invoice_no",
       "value": "T1/89934/26-27",
       "status": "review",
-      "trust": 0.2125,
+      "trust": 0.2109,
       "reasons": [
         "Nothing on the page says that this is the invoice number.",
         "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
@@ -225,7 +225,7 @@
       "name": "invoice_date",
       "value": "11-06-2026",
       "status": "review",
-      "trust": 0.446,
+      "trust": 0.4784,
       "reasons": [
         "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
         "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
@@ -273,7 +273,7 @@
       "name": "place_of_supply",
       "value": "Gujarat, Code : 24",
       "status": "review",
-      "trust": 0.4715,
+      "trust": 0.5075,
       "reasons": [
         "Nothing on the page calls this the place of supply. A state in an address, or where the goods go, is not one.",
         "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
@@ -324,7 +324,7 @@
       "name": "taxable_value",
       "value": "48,702.12",
       "status": "review",
-      "trust": 0.1681,
+      "trust": 0.1617,
       "reasons": [
         "No single tax rate gives this tax, and no printed rate was read that explains it.",
         "Taxable value plus tax is 59,226.74, but the total shown is 58,900.00.",
@@ -373,7 +373,7 @@
       "name": "cgst",
       "value": "9,248.29",
       "status": "review",
-      "trust": 0.0575,
+      "trust": 0.0476,
       "reasons": [
         "The bill shows both IGST and CGST/SGST.",
         "CGST (9,248.29) and SGST (0.41) should be equal.",
@@ -430,7 +430,7 @@
       "name": "sgst",
       "value": "0.41",
       "status": "review",
-      "trust": 0.0626,
+      "trust": 0.0524,
       "reasons": [
         "The bill shows both IGST and CGST/SGST.",
         "CGST (9,248.29) and SGST (0.41) should be equal.",
@@ -488,7 +488,7 @@
       "name": "igst",
       "value": "1,275.92",
       "status": "review",
-      "trust": 0.0616,
+      "trust": 0.0514,
       "reasons": [
         "The bill shows both IGST and CGST/SGST.",
         "No single tax rate gives this tax, and no printed rate was read that explains it.",
@@ -540,7 +540,7 @@
       "name": "total",
       "value": "Rs.58,900.00",
       "status": "review",
-      "trust": 0.6711,
+      "trust": 0.7238,
       "reasons": [
         "Taxable value plus tax is 59,226.74, but the total shown is 58,900.00.",
         "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
@@ -597,7 +597,7 @@
       "name": "amount_in_words",
       "value": "Indian Rupees Fifty Eight Thousand Nine Hundred Only",
       "status": "review",
-      "trust": 0.8288,
+      "trust": 0.8742,
       "reasons": [
         "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
         "We could not find this value on the page.",
@@ -650,14 +650,23 @@
   "tokens": 21711,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "combined",
     "family": "tally_grid",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Rudrapurushp Sons Trading Co. - T1-89934-26-27"

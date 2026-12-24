@@ -652,6 +652,51 @@ def test_switch_starts_where_the_policy_stands_and_names_the_version(tmp_path: P
     assert (r.version.kind, r.version.state) == ("main", "changed")
 
 
+def _figures(name: str) -> tuple[str, str]:
+    s = json.loads((REPO / "results" / "gst.json").read_text(encoding="utf-8"))["stats"][name]
+    return tuple(f"{100 * s[k]['num'] / s[k]['den']:.1f}" for k in ("coverage", "wrong_rate"))
+
+
+def test_default_start_is_the_tested_version_and_the_switch_uses_the_tested_strict_one(tmp_path: Path, both_engines, monkeypatch):
+    import app.runner as runner_mod
+    from app.policy_adapter import DEFAULT_POLICY, PROVEN_POLICY
+    from pakka.trust.model import Policy
+
+    folder = REPO / "results" / "policies"
+    assert DEFAULT_POLICY == folder / "gst_ours.json"
+    r = runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path)
+    assert r.selection.policy == Policy.load(folder / "gst_ours.json", "gst")
+    with TestClient(create_app(mode="cache", runner=r, upload_dir=tmp_path / "up")) as client:
+        off = client.get("/api/state").json()
+        m = off["measured"]
+        assert (off["policy_kind"], off["policy_state"], m["bills"]) == ("main", "certified", 84)
+        assert (m["accepted"], m["wrong"]) == _figures("ours") and (m["proven_accepted"], m["proven_wrong"]) == _figures("ours_gate")
+        on = client.post("/api/settings/policy", json={"only_proven": True}).json()
+        assert (on["policy_kind"], on["only_proven_code"]) == ("strict", "strict")
+        assert (on["measured"]["accepted"], on["measured"]["wrong"]) == _figures("ours_gate") and "proven_accepted" not in on["measured"]
+        assert r.selection.policy == Policy.load(folder / PROVEN_POLICY, "gst")
+
+    # No figure for anything else than what was tested: another threshold, another policy, a missing engine, or no report
+    def measured(policy, name):
+        policy.save(tmp_path / name)
+        run = runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path, policy_path=tmp_path / name)
+        first = run.version.measured
+        run.set_only_proven(True)
+        return first, run.version.measured
+
+    assert measured(_frozen_policy(certified=True), "other_threshold.json") == (None, None)
+    assert measured(_frozen_policy(), "not_certified.json") == (None, None)
+    monkeypatch.setattr(runner_mod, "load_results", lambda: None)
+    assert runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path).version.measured is None
+    monkeypatch.undo()
+    monkeypatch.setattr(runner_mod, "_tesseract_problem", lambda: "gone.")
+    monkeypatch.setattr(runner_mod, "_rapid_problem", lambda _dir: "")
+    r = runner_mod.PipelineRunner(cache_only=True, cache_dir=tmp_path)
+    assert (r.version.state, r.version.measured) == ("changed", None)
+    r.set_only_proven(True)
+    assert (r.version.state, r.version.measured) == ("changed", None)
+
+
 def test_demo_and_static_switch_is_locked_in_the_true_position(tmp_path: Path):
     from app.policy_adapter import stored_state
 
@@ -673,6 +718,28 @@ def test_cache_only_accepts_one_file_of_answers(tmp_path: Path, both_engines):
     answers = tmp_path / "answers.jsonl"
     answers.write_text("", encoding="utf-8")
     assert PipelineRunner(cache_only=True, cache_dir=answers)._witnesses[0].dir == tmp_path / "witness"
+
+
+def test_a_wrong_policy_file_gives_a_plain_message(tmp_path: Path):
+    from app.runner import PipelineRunner
+
+    for name, text in (("a.json", "# Pakka"), ("b.json", "{}"), ("c.json", "[]")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match="not a Pakka policy"):
+            PipelineRunner(cache_only=True, cache_dir=tmp_path, policy_path=tmp_path / name)
+    with pytest.raises(FileNotFoundError, match="Policy file not found"):
+        PipelineRunner(cache_only=True, cache_dir=tmp_path, policy_path=tmp_path / "gone.json")
+
+
+def test_released_answers_are_only_read(tmp_path: Path, monkeypatch):
+    import app.runner as runner_mod
+
+    monkeypatch.setattr(runner_mod, "_tesseract_problem", lambda: "Tesseract is not installed.")
+    r = runner_mod.PipelineRunner(cache_only=True, cache_dir=RELEASED)      # needs no OCR engine: the words are stored
+    assert (r.ocr_warning, r.version.state, [w.live for w in r._witnesses]) == ("", "certified", [False, False])
+    for folder in (RELEASED, RELEASED / "mine"):
+        with pytest.raises(ValueError, match="released answers"):
+            runner_mod.PipelineRunner(server_url="http://127.0.0.1:9", cache_dir=folder)
 
 
 def test_remote_model_server_is_named(tmp_path: Path, monkeypatch):
@@ -704,10 +771,9 @@ def test_app_decides_exactly_like_the_pipeline_on_the_same_answers(tmp_path: Pat
     from pakka.trust import Policy
 
     policy_path = tmp_path / "gst_ours.json"
-    _frozen_policy(-2).save(policy_path)
+    Policy.load(REPO / "results" / "policies" / "gst_ours.json", "gst").save(policy_path)
     runner = PipelineRunner(cache_only=True, cache_dir=RELEASED, policy_path=policy_path, plan_path=REPO / "evals" / "frozen_plan.json")
-    for w in runner._witnesses:
-        w.live = False                                  # cached words only, and nothing new is written into cache/
+    assert not any(w.live for w in runner._witnesses)   # cached words only, and nothing new is written into cache/
     direct = Pipeline(ReplayReader(RELEASED), ocr.witnesses("gst", RELEASED / "witness", live=False), Policy.load(policy_path, "gst"),
                       protocol.pipeline_config(eval_config.PLAN))
     assert runner._base_config == direct.config and runner.selection.policy == direct.policy
@@ -739,13 +805,15 @@ def test_app_decides_exactly_like_the_pipeline_on_the_same_answers(tmp_path: Pat
 def test_one_command_rebuilds_the_demo_with_the_plain_label(tmp_path: Path, capsys):
     from app.build_real_demo import main
 
-    _frozen_policy(certified=True).save(tmp_path / "gst_ours.json")
-    assert main(["--policy", str(tmp_path / "gst_ours.json"), "--out", str(tmp_path / "demo")]) == 0
+    assert main(["--policy", str(REPO / "results" / "policies" / "gst_ours.json"), "--out", str(tmp_path / "demo")]) == 0
     out = capsys.readouterr().out
     assert "Main version, weights set on development bills" in out and "WARNING" not in out
     with TestClient(create_app(mode="demo", demo_dir=tmp_path / "demo")) as client:
         st = client.get("/api/state").json()
     assert (len(st["bills"]), st["policy_kind"], st["policy_state"], st["only_proven"]) == (12, "main", "certified", False)
+    assert (st["measured"]["accepted"], st["measured"]["wrong"]) == _figures("ours")
+    for made in (tmp_path / "demo").rglob("*.json"):          # the demo in the repository is this build
+        assert json.loads(made.read_text(encoding="utf-8")) == json.loads((DEFAULT_DEMO_DIR / made.relative_to(tmp_path / "demo")).read_text(encoding="utf-8"))
 
 
 def test_one_line_status_and_provenance_for_adopted_and_reviewed_fields():

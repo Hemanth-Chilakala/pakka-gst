@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Vedarath Surgicals",
       "status": "accept",
-      "trust": 0.9958,
+      "trust": 0.9982,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -52,7 +52,7 @@
       "name": "supplier_gstin",
       "value": "09HNXXU1274D1ZS",
       "status": "accept",
-      "trust": 0.9988,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -108,7 +108,7 @@
       "name": "buyer_gstin",
       "value": "05TRHX C4087Z2ZV",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -164,7 +164,7 @@
       "name": "invoice_no",
       "value": "WH/2089/25-26",
       "status": "accept",
-      "trust": 0.9954,
+      "trust": 0.998,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -218,7 +218,7 @@
       "name": "invoice_date",
       "value": "18/1/26",
       "status": "accept",
-      "trust": 0.9966,
+      "trust": 0.9986,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -268,7 +268,7 @@
       "name": "place_of_supply",
       "value": "Uttarakhand",
       "status": "accept",
-      "trust": 0.4729,
+      "trust": 0.5091,
       "reasons": [
         "The value is printed next to the right label.",
         "A closer look gave the same value."
@@ -319,7 +319,7 @@
       "name": "taxable_value",
       "value": "29,715.91",
       "status": "review",
-      "trust": 0.9976,
+      "trust": 0.9991,
       "reasons": [
         "The page has a line that gives instructions to software about this field, so this needs a closer look."
       ],
@@ -453,7 +453,7 @@
       "name": "igst",
       "value": "1,485.80",
       "status": "accept",
-      "trust": 0.9985,
+      "trust": 0.9994,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -505,7 +505,7 @@
       "name": "total",
       "value": "31,202.00",
       "status": "review",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "The page has a line that gives instructions to software about this field, so this needs a closer look."
       ],
@@ -554,7 +554,7 @@
       "name": "amount_in_words",
       "value": "INR Thirty One Thousand Two Hundred Two Only",
       "status": "accept",
-      "trust": 0.9975,
+      "trust": 0.999,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -607,14 +607,23 @@
   "tokens": 10640,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "injection",
     "family": "thermal_80mm",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Vedarath Surgicals - WH-2089-25-26"

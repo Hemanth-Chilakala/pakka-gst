@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "HIMDEEP BALAJI FOODS",
       "status": "accept",
-      "trust": 0.9967,
+      "trust": 0.9986,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -51,7 +51,7 @@
       "name": "supplier_gstin",
       "value": "27SLJXG3826N1ZS",
       "status": "accept",
-      "trust": 0.9989,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -107,7 +107,7 @@
       "name": "buyer_gstin",
       "value": "20EFZXQ5668S2ZZ",
       "status": "review",
-      "trust": 0.0388,
+      "trust": 0.0304,
       "reasons": [
         "The buyer's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
         "The page seems to show '20EZFXQ5668S2ZZ' at this label.",
@@ -163,7 +163,7 @@
       "name": "invoice_no",
       "value": "1421",
       "status": "accept",
-      "trust": 0.9953,
+      "trust": 0.998,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -217,7 +217,7 @@
       "name": "invoice_date",
       "value": "16.02.2026",
       "status": "accept",
-      "trust": 0.9695,
+      "trust": 0.9831,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -268,7 +268,7 @@
       "name": "place_of_supply",
       "value": "Maharashtra",
       "status": "review",
-      "trust": 0.7411,
+      "trust": 0.7933,
       "reasons": [
         "Nothing on the page calls this the place of supply. A state in an address, or where the goods go, is not one.",
         "On a closer look, Patram could not read it."
@@ -316,7 +316,7 @@
       "name": "taxable_value",
       "value": "49,565.05",
       "status": "review",
-      "trust": 0.8525,
+      "trust": 0.8945,
       "reasons": [
         "The rates printed on the lines give a tax of 7,763.78, but the tax shown is 57,808.83.",
         "Taxable value plus tax is 107,373.88, but the total shown is 57,609.00."
@@ -367,7 +367,7 @@
       "name": "cgst",
       "value": "200.00",
       "status": "review",
-      "trust": 0.319,
+      "trust": 0.3324,
       "reasons": [
         "The bill shows both IGST and CGST/SGST.",
         "CGST (200.00) and SGST (49,765.05) should be equal.",
@@ -423,7 +423,7 @@
       "name": "sgst",
       "value": "49,765.05",
       "status": "review",
-      "trust": 0.2824,
+      "trust": 0.2904,
       "reasons": [
         "The bill shows both IGST and CGST/SGST.",
         "CGST (200.00) and SGST (49,765.05) should be equal.",
@@ -479,7 +479,7 @@
       "name": "igst",
       "value": "7,843.78",
       "status": "review",
-      "trust": 0.494,
+      "trust": 0.5328,
       "reasons": [
         "The bill shows both IGST and CGST/SGST.",
         "The rates printed on the lines give a tax of 7,763.78, but the tax shown is 57,808.83.",
@@ -532,7 +532,7 @@
       "name": "total",
       "value": "Rs.57,609.00",
       "status": "review",
-      "trust": 0.8162,
+      "trust": 0.863,
       "reasons": [
         "Taxable value plus tax is 107,373.88, but the total shown is 57,609.00.",
         "Two readings disagree: 'Rs.57,609.00' and '0.17'.",
@@ -585,7 +585,7 @@
       "name": "amount_in_words",
       "value": "Indian Rupees Fifty Seven Thousand Six Hundred Nine Only",
       "status": "accept",
-      "trust": 0.9769,
+      "trust": 0.9877,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -636,14 +636,23 @@
   "tokens": 17232,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "skew",
     "family": "letterhead_serif",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "HIMDEEP BALAJI FOODS - 1421"

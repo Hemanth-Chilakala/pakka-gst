@@ -30,7 +30,7 @@ from pakka.trust import Policy
 from pakka.trust.model import by_signal
 
 from .models import doc_result_to_dict, sanitize_display_name
-from .policy_adapter import LABELS, STATES, describe, load_plan
+from .policy_adapter import DEFAULT_POLICY, VersionInfo, describe, load_plan, load_results
 from .rebuild_demo import rebuild_demo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -190,7 +190,7 @@ def build_real_demo(
         RapidWitness(witness_dir, live=False),
     ]
     pipeline = Pipeline(reader, witnesses, policy=policy, config=config)
-    version = describe(policy, setup=setup_of(config, witnesses), plan=load_plan())
+    version = describe(policy, setup=setup_of(config, witnesses), plan=load_plan(), results=load_results())
 
     with tempfile.TemporaryDirectory(prefix="pakka_real_demo_") as tmp:
         tmp_path = Path(tmp)
@@ -251,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Build app/demo/ from real cached Patram 1.5 outputs on 12 fit GST bills.",
     )
     ap.add_argument("--cache", type=Path, default=REPO_ROOT / "cache", help="Read-only cache directory containing Patram 1.5 and OCR answers")
-    ap.add_argument("--policy", type=Path, required=True, help="Policy JSON file (e.g. SIGNAL.json or a frozen-plan policy)")
+    ap.add_argument("--policy", type=Path, default=DEFAULT_POLICY, help="Policy file (default: results/policies/gst_ours.json)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT_DIR, help="Output demo folder (default: app/demo)")
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help="Fit GST manifest JSONL (must contain only role='fit' bills)")
     ap.add_argument("--images-root", type=Path, default=None, help="Root folder containing images/fit/*.jpg (default: $PAKKA_GST or ~/data/gst)")
@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     meta = json.loads((args.out / entries[0]["result"]).read_text(encoding="utf-8"))["meta"]
     print(f"Built {len(entries)} real Patram 1.5 demo bills in {args.out} (simulated=false)")
-    print(f"Version shown: {LABELS[meta['policy_kind']]}. {STATES[meta['policy_state']]}. [{meta['policy_version']}]")
+    print(f"Version shown: {VersionInfo(meta['policy_kind'], meta['policy_state'], meta['policy_version'], meta.get('policy_measured')).summary}")
     if meta["policy_kind"] != "main":
         print("WARNING: this policy is not the main version in evals/frozen_plan.json.")
     return 0

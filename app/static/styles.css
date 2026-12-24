@@ -1689,6 +1689,14 @@ kbd {
   flex-wrap: wrap;
 }
 
+.version-measured {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 20px 7px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
 .policy-strip-left {
   display: flex;
   align-items: center;
@@ -1862,6 +1870,10 @@ kbd {
   .policy-strip-inner {
     padding: 7px 12px;
     gap: 8px;
+  }
+
+  .version-measured {
+    padding: 0 12px 7px;
   }
 
   .policy-alerts {

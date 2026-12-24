@@ -1,6 +1,7 @@
 """Live pipeline runner wrapping pakka.pipeline.Pipeline with dual OCR, frozen plan config, and progress callbacks."""
 from __future__ import annotations
 
+import json
 import os
 import urllib.error
 from dataclasses import fields, replace
@@ -13,7 +14,16 @@ from PIL.Image import Image
 
 from pakka.types import DocResult, Generation, MissingGeneration, Reader
 
-from .policy_adapter import PolicySelection, VersionInfo, describe, load_plan, select_policy
+from .policy_adapter import (
+    DEFAULT_POLICY,
+    PolicySelection,
+    VersionInfo,
+    describe,
+    load_plan,
+    load_proven,
+    load_results,
+    select_policy,
+)
 
 ProgressCallback = Callable[[str, str], None]
 
@@ -27,6 +37,9 @@ class BillRunner(Protocol):
         doc_id: str,
         on_progress: ProgressCallback | None = None,
     ) -> DocResult: ...
+
+
+RELEASED_CACHE = Path(__file__).resolve().parent.parent / "cache"      # only read, never written
 
 
 def friendly_error_message(exc: BaseException) -> str:
@@ -119,16 +132,30 @@ def _rapid_problem(model_dir: str | Path | None) -> str:
     return ""
 
 
-def build_witnesses(cache_dir: str | Path, *, rapid_model_dir: str | Path | None = None) -> tuple[list[Any], list[str], str]:
+def load_policy(path: Path) -> Any:
+    from pakka.trust import Policy
+
+    if not path.is_file():
+        raise FileNotFoundError(f"Policy file not found: {path}")
+    try:
+        return Policy.load(path, "gst")
+    except (KeyError, TypeError, AttributeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"This file is not a Pakka policy: {path}") from exc
+
+
+def build_witnesses(cache_dir: str | Path, *, rapid_model_dir: str | Path | None = None, stored: bool = False) -> tuple[list[Any], list[str], str]:
     """Both OCR engines, Tesseract first because it decides where crops are cut. Returns `(witnesses, names that can run, warning)`.
 
     An engine that cannot run stays in the list: the pipeline then still uses its cached words, and otherwise reports it as
     missing on the page. Both use the same folder as the evaluation (`CACHE/witness`); the file names tell them apart.
+    `stored`: only the words that are there already; no engine runs and nothing is written.
     """
     from pakka.signals.witness import TesseractWitness
     from pakka.signals.witness_rapid import RapidWitness
 
     folder = Path(cache_dir) / "witness"
+    if stored:
+        return [TesseractWitness(folder, live=False), RapidWitness(folder, live=False)], ["Tesseract", "RapidOCR"], ""
     witnesses = [TesseractWitness(folder), RapidWitness(folder, model_dir=rapid_model_dir)]
     problems = {"Tesseract": _tesseract_problem(), "RapidOCR": _rapid_problem(rapid_model_dir)}
     running = [name for name, problem in problems.items() if not problem]
@@ -199,13 +226,13 @@ class PipelineRunner:
 
         # Settings first: a wrong plan or policy should not wait until the model is loaded.
         self._plan = load_plan(plan_path)
-        shipped_policy = Path(__file__).resolve().parent.parent / "pakka" / "trust" / "policy.json"
-        if policy_path:
-            self._base_policy = Policy.load(policy_path, "gst")
-        elif shipped_policy.is_file():
-            self._base_policy = Policy.load(shipped_policy, "gst")
+        self._results = load_results()
+        source = Path(policy_path) if policy_path else DEFAULT_POLICY
+        if policy_path or source.is_file():
+            self._base_policy = load_policy(source)
+            self._proven_policy = load_proven(self._base_policy, source, self._plan)
         else:
-            self._base_policy = default_policy()
+            self._base_policy, self._proven_policy = default_policy(), None
         self._base_config = pipeline_config(self._plan, self._base_policy.setup)
 
         cache = Path(cache_dir)
@@ -213,6 +240,8 @@ class PipelineRunner:
             answers, cache = cache, cache.parent
         else:
             answers = cache
+            if not cache_only and cache.resolve().is_relative_to(RELEASED_CACHE):
+                raise ValueError("cache/ holds the released answers, and new bills must not be mixed in. Leave --cache out, or name another folder.")
             cache.mkdir(parents=True, exist_ok=True)
 
         if cache_only:
@@ -253,7 +282,7 @@ class PipelineRunner:
             self._reader = CachingReader(base_reader, cache)
 
         self._witnesses, self.ocr_engines, self.ocr_warning = build_witnesses(
-            cache, rapid_model_dir=rapid_model_dir
+            cache, rapid_model_dir=rapid_model_dir, stored=cache_only and cache.resolve() == RELEASED_CACHE
         )
         host = (urlsplit(str(server_url)).hostname or str(server_url)) if server_url else ""
         self.remote_host = "" if host in ("", "localhost", "127.0.0.1", "::1") else host
@@ -265,14 +294,16 @@ class PipelineRunner:
         """Move the 'Only accept proven values' switch. None: the position of the loaded policy."""
         from pakka.pipeline import setup_of
 
-        sel = select_policy(self._base_policy, only_proven)
+        sel = select_policy(self._base_policy, only_proven, self._proven_policy)
         setup = setup_of(self._base_config, self._witnesses)
+        strict = sel.code == "strict"
         self.version = describe(
-            self._base_policy,
+            sel.policy if strict and self._proven_policy else self._base_policy,
             setup=setup,
             plan=self._plan,
-            strict=sel.code == "strict",
+            strict=strict,
             setup_ok=len(self.ocr_engines) == 2 and ocr_as_planned(self._plan),
+            results=self._results,
         )
         self.selection = sel
         return sel

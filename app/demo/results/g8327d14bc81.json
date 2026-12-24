@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "HIMNETRA TYRES & BATTERIES PVT. LTD.",
       "status": "accept",
-      "trust": 0.9245,
+      "trust": 0.9519,
       "reasons": [
         "The value is printed next to the right label.",
         "A closer look gave the same value."
@@ -51,7 +51,7 @@
       "name": "supplier_gstin",
       "value": "27EPCU078221",
       "status": "review",
-      "trust": 0.0005,
+      "trust": 0.0002,
       "reasons": [
         "The supplier's GSTIN does not have the 15-character GSTIN pattern.",
         "The page seems to show '32RZCXK2216Q2ZG' at this label.",
@@ -105,7 +105,7 @@
       "name": "buyer_gstin",
       "value": "32RZCXX2216Q2ZG",
       "status": "review",
-      "trust": 0.0056,
+      "trust": 0.0034,
       "reasons": [
         "The buyer's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
         "A closer look gave '32RZCXK2216Q2ZG' instead of '32RZCXX2216Q2ZG'.",
@@ -160,7 +160,7 @@
       "name": "invoice_no",
       "value": "7243",
       "status": "review",
-      "trust": 0.675,
+      "trust": 0.7277,
       "reasons": [
         "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
         "On a closer look, Patram could not read it.",
@@ -211,7 +211,7 @@
       "name": "invoice_date",
       "value": "01-01-2026",
       "status": "review",
-      "trust": 0.1005,
+      "trust": 0.0899,
       "reasons": [
         "Nothing on the page says that this is the invoice date.",
         "A closer look gave '03-01-2026' instead of '01-01-2026'.",
@@ -259,7 +259,7 @@
       "name": "place_of_supply",
       "value": "32 - Kerala",
       "status": "review",
-      "trust": 0.2676,
+      "trust": 0.2734,
       "reasons": [
         "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
         "A closer look gave '32 - Kozhikode' instead of '32 - Kerala'.",
@@ -304,7 +304,7 @@
       "name": "taxable_value",
       "value": "50383.65",
       "status": "accept",
-      "trust": 0.2743,
+      "trust": 0.281,
       "reasons": [
         "It fits the GST checks."
       ],
@@ -354,7 +354,7 @@
       "name": "cgst",
       "value": "4534.53",
       "status": "accept",
-      "trust": 0.6689,
+      "trust": 0.7215,
       "reasons": [
         "It fits the GST checks."
       ],
@@ -405,7 +405,7 @@
       "name": "sgst",
       "value": "4534.53",
       "status": "accept",
-      "trust": 0.6935,
+      "trust": 0.7465,
       "reasons": [
         "It fits the GST checks."
       ],
@@ -456,7 +456,7 @@
       "name": "igst",
       "value": "0.24",
       "status": "review",
-      "trust": 0.003,
+      "trust": 0.0017,
       "reasons": [
         "The other amounts of the bill add up only without this value.",
         "On a closer look, Patram could not read it.",
@@ -506,7 +506,7 @@
       "name": "total",
       "value": "59453/-",
       "status": "accept",
-      "trust": 0.2612,
+      "trust": 0.2661,
       "reasons": [
         "It fits the GST checks."
       ],
@@ -550,7 +550,7 @@
       "name": "amount_in_words",
       "value": "Indian Rupees Fifty Nine Thousand Four Hundred Fifty Three Only",
       "status": "accept",
-      "trust": 0.6159,
+      "trust": 0.6663,
       "reasons": [
         "It fits the GST checks."
       ],
@@ -604,14 +604,23 @@
   "tokens": 18827,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "phone",
     "family": "billbook_ruled",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "HIMNETRA TYRES & BATTERIES PVT. LTD. - 7243"

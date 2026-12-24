@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Bhanulata Balaji Electricals Pvt. Ltd.",
       "status": "accept",
-      "trust": 0.996,
+      "trust": 0.9983,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -52,7 +52,7 @@
       "name": "supplier_gstin",
       "value": "09QACXL1552M1ZO",
       "status": "accept",
-      "trust": 0.999,
+      "trust": 0.9997,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -108,7 +108,7 @@
       "name": "buyer_gstin",
       "value": "09FLCXU2241S1ZV",
       "status": "accept",
-      "trust": 0.999,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -164,7 +164,7 @@
       "name": "invoice_no",
       "value": "WH/1605/26-27",
       "status": "accept",
-      "trust": 0.9953,
+      "trust": 0.998,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -218,7 +218,7 @@
       "name": "invoice_date",
       "value": "08-Oct-2026",
       "status": "accept",
-      "trust": 0.9962,
+      "trust": 0.9984,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -269,7 +269,7 @@
       "name": "place_of_supply",
       "value": "Uttar Pradesh (09)",
       "status": "accept",
-      "trust": 0.9935,
+      "trust": 0.9971,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -319,7 +319,7 @@
       "name": "taxable_value",
       "value": "70510.55",
       "status": "accept",
-      "trust": 0.9982,
+      "trust": 0.9993,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -371,7 +371,7 @@
       "name": "cgst",
       "value": "6345.95",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -424,7 +424,7 @@
       "name": "sgst",
       "value": "6345.95",
       "status": "accept",
-      "trust": 0.9988,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -477,7 +477,7 @@
       "name": "igst",
       "value": "0.00",
       "status": "accept",
-      "trust": 0.9983,
+      "trust": 0.9993,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -528,7 +528,7 @@
       "name": "total",
       "value": "₹83202.00",
       "status": "accept",
-      "trust": 0.9976,
+      "trust": 0.999,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -580,7 +580,7 @@
       "name": "amount_in_words",
       "value": "Indian Rupees Eighty Three Thousand Two Hundred Two Only",
       "status": "accept",
-      "trust": 0.9982,
+      "trust": 0.9993,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -631,14 +631,23 @@
   "tokens": 10663,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "clean",
     "family": "tally_grid",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Bhanulata Balaji Electricals Pvt. Ltd. - WH-1605-26-27"

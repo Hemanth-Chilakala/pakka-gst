@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Rudrasetu Bros Steel Traders Pvt. Ltd.",
       "status": "accept",
-      "trust": 0.9955,
+      "trust": 0.9981,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -52,7 +52,7 @@
       "name": "supplier_gstin",
       "value": "07VR CXA8272S1Z8",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -109,7 +109,7 @@
       "name": "buyer_gstin",
       "value": "07DBYXX9272T2Z9",
       "status": "accept",
-      "trust": 0.9989,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -165,7 +165,7 @@
       "name": "invoice_no",
       "value": "3199",
       "status": "accept",
-      "trust": 0.9956,
+      "trust": 0.9981,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -219,7 +219,7 @@
       "name": "invoice_date",
       "value": "10/7/26",
       "status": "accept",
-      "trust": 0.9967,
+      "trust": 0.9986,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -270,7 +270,7 @@
       "name": "place_of_supply",
       "value": "Delhi (07)",
       "status": "accept",
-      "trust": 0.9944,
+      "trust": 0.9976,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -320,7 +320,7 @@
       "name": "taxable_value",
       "value": "287209.53",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -372,7 +372,7 @@
       "name": "cgst",
       "value": "25848.86",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -425,7 +425,7 @@
       "name": "sgst",
       "value": "25848.86",
       "status": "accept",
-      "trust": 0.9988,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -478,7 +478,7 @@
       "name": "igst",
       "value": "0.00",
       "status": "accept",
-      "trust": 0.9988,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -529,7 +529,7 @@
       "name": "total",
       "value": "338907.00",
       "status": "accept",
-      "trust": 0.9987,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -580,7 +580,7 @@
       "name": "amount_in_words",
       "value": "Rupees Three Lakh Thirty Eight Thousand Nine Hundred Seven Only",
       "status": "accept",
-      "trust": 0.9981,
+      "trust": 0.9993,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -634,14 +634,23 @@
   "tokens": 11615,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "clean",
     "family": "letterhead_serif",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Rudrasetu Bros Steel Traders Pvt. Ltd. - 3199"

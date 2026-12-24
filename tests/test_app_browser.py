@@ -92,6 +92,11 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             assert "Real Patram 1.5 output on synthetic development bills" in real_banner_en
             strip = page.locator("#policy-strip")
             assert "Main version, weights set on development bills" in strip.inner_text()
+            figures = page.locator("#version-measured").inner_text()
+            assert "On 84 test bills with new layouts: 71.9% of values accepted, 2.7% of those wrong." in figures
+            assert "55.8% accepted, 0.5% of those wrong." in figures
+            assert page.locator("#version-state-pill").is_hidden()
+            assert "They are not test bills" in real_banner_en
             assert "SIGNAL" not in page.locator("body").inner_text()
             assert "SIGNAL" in page.locator("#policy-note-text").get_attribute("title")
             assert page.locator("#toggle-only-proven").is_disabled()
@@ -100,9 +105,13 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             handled = page.locator("#kpi-handled-ratio").inner_text()
             assert "Sample data, not model output" not in page.locator("body").inner_text()
             assert "Bills stay on this machine" in page.locator("body").inner_text()
-            assert "guaranteed" not in page.locator("body").inner_text().lower()
+            for claim in ("guaranteed", "certified", "zero errors", "not yet tested"):
+                assert claim not in page.locator("body").inner_text().lower()
             assert page.locator("#bill-list-body tr").count() == 12
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+
+            page.set_input_files("#file-input", {"name": "mine.jpg", "mimeType": "image/jpeg", "buffer": b"x"})
+            assert "Your file was not read" in page.locator("#upload-feedback").inner_text()
 
             # 2. Open printed-wrong bill (ge941a83be20) -> Review Desk
             page.locator("#bill-list-body tr", has_text="Shree Rudrapushp Textiles").click()
@@ -300,6 +309,7 @@ def test_browser_static_export_site_works_standalone(tmp_path: Path):
             assert page.locator("#real-demo-banner").is_visible()
             assert "Real Patram 1.5 output on synthetic development bills" in page.locator("#real-demo-banner").inner_text()
             assert "Main version" in page.locator("#policy-strip").inner_text()
+            assert "71.9%" in page.locator("#version-measured").inner_text()
             assert page.locator("#toggle-only-proven").is_disabled()
             assert not page.locator("#toggle-only-proven").is_checked()
             assert "not yet available" not in (static_out / "app.js").read_text(encoding="utf-8")
@@ -412,6 +422,7 @@ def test_browser_page_holds_provenance_policy_strip_and_ocr_warning(tmp_path: Pa
 
             # One OCR engine is missing: the page says that this is not the tested setup
             assert "Set up differently" in page.locator("#version-state-pill").inner_text()
+            assert page.locator("#version-measured").is_hidden()
             assert "one of two OCR engines" in page.locator("#ocr-warning-banner").inner_text()
 
             # The switch starts off for a SIGNAL policy. Turned on, the page says what that means

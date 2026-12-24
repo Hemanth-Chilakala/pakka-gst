@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "SHREE VEDAGIRI FOODS",
       "status": "accept",
-      "trust": 0.9962,
+      "trust": 0.9984,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -51,7 +51,7 @@
       "name": "supplier_gstin",
       "value": "10QWQXK6574K1Z7",
       "status": "accept",
-      "trust": 0.999,
+      "trust": 0.9997,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -107,7 +107,7 @@
       "name": "buyer_gstin",
       "value": "10CFMXX1904X2Z4",
       "status": "accept",
-      "trust": 0.9987,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -162,7 +162,7 @@
       "name": "invoice_no",
       "value": "CR25096999",
       "status": "accept",
-      "trust": 0.9884,
+      "trust": 0.9944,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -216,7 +216,7 @@
       "name": "invoice_date",
       "value": "30-Sep-2025",
       "status": "accept",
-      "trust": 0.997,
+      "trust": 0.9988,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -264,7 +264,7 @@
       "name": "place_of_supply",
       "value": "बिहार, Code: 10",
       "status": "accept",
-      "trust": 0.9907,
+      "trust": 0.9956,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -314,7 +314,7 @@
       "name": "taxable_value",
       "value": "72,528.42",
       "status": "accept",
-      "trust": 0.9873,
+      "trust": 0.9938,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -366,7 +366,7 @@
       "name": "cgst",
       "value": "2,530.62",
       "status": "accept",
-      "trust": 0.9983,
+      "trust": 0.9993,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -419,7 +419,7 @@
       "name": "sgst",
       "value": "2,530.62",
       "status": "accept",
-      "trust": 0.9987,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -472,7 +472,7 @@
       "name": "igst",
       "value": "0.34",
       "status": "review",
-      "trust": 0.0144,
+      "trust": 0.0098,
       "reasons": [
         "The other amounts of the bill add up only without this value.",
         "On a closer look, Patram could not read it.",
@@ -521,7 +521,7 @@
       "name": "total",
       "value": "Rs.77,590.00",
       "status": "accept",
-      "trust": 0.9978,
+      "trust": 0.9991,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -573,7 +573,7 @@
       "name": "amount_in_words",
       "value": "Indian Rupees Seventy Seven Thousand Five Hundred Ninety Only",
       "status": "accept",
-      "trust": 0.9978,
+      "trust": 0.9992,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -624,14 +624,23 @@
   "tokens": 12971,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "bilingual",
     "family": "bilingual_trader",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "SHREE VEDAGIRI FOODS - CR25096999"

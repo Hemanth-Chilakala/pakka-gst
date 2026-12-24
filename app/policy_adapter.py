@@ -1,7 +1,10 @@
 """Which version of Pakka decides, in plain words, and the 'Only accept proven values' switch.
 
 The switch starts where the loaded policy stands: off for a SIGNAL policy, on for a GATE policy. Turning it on over a SIGNAL
-policy gives `Policy.with_mode(GATE)`: stricter, and not the version that was evaluated. A GATE policy cannot be loosened.
+policy gives the proven-values-only policy that was frozen and tested beside it, or, without that file, `Policy.with_mode(GATE)`,
+which was never measured. A GATE policy cannot be loosened.
+
+Test figures are read from results/gst.json and shown only for exactly the policy and setup that they were measured with.
 
 `kind` and `state` are codes. The page translates them; `LABELS` and `STATES` hold the English text for the API and the command line.
 """
@@ -15,6 +18,10 @@ from typing import Any, Iterable
 from pakka.trust.model import GATE, SIGNAL, Policy, by_signal
 
 DEFAULT_PLAN = Path(__file__).resolve().parent.parent / "evals" / "frozen_plan.json"
+RESULTS = Path(__file__).resolve().parent.parent / "results"
+RESULTS_FILE = RESULTS / "gst.json"
+DEFAULT_POLICY = RESULTS / "policies" / "gst_ours.json"
+PROVEN_POLICY = "gst_ours_gate.json"        # lies beside the main policy
 
 LABELS = {
     "main": "Main version, weights set on development bills",
@@ -26,7 +33,7 @@ LABELS = {
     "stored": "Stored results, version not recorded",
 }
 STATES = {
-    "certified": "Error limit tested on separate bills",
+    "certified": "Tested on separate bills",
     "not_confirmed": "Error limit not confirmed on separate bills",
     "fit_only": "Not yet tested on separate bills",
     "changed": "Set up differently from the tested version",
@@ -50,6 +57,7 @@ class VersionInfo:
     kind: str
     state: str
     technical: str
+    measured: dict[str, Any] | None = None      # its figures on the test bills, from `measured_for`
 
     def as_state(self) -> dict[str, Any]:
         return {
@@ -59,10 +67,20 @@ class VersionInfo:
             "policy_technical": self.technical,
             "calibrated": self.state == "certified",
             "calibration_note": STATES.get(self.state, self.state),
+            "measured": self.measured,
         }
 
     def as_meta(self) -> dict[str, Any]:
-        return {"policy_kind": self.kind, "policy_state": self.state, "policy_version": self.technical}
+        meta = {"policy_kind": self.kind, "policy_state": self.state, "policy_version": self.technical}
+        return {**meta, "policy_measured": self.measured} if self.measured else meta
+
+    @property
+    def summary(self) -> str:
+        """One line for the command line."""
+        m = self.measured
+        tested = (f"On {m['bills']} test bills with new layouts: {m['accepted']}% of values accepted, {m['wrong']}% of those wrong"
+                  if m else STATES.get(self.state, self.state))
+        return ". ".join(x for x in (LABELS.get(self.kind, self.kind), tested) if x) + f". [{self.technical}]"
 
 
 def load_plan(path: str | Path | None = None) -> dict[str, Any] | None:
@@ -78,6 +96,43 @@ def load_plan(path: str | Path | None = None) -> dict[str, Any] | None:
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"This file is not a Pakka evaluation plan: {target}") from exc
     return plan
+
+
+def load_results(path: str | Path = RESULTS_FILE) -> dict[str, Any] | None:
+    """The report of the scored run, or None where it is not there or cannot be read: then no figure is shown."""
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        return doc if doc["dataset"] == "gst" else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def measured_for(policy: Policy, entry: str | None, results: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The test figures of this very policy: a frozen system by content, at the threshold and with the verdict of the report."""
+    def figures(name: str) -> tuple[str, str]:
+        s = results["stats"][name]
+        return tuple(f"{100 * s[k]['value']:.1f}" for k in ("coverage", "wrong_rate"))
+
+    try:
+        reported = results["policies"][entry]
+        if policy.threshold is None or not policy.certified or not reported["certified"] or abs(reported["threshold"] - policy.threshold) > 1e-6:
+            return None
+        accepted, wrong = figures(entry)
+        out = {"bills": int(results["sizes"]["test_groups"]), "accepted": accepted, "wrong": wrong}
+        if entry == "ours" and results["policies"]["ours_gate"]["certified"]:
+            out["proven_accepted"], out["proven_wrong"] = figures("ours_gate")
+        return out
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def load_proven(base: Policy, beside: Path, plan: dict[str, Any] | None) -> Policy | None:
+    """The frozen proven-values-only policy that lies beside the main one, if both are the ones of the plan and made with the same setup."""
+    path = beside.parent / PROVEN_POLICY
+    if _plan_entry(base, plan) != "ours" or not path.is_file():
+        return None
+    proven = Policy.load(path, "gst")
+    return proven if _plan_entry(proven, plan) == "ours_gate" and proven.setup == base.setup and proven.certified else None
 
 
 def _plan_entry(policy: Policy, plan: dict[str, Any] | None) -> str | None:
@@ -101,7 +156,8 @@ def technical_name(policy: Policy, adopt_crop: bool) -> str:
     return f"{mode} (gate {policy.gate}, {'ADOPT' if adopt_crop else 'NO-ADOPT'}, {status})"
 
 
-def describe(base: Policy, *, setup: dict[str, Any], plan: dict[str, Any] | None = None, strict: bool = False, setup_ok: bool = True) -> VersionInfo:
+def describe(base: Policy, *, setup: dict[str, Any], plan: dict[str, Any] | None = None, strict: bool = False, setup_ok: bool = True,
+             results: dict[str, Any] | None = None) -> VersionInfo:
     """`base`: the policy as loaded. `setup`: `pakka.pipeline.setup_of` of this run. `setup_ok`: False when the run is known to differ from the plan."""
     used = (base.with_mode(GATE) if strict else base).check("gst").under(setup)
     technical = technical_name(used, bool(setup.get("adopt_crop")))
@@ -121,7 +177,8 @@ def describe(base: Policy, *, setup: dict[str, Any], plan: dict[str, Any] | None
         state = "not_confirmed"
     else:
         state = "fit_only"
-    return VersionInfo(kind, state, technical)
+    measured = measured_for(base, entry, results) if state == "certified" else None
+    return VersionInfo("strict" if strict else kind, state, technical, measured)
 
 
 @dataclass(frozen=True)
@@ -136,14 +193,14 @@ class PolicySelection:
         return SWITCH_NOTES[self.code]
 
 
-def select_policy(base: Policy, only_proven: bool | None = None) -> PolicySelection:
-    """`only_proven=None`: the position of the loaded policy."""
+def select_policy(base: Policy, only_proven: bool | None = None, proven: Policy | None = None) -> PolicySelection:
+    """`only_proven=None`: the position of the loaded policy. `proven`: the tested policy for the switch, from `load_proven`."""
     if not by_signal(base.model.system):
         if "proof" in base.model.system.blocks:
             return PolicySelection(base, True, True, "fixed")
         return PolicySelection(base, False, True, "")
     if only_proven:
-        return PolicySelection(base.with_mode(GATE), True, False, "strict")
+        return PolicySelection(proven or base.with_mode(GATE), True, False, "strict")
     return PolicySelection(base.with_mode(SIGNAL), False, False, "")
 
 
@@ -154,7 +211,7 @@ def stored_version(doc: dict[str, Any]) -> VersionInfo:
     if doc.get("simulated"):
         return VersionInfo("simulated", "", technical)
     if meta.get("policy_kind"):
-        return VersionInfo(str(meta["policy_kind"]), str(meta.get("policy_state") or ""), technical)
+        return VersionInfo(str(meta["policy_kind"]), str(meta.get("policy_state") or ""), technical, meta.get("policy_measured"))
     kind = {"SIGNAL": "main", "GATE": "gate"}.get(str(meta.get("policy_mode")))
     if kind is None:
         return VersionInfo("stored", "", technical)

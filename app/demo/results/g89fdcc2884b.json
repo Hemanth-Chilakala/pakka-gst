@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Rudrasagar Printers Pvt. Ltd.",
       "status": "accept",
-      "trust": 0.9968,
+      "trust": 0.9987,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -51,7 +51,7 @@
       "name": "supplier_gstin",
       "value": "05QLDXY1292K1ZU",
       "status": "accept",
-      "trust": 0.9988,
+      "trust": 0.9996,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -199,7 +199,7 @@
       "name": "invoice_date",
       "value": "18th April 2026",
       "status": "accept",
-      "trust": 0.9966,
+      "trust": 0.9986,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -247,7 +247,7 @@
       "name": "place_of_supply",
       "value": "Telangana, Code: 36",
       "status": "accept",
-      "trust": 0.9927,
+      "trust": 0.9967,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -298,7 +298,7 @@
       "name": "taxable_value",
       "value": "16,927.25",
       "status": "accept",
-      "trust": 0.9984,
+      "trust": 0.9994,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -434,7 +434,7 @@
       "name": "igst",
       "value": "2,735.89",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -486,7 +486,7 @@
       "name": "total",
       "value": "Rs. 19,663.00",
       "status": "accept",
-      "trust": 0.9957,
+      "trust": 0.9982,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -581,14 +581,23 @@
   "tokens": 7785,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "missing",
     "family": "thermal_80mm",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Rudrasagar Printers Pvt. Ltd."

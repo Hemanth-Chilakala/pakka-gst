@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Rudragiri Bros Printers",
       "status": "accept",
-      "trust": 0.962,
+      "trust": 0.9782,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -51,7 +51,7 @@
       "name": "supplier_gstin",
       "value": "36HGQXZC236CIZ8",
       "status": "review",
-      "trust": 0.0006,
+      "trust": 0.0003,
       "reasons": [
         "The supplier's GSTIN does not have the 15-character GSTIN pattern.",
         "The page seems to show '36GBSXM5913CIZY' at this label.",
@@ -105,7 +105,7 @@
       "name": "buyer_gstin",
       "value": "36GBSXMS91SCIZY",
       "status": "review",
-      "trust": 0.0023,
+      "trust": 0.0012,
       "reasons": [
         "The buyer's GSTIN does not have the 15-character GSTIN pattern.",
         "Neither a second reading nor the OCR shows this value on the page.",
@@ -163,7 +163,7 @@
       "name": "invoice_no",
       "value": "GST/25-26/4127",
       "status": "accept",
-      "trust": 0.9309,
+      "trust": 0.9566,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -218,7 +218,7 @@
       "name": "invoice_date",
       "value": "8-Sep-25",
       "status": "accept",
-      "trust": 0.9917,
+      "trust": 0.9962,
       "reasons": [
         "Two different readings agree.",
         "A closer look gave the same value."
@@ -270,7 +270,7 @@
       "name": "place_of_supply",
       "value": "Telangana",
       "status": "accept",
-      "trust": 0.9814,
+      "trust": 0.9904,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -318,7 +318,7 @@
       "name": "taxable_value",
       "value": "56,751.98",
       "status": "review",
-      "trust": 0.1568,
+      "trust": 0.1494,
       "reasons": [
         "The item lines add up to 58,564.98, not the taxable value of 56,751.98. Tax, a discount or a charge may explain it.",
         "Taxable value plus tax is 65,485.94, but the total shown is 65,286.00.",
@@ -366,7 +366,7 @@
       "name": "cgst",
       "value": "4,366.98",
       "status": "review",
-      "trust": 0.1003,
+      "trust": 0.0897,
       "reasons": [
         "Taxable value plus tax is 65,485.94, but the total shown is 65,286.00.",
         "Neither a second reading nor the OCR shows this value on the page.",
@@ -420,7 +420,7 @@
       "name": "sgst",
       "value": "4,366.98",
       "status": "review",
-      "trust": 0.3535,
+      "trust": 0.3722,
       "reasons": [
         "Taxable value plus tax is 65,485.94, but the total shown is 65,286.00.",
         "Neither a second reading nor the OCR shows this value on the page.",
@@ -477,7 +477,7 @@
       "name": "igst",
       "value": "0.00",
       "status": "review",
-      "trust": 0.2421,
+      "trust": 0.2444,
       "reasons": [
         "Taxable value plus tax is 65,485.94, but the total shown is 65,286.00.",
         "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
@@ -530,7 +530,7 @@
       "name": "total",
       "value": "₹65,286.00",
       "status": "review",
-      "trust": 0.7597,
+      "trust": 0.8111,
       "reasons": [
         "Taxable value plus tax is 65,485.94, but the total shown is 65,286.00.",
         "We could not find this value on the page.",
@@ -576,7 +576,7 @@
       "name": "amount_in_words",
       "value": "Indian Rupees Sixty Five Thousand Two Hundred Eighty Six Only",
       "status": "accept",
-      "trust": 0.9125,
+      "trust": 0.9429,
       "reasons": [
         "Two different readings agree.",
         "It fits the GST checks."
@@ -629,14 +629,23 @@
   "tokens": 14484,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "phone",
     "family": "letterhead_serif",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Rudragiri Bros Printers - GST-25-26-4127"

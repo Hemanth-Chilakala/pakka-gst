@@ -5,7 +5,7 @@
       "name": "supplier_name",
       "value": "Madhulata Paper Mart Pvt. Ltd.",
       "status": "accept",
-      "trust": 0.9965,
+      "trust": 0.9985,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -51,7 +51,7 @@
       "name": "supplier_gstin",
       "value": "21DLXXL4401L1ZF",
       "status": "accept",
-      "trust": 0.9481,
+      "trust": 0.9688,
       "reasons": [
         "The value is printed next to the right label.",
         "It fits the GST checks."
@@ -108,7 +108,7 @@
       "name": "buyer_gstin",
       "value": "33CJQXH3291X1ZO",
       "status": "accept",
-      "trust": 0.9939,
+      "trust": 0.9973,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -164,7 +164,7 @@
       "name": "invoice_no",
       "value": "WH/3936/25-26",
       "status": "accept",
-      "trust": 0.9962,
+      "trust": 0.9984,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -218,7 +218,7 @@
       "name": "invoice_date",
       "value": "8-Jan-26",
       "status": "accept",
-      "trust": 0.9967,
+      "trust": 0.9986,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label."
@@ -269,7 +269,7 @@
       "name": "place_of_supply",
       "value": "Tamil Nadu (33)",
       "status": "accept",
-      "trust": 0.9942,
+      "trust": 0.9974,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -319,7 +319,7 @@
       "name": "taxable_value",
       "value": "48,924.90",
       "status": "accept",
-      "trust": 0.9984,
+      "trust": 0.9994,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -371,7 +371,7 @@
       "name": "cgst",
       "value": "0.00",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -423,7 +423,7 @@
       "name": "sgst",
       "value": "0.00",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -475,7 +475,7 @@
       "name": "igst",
       "value": "8,498.68",
       "status": "accept",
-      "trust": 0.9986,
+      "trust": 0.9995,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -527,7 +527,7 @@
       "name": "total",
       "value": "₹ 57,424.00",
       "status": "accept",
-      "trust": 0.9979,
+      "trust": 0.9992,
       "reasons": [
         "Two different readings agree.",
         "The value is printed next to the right label.",
@@ -579,7 +579,7 @@
       "name": "amount_in_words",
       "value": "Fifty Seven Thousand Four Hundred Twenty Four Rupees Only",
       "status": "accept",
-      "trust": 0.9963,
+      "trust": 0.9985,
       "reasons": [
         "Two different readings agree.",
         "It fits the GST checks."
@@ -634,14 +634,23 @@
   "tokens": 11826,
   "seconds": 0.0,
   "simulated": false,
-  "policy": "SIGNAL (gate 8, ADOPT, fitted on fit)",
+  "policy": "SIGNAL (gate 8, ADOPT, certified)",
   "meta": {
     "condition": "occlusion",
     "family": "tally_grid",
-    "policy_certified": false,
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, ADOPT, certified)",
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "71.9",
+      "wrong": "2.7",
+      "proven_accepted": "55.8",
+      "proven_wrong": "0.5"
+    },
+    "policy_certified": true,
     "policy_gate": 8,
     "policy_mode": "SIGNAL",
-    "policy_version": "SIGNAL (gate 8, ADOPT, fitted on fit)",
     "role": "fit",
     "source": "patram_1_5_synthetic_dev",
     "display_name": "Madhulata Paper Mart Pvt. Ltd. - WH-3936-25-26"
