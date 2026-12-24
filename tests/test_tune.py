@@ -204,10 +204,15 @@ def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
         (tmp_path / f"c{i}/answers.jsonl").write_text("".join(json.dumps({"k": r.key}) + "\n" for r in keys))
     assert asks[0].key in Cache(tmp_path / "c0")
     (tmp_path / "shas.json").write_text("{}")
+    folder = tmp_path / "some-adapter"
+    folder.mkdir()
+    (folder / "adapter_model.safetensors").write_bytes(b"weights")
+    (folder / "adapter_config.json").write_text("{}")
 
     def upload(slug, box):
         with zipfile.ZipFile(box / "box.zip") as z, zipfile.ZipFile(box / "images.zip") as y:
             sent.update(requests={Path(n).stem for n in z.namelist() if n.startswith("requests/") and n.endswith(".json")}, images=y.namelist())
+            z.extractall(tmp_path / "input/box")
     monkeypatch.setattr(kaggle_run, "upload", upload)
     monkeypatch.setattr(kaggle_run, "username", lambda: "u")
     monkeypatch.setattr(kaggle_run, "quota", lambda: "")
@@ -215,10 +220,22 @@ def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
     monkeypatch.setattr(kaggle_run, "STATE", tmp_path / "state.json")
     real = kaggle_run.tempfile.TemporaryDirectory
     monkeypatch.setattr(kaggle_run.tempfile, "TemporaryDirectory", lambda dir=None: real(dir=tmp_path))
-    args = ["kaggle_run", "start", "--jobs", str(tmp_path / "jobs"), "--shas", str(tmp_path / "shas.json"), "--done", str(tmp_path / "c0"), str(tmp_path / "c1")]
+    args = ["kaggle_run", "start", "--jobs", str(tmp_path / "jobs"), "--shas", str(tmp_path / "shas.json"), "--have", str(tmp_path / "c0"), str(tmp_path / "c1"),
+            "--adapter", str(folder)]
     monkeypatch.setattr("sys.argv", args)
     kaggle_run.main()
     assert sent["requests"] == {r.key for r in asks[3:]} and len(sent["images"]) == 2
+
+    # The part of the kernel that compares the files it loads with those that were sent.
+    text = (Path(kaggle_run.__file__).parent / "kaggle_kernel.py").read_text(encoding="utf-8")
+    text = text[text.index("adapters = [p.parent"):text.index("wheels = ")]
+    run = lambda: exec("import hashlib, json, sys\n" + text, {"code": tmp_path / "input/box", "OUT": tmp_path / "out"})
+    run()
+    assert json.loads((tmp_path / "out/adapters.json").read_text()) == {engine.revision_of(folder): {
+        "name": "some-adapter", "sha256": engine.sha256(folder / "adapter_model.safetensors"), "config_sha256": engine.sha256(folder / "adapter_config.json")}}
+    (tmp_path / "input/box/adapters/some-adapter/adapter_config.json").write_text('{"lora_alpha": 1}')
+    with pytest.raises(SystemExit):
+        run()
 
 
 def test_the_cache_key_names_the_adapter(tmp_path):

@@ -1,5 +1,5 @@
 """Runs inside a private Kaggle session (2 x T4, no internet): answers the attached requests with the original model and the attached adapters."""
-import json, os, subprocess, sys, time, zipfile
+import hashlib, json, os, subprocess, sys, time, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -56,6 +56,17 @@ jobs.mkdir(exist_ok=True)
 (jobs / "images").symlink_to(find("*.png").parent)
 adapters = [p.parent for p in sorted((code / "adapters").glob("*/adapter_model.safetensors"))]
 print("PAKKA_ADAPTERS", [a.name for a in adapters], flush=True)
+# The files that are really loaded must be those that were sent; the revision alone names only the weights.
+sent, got = json.loads((code / "adapters.json").read_text()), {}
+for a in adapters:
+    weights_sha, config_sha = (hashlib.sha256((a / f).read_bytes()).hexdigest() for f in ("adapter_model.safetensors", "adapter_config.json"))
+    revision = next((r for r in sent if r.endswith(f"+{a.name}-{weights_sha[:12]}")), a.name)
+    got[revision] = {"name": a.name, "sha256": weights_sha, "config_sha256": config_sha}
+if got != sent:
+    print("PAKKA_FAIL adapters are not the ones that were sent", json.dumps(got), flush=True)
+    sys.exit(3)
+OUT.mkdir(parents=True, exist_ok=True)
+(OUT / "adapters.json").write_text(json.dumps(got, indent=1))
 wheels = [str(p) for p in find("transformers-4.57.6*.whl").parent.glob("*.whl")]
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-index", "--no-deps", "--target", "/tmp/site", *wheels], check=True)
 weights = fetch(find("model.safetensors.index.json").parent, Path("/tmp/weights"))

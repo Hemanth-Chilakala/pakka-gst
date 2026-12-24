@@ -2,7 +2,7 @@
 
     python -m tune.kaggle_run images --jobs QUEUE [QUEUE ...]                once: the page and crop images as a private dataset
     python -m tune.kaggle_run start --adapter FOLDER ... [--crops fit_aims.jsonl --base CACHE] [--check 8] [--hours 1.2]
-    python -m tune.kaggle_run start --adapter FOLDER --jobs QUEUE --done CACHE ... --hours 4    any queue: what no CACHE has, both models mixed
+    python -m tune.kaggle_run start --adapter FOLDER --jobs QUEUE --have CACHE ... --hours 4    any queue: what no CACHE has, both models mixed
     python -m tune.kaggle_run fetch --home FOLDER                              waits and brings the answers home
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ def main() -> None:
     ap.add_argument("--shas", type=Path, default=Path("~/work/T/fit_shas.json").expanduser())
     ap.add_argument("--crops", type=Path)
     ap.add_argument("--base", type=Path)
-    ap.add_argument("--done", nargs="+", default=[], type=Path, help="caches with answers: what is in one of them is not asked again")
+    ap.add_argument("--have", "--done", dest="done", nargs="+", default=[], type=Path, help="caches with answers: what is in one of them is not asked again")
     ap.add_argument("--check", type=int, default=0, help="also this many Read A of the original model, to compare with the stored ones")
     ap.add_argument("--hours", type=float, default=1.2)
     ap.add_argument("--home", type=Path)
@@ -84,6 +84,8 @@ def main() -> None:
                 raise SystemExit("nothing to ask")
             for r in requests:
                 (box / "requests" / f"{r.key}.json").write_text(json.dumps(r.to_json(), ensure_ascii=False), encoding="utf-8")
+            (box / "adapters.json").write_text(json.dumps({f["revision"]: {"name": f["adapter"], "sha256": f["adapter_model.safetensors"],
+                                                                           "config_sha256": f["adapter_config.json"]} for f in files}, indent=1))
             for part in ("pakka", "tune"):
                 shutil.copytree(ROOT / part, box / part, ignore=shutil.ignore_patterns("__pycache__"))
             shutil.make_archive(str(up / "box"), "zip", box)
