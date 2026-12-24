@@ -46,6 +46,8 @@ class Example:
 
 def unreadable(f: dict) -> str | None:
     """None: a normal value. "null": covered. "skip": not legible, but part of it can be seen."""
+    if f.get("unsure"):                 # the label itself is in doubt (tune/mix.py)
+        return "skip"
     if not f["present"] or f["legible"] is not False:
         return None
     return "null" if (f.get("legibility") or {}).get("ink_kept", 1.0) < COVERED else "skip"
@@ -94,6 +96,8 @@ def aim(size, name: str, fields: dict, rng: random.Random):
 def answer_in(name: str, fields: dict, box) -> str | None:
     """What a closer look at this part of the page should say. None when that is not clear: cut through, or not legible but not covered."""
     f = fields[name]
+    if f.get("unsure"):
+        return None
     seen = max((cover(b, box) for b in f["boxes"] or [f["box"]]), default=0.0) if f["present"] else 0.0
     hard = unreadable(f)
     if 0.0 < seen < 0.98 or seen and hard == "skip":

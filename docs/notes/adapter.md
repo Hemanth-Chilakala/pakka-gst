@@ -160,10 +160,14 @@ Fit checks ran on free Kaggle GPUs (2 x T4): about 0.42 h for 150 pages.
 Written on 24 December 2026 before the first step; the rule when it replaces run 1 is in `v2_plan.md` ("Second training run").
 
 - **Goes on from the adapter of run 1**, same parts and rank. The loss was still falling, but slowly, so more of the same pages would bring little. What is left wrong on fit is mostly on phone,
-  blurred and combined pages and in GSTINs; the new pages (`gst2b`: 8 more layouts, more phone, blur and combined pages) are made for that.
-- **Pages:** all new ones except 40, and 750 of the 2,460 old ones, a little under a quarter, so that the 10 old layouts are not forgotten. The old ones include every page with exchanged parties
-  (tag `swapped_parties`), the weak spot seen in the closer looks; the rest are drawn at random. One pass, about 800 steps.
+  blurred and combined pages and in GSTINs; the new pages are made for that: `gst2b`, 2,500 pages, 1,500 of them in 8 more layouts and 1,000 new bills in the 10 old ones, half of all phone, blurred or combined
+  (manifest sha256 `059a99081394c507e9b1ad744bdc99e64bd6d1731f79ab2cc6c9657b10505d37`).
+- **Pages:** 3,210, made by `python -m tune.mix`: all new ones except 40, and 750 of the 2,460 old ones, a little under a quarter, so that the 10 old layouts are not forgotten. The old ones include every page with exchanged parties
+  (tag `swapped_parties`), the weak spot seen in the closer looks; the rest are drawn at random. One pass, 802 steps.
 - **Learning rate 1e-4**, half of run 1, 5% warm-up, cosine down to 5e-6. Run 1 ended at 1e-5. Starting again at 2e-4 would first undo part of what was learnt; much less would hardly learn 8 new layouts in one pass.
+- **Labels** as in run 1; 4,829 printed values are left out of the loss (the new pages are harder), 217 covered ones are null. Also left out: one
+  buyer GSTIN of the new set that is hard to read, and `taxable_value` on an old page where the label says absent but the tax table shows it. The data agent found six such pages in the first
+  training set after run 1; run 1 saw them with the wrong label (6 of 2,500 pages), and only one of them is drawn into this mix.
 - **Closer looks** as in run 1, one crop and up to four questions per page. They have improved everywhere, so their share stays.
 - **Watched pages:** the 40 of run 1, still never trained on, and 40 new ones. At step 0 the loss on the old ones must be that of run 1 at its end (0.0168 and 0.1117); this checks that the adapter was loaded rightly.
 - **Vision encoder** still frozen: one change at a time, and it would cost about a fifth more.

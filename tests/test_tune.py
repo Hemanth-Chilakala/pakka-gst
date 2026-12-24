@@ -238,6 +238,19 @@ def test_answered_requests_are_not_uploaded_again(tmp_path, monkeypatch):
         run()
 
 
+def test_a_label_in_doubt_does_not_count(processor):
+    row = data.rows(SMOKE / "manifest.jsonl")[0]
+    f = json.loads(json.dumps(row["fields"]))
+    f["taxable_value"].update(present=False, printed=None, box=None, boxes=[], unsure=True)
+    f["buyer_gstin"].update(present=True, printed="27ABCDE1234F1Z5", legible=True, unsure=True)
+    page = data.load(SMOKE, row)
+    e = data.read_a(page, f)
+    assert '"taxable_value": null' in e.answer and [c for t, c in e.parts if "27ABCDE" in t] == [False]
+    assert e.parts[2 * data.FIELDS.index("taxable_value") + 2] == ("null", False)
+    names = {x.name for s in range(30) for g in data.looks(page, f, 6, 4, random.Random(s)) for x in g}
+    assert names and not names & {"taxable_value", "buyer_gstin"}
+
+
 def test_the_cache_key_names_the_adapter(tmp_path):
     from pakka.prompts import READ_A, READ_B
     from pakka.reader.keys import MODEL_REVISION

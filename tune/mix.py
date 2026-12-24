@@ -1,6 +1,6 @@
 """Data folder of the second run: all new pages, some of the old ones (all with exchanged parties among them), and two sets to watch the loss on.
 
-    python -m tune.mix --old ~/data/gst2 manifests/train.jsonl --new ~/data/gst2b manifests/train.jsonl --old-pages 750 --out DIR
+    python -m tune.mix --old ~/data/gst2 manifests/train.jsonl --new ~/data/gst2b manifests/train_b.jsonl --old-pages 750 --out DIR
 
 Pages held back in the first run stay held back (`old.jsonl`), and as many new ones are (`new.jsonl`). Images are hard links.
 """
@@ -13,6 +13,10 @@ import random
 from pathlib import Path
 
 from . import data, train
+
+
+# Found by the agent that made the pages: the label says absent but the tax table shows the value, or legible but it is hard to read. Left out of the loss.
+UNSURE = {**{i: "taxable_value" for i in ("g975cb431db8", "g99571ab5ffd", "g6a1622aa0b7", "gb614c656c27", "g26c1e009f26", "g6081192eb7e")}, "gb13ece7a6d4": "buyer_gstin"}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -37,6 +41,8 @@ def main(argv: list[str] | None = None) -> None:
             target = f"images/{r['id']}{Path(r['image']).suffix}"
             os.link(Path(root).resolve() / r["image"], a.out / target)          # fails if two pages have one id
             r["image"] = target
+            if r["id"] in UNSURE:
+                r["fields"][UNSURE[r["id"]]]["unsure"] = True
         sets[name], pages = back, pages + rest
     for name, rows in {**sets, "train": pages}.items():
         (a.out / "manifests" / f"{name}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
