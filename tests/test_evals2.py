@@ -112,13 +112,35 @@ def test_answers_go_into_the_cache_of_their_model(world, tmp_path):
 
     recs = [rec(READ_B), rec(READ_A, MINE["revision"], "transformers-cuda+x")]
     (tmp_path / "home.jsonl").write_text("".join(dumps(r) + "\n" for r in recs), encoding="utf-8")
-    steps.fold([tmp_path / "home.jsonl"])
+    steps.fold([tmp_path / "home.jsonl"], tmp_path / "jobs")
     assert [set(Cache(world.cache_folder(w)).lines) for w in ("stock", "adapted")] == [{recs[0]["k"]}, {recs[1]["k"]}]
     world.enter("adapted")
     assert set(world.cache().lines) == {r["k"] for r in recs}
     (tmp_path / "other.jsonl").write_text(dumps(rec(READ_A, "other", "transformers-cuda+y")) + "\n", encoding="utf-8")
     with pytest.raises(IntegrityError):
-        steps.fold([tmp_path / "other.jsonl"])
+        steps.fold([tmp_path / "other.jsonl"], tmp_path / "jobs")
+
+
+def test_an_answered_request_is_never_sent_again(world, tmp_path):
+    """Folding empties the queue of what is answered, by either model, in this session or before; so does collecting. The rest stays, with its images."""
+    from evals2 import steps
+    from pakka.reader import JobQueue
+    from pakka.reader.cache import write_shard
+
+    from PIL import Image
+
+    page, queue = Image.new("RGB", (30, 20)), JobQueue(tmp_path / "jobs")
+    old, mine, stock, left = (Request.of([page], p, 9, 5) for p in (READ_B, READ_A, READ_A, "never asked"))
+    mine.revision = MINE["revision"]
+    for r in (old, mine, stock, left):
+        queue.add(r)
+    line = lambda r, be: dumps(encode(r, [], 1, .1, be, "fp16"))
+    write_shard(world.cache_folder("stock") / "transformers-cuda-fp16.jsonl.gz", [line(old, "transformers-cuda")])
+    (tmp_path / "home.jsonl").write_text(line(mine, "transformers-cuda+x") + "\n" + line(stock, "transformers-cuda") + "\n", encoding="utf-8")
+    steps.fold([tmp_path / "home.jsonl"], queue.root)
+    assert [r.key for r in queue.pending()] == [left.key] and len(list(queue.images.glob("*.png"))) == 1
+    queue.add(mine)
+    assert steps.prune(queue.root) == 1 and [r.key for r in queue.pending()] == [left.key]
 
 
 def test_go_or_no_go(world):

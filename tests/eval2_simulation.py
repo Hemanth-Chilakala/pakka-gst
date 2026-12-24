@@ -28,6 +28,7 @@ def main(root: Path, words: Path | None) -> int:
     from evals import collect
     from evals2 import steps, world
     from pakka.reader import JobQueue
+    from pakka.reader.batch import settle
     from pakka.reader.cache import dumps
     from pakka.reader.keys import image_sha
 
@@ -57,6 +58,7 @@ def main(root: Path, words: Path | None) -> int:
             return super().generate(images, prompt, **kw)
 
     collect.Recorder = Recorder
+    answered = set()
     start, queue, out = time.time(), JobQueue(root / "jobs"), ["--out", str(root / "results")]
     with ProcessPoolExecutor(int(WORKERS)) as pool:
         todo = [(n, p) for n in made for p in made[n]]
@@ -72,6 +74,8 @@ def main(root: Path, words: Path | None) -> int:
                 assert not waiting and steps.main([which, "check", *args[2:-4], "--workers", WORKERS]) == 0
                 return say(f"{which}, {'+'.join(sets)}, {roles}: complete and made again")
             assert code == 3 and waiting, f"{which} {roles}: exit code {code}"
+            assert not answered & {r.key for r in waiting}, "an answered request was queued or sent again"
+            answered.update(r.key for r in waiting)
             seen = {p.name: p.read_text() for p in (root / "crops").iterdir()}
             known = pages | {k: pages[v[1:]] for k, v in seen.items() if v[0] == "="}, {k: v for k, v in seen.items() if v[0] != "="}
             stock, adapted = eval_fake.FitOnlyModel(*known, slip=6), eval_fake.FitOnlyModel(*known, slip=40)
@@ -82,12 +86,11 @@ def main(root: Path, words: Path | None) -> int:
                     engine = (world.adapter()["engine"] if mine else world.ENGINE).split("/")
                     f.write(dumps((adapted if mine else stock)(r) | {"be": engine[0], "dt": engine[1]}) + "\n")
             if which == "adapted":
-                assert steps.main(["adapted", "fold", str(root / "answers.jsonl")]) == 0
-            else:
-                with open(world.cache_folder("stock") / "fake.jsonl", "a", encoding="utf-8") as f:
-                    f.write((root / "answers.jsonl").read_text(encoding="utf-8"))
-            (root / "answers.jsonl").unlink()
-            queue.discard({r.key for r in waiting})
+                assert steps.main(["adapted", "fold", str(root / "answers.jsonl"), "--jobs", str(queue.root)]) == 0
+            else:                                                       # as pakka.reader.batch does it
+                settle(world.cache_folder("stock"), "transformers-cuda-fp16", queue, [root / "answers.jsonl"])
+            (root / "answers.jsonl").unlink(missing_ok=True)
+            assert not queue.pending(), "answered requests stay in the queue"
         raise SystemExit("answers are still missing after 7 passes")
 
     refused = lambda *args: steps.main([*args, "--jobs", str(queue.root), "--workers", WORKERS]) == 1 and not queue.pending()

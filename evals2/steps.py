@@ -3,7 +3,8 @@
     python -m evals2.steps stock ocr --only cord gst --roles fit                 OCR words of the pages
     python -m evals2.steps stock collect --only cord gst --roles fit --jobs Q    queue what is missing in Q. Exit code 3: answer the queue, then again
     python -m evals2.steps stock check --only cord gst --roles fit               make the evidence again and note that it came out the same
-    python -m evals2.steps adapted fold ANSWERS ...                              put answers from tune.kaggle_run into the caches, each model's into its own
+    python -m evals2.steps adapted fold ANSWERS ... --jobs Q                     put answers from tune.kaggle_run into the caches, each model's into its own,
+                                                                                 and take what is answered out of Q
     python -m evals2.steps stock tune --only cord                                what the fit pages say (fit only)
 
 `adapted` asks both models; run `stock` first, so that Read B is there. Original Patram alone can answer the queue of `stock`:
@@ -25,7 +26,8 @@ from functools import partial
 from pathlib import Path
 
 from evals import collect, config, ocr, protocol, run, truth, tune
-from pakka.reader.cache import read_lines, record_key, shard_files, source, write_shard
+from pakka.reader.cache import Cache, read_lines, record_key, shard_files, source, write_shard
+from pakka.reader.jobs import JobQueue
 from pakka.reader.keys import MODEL_REVISION
 
 from . import world
@@ -44,8 +46,18 @@ def fill(names, roles, workers: int) -> None:
         print(f"{name}: {len(pages)} pages, " + ", ".join(f"{e} {k} {v}" for (e, k), v in sorted(n.items())), flush=True)
 
 
-def fold(inputs: list[Path]) -> None:
-    """Answers of two models may come home in one file. Each goes into the cache of its own model, and nothing else is let in."""
+def prune(jobs: Path) -> int:
+    """Take out of the queue whatever either cache has an answer to, so that no GPU is asked twice. Returns how many requests are left."""
+    queue = JobQueue(jobs)
+    waiting = {r.key for r in queue.pending()}
+    if done := waiting & {k for w in ("stock", "adapted") if world.cache_folder(w).exists() for k in Cache(world.cache_folder(w)).lines}:
+        queue.discard(done)
+    print(f"{config.show(jobs)}: {len(done)} answered requests removed, {len(waiting) - len(done)} left")
+    return len(waiting) - len(done)
+
+
+def fold(inputs: list[Path], jobs: Path) -> None:
+    """Answers of two models may come home in one file. Each goes into the cache of its own model, and nothing else is let in. Then the queue `jobs` is pruned."""
     mine = world.adapter()
     places = {(MODEL_REVISION, world.ENGINE): world.cache_folder("stock") / "transformers-cuda-fp16.jsonl.gz",
               (mine["revision"], mine["engine"]): world.cache_folder("adapted") / f"{mine['name']}-fp16.jsonl.gz"}
@@ -63,6 +75,7 @@ def fold(inputs: list[Path]) -> None:
         both = lines | old
         write_shard(path, (both[k] for k in sorted(both)))
         print(f"{path.relative_to(world.CACHE2).as_posix()}: {len(both) - len(old)} new, {len(both)} in all")
+    prune(jobs)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,10 +96,11 @@ def main(argv: list[str] | None = None) -> int:
         if a.step == "ocr":
             fill(a.only, a.roles, a.workers)
         elif a.step == "fold":
-            fold(a.answers)
+            fold(a.answers, a.jobs)
         elif a.step == "check":
             return collect.check(a.only, world.TIER, a.roles, workers=a.workers)
         elif a.step == "collect":
+            prune(a.jobs)
             state = collect.collect(a.only, world.TIER, a.roles, config.CACHE, a.jobs, a.workers)
             print("; ".join(f"{n}: {d} pages done, {w} waiting for the model" for n, (d, w) in state.items()))
             return 3 if any(w for _, w in state.values()) else 0
