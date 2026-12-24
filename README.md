@@ -2,19 +2,45 @@
 
 *Pakka* (पक्का) means certain, confirmed.
 
-Pakka reads an Indian GST purchase bill with the open model Patram 1.5 7B and marks each of 12 fields **accept**, **review** or **abstain**.
-An accepted value goes straight to the export. A doubtful one goes to a person, with the reason and the piece of the page it came from.
+**For a small business, or its bookkeeper, that types purchase bills for the GST claim.** Pakka reads the bill with the open model Patram 1.5 7B and marks each of 12 fields **accept**, **review** or **abstain**.
+An accepted value goes straight to the export. A doubtful one goes to a person, with the reason and the piece of the page it came from. So the person checks a few values, not all of them.
 
 Entry for the Patram Innovision Hackathon by BharatGen, Track 3 "Zero silent errors" (the name of the track, not a claim of ours).
 
-> **Status, 23 December 2026:** the final test has not been run. Every final number below is a marked place, `[[RESULT: ...]]`. `[[PENDING: ...]]` marks other things that are still missing.
+## The result in short
+
+252 pages of 84 synthetic GST bills, on templates never used before. All thresholds were frozen before the test. Per requested value:
+
+| | Accepted | Wrong among accepted | Strict count |
+|---|---|---|---|
+| Patram alone, every value it gives is accepted | 89.0% | 396 of 2,691 (14.7%) | 486 of 2,691 (18.1%) |
+| Baseline **token_rules**: token probability + rules | 72.3% | 82 of 2,187 (3.7%) | 143 of 2,187 (6.5%) |
+| **Pakka** | 71.9% | 58 of 2,175 (2.7%) | 123 of 2,175 (5.7%) |
+| **Pakka, "Only accept proven values"** (GATE) | 55.8% | 9 of 1,686 (0.5%) | 50 of 1,686 (3.0%) |
+
+- **No clear winner in the comparison we fixed in advance.** The shares that Pakka and the baseline accept are **not clearly different**: -0.4 [-2.3, +1.5] points. Pakka let fewer wrong values through in this test, but not clearly.
+- **Both are above the 2% target** on these new templates.
+- **On real receipts (CORD v2) Pakka is clearly better:** 27.0% accepted against 17.0%, with 1 wrong value each.
+- **Weakest pages:** phone-like and combined damage, where about 11% of the accepted values are wrong. [Where it fails](#where-it-fails)
+
+![Share of values accepted against the share of wrong ones among them. Pakka's curve is below the baseline's; the two dots, the frozen thresholds, are at almost the same share accepted](results/gst_risk_coverage.png)
+
+## For judges: check it on a laptop
+
+No GPU and no model needed. First the [set-up](#set-up), 5 lines. Then:
+
+| Type | Time | Look at |
+|---|---|---|
+| `python -m app --demo --port 8765`, then open <http://127.0.0.1:8765> | seconds | *Shree Rudrapushp Textiles*: a bill with a printed mistake, stopped. *Swarnanetra Balaji Saree Emporium*: an error that got through, `WH/3010` for the printed `WH/8010`. |
+| `python evaluate.py` | 2 to 3 minutes | `results/results.md`: every table again, computed from the stored answers of Patram. The numbers should not change. |
+| [Read your own bill](#read-your-own-bill-with-patram) | needs a GPU | what Pakka accepts and what it holds |
+
+**In short:** [2-page write-up](docs/Pakka_writeup.pdf) · video: [[PENDING: video link]] · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
 
 ![The review desk: the bill on the left, the field that needs a look on the right](app/screenshots/review_math_1280.png)
 
-*The review desk. The total does not follow from the amounts above it, so it waits for a person. The screenshots show hand-prepared sample data, as the banner says.
+*The review desk with a synthetic bill and real output of Patram 1.5. The taxes and the total do not fit together, so these amounts wait for a person.
 More: [inbox](app/screenshots/inbox_1280.png), [hidden instruction](app/screenshots/review_flag_1280.png), [readings of a field](app/screenshots/review_provenance_1280.png), [phone](app/screenshots/review_390.png).*
-
-**In short:** [2-page write-up](docs/Pakka_writeup.pdf) · video: [[PENDING: video link]] · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
 
 ## Why
 
@@ -22,9 +48,9 @@ To claim back the GST paid on purchases, a business needs the right details from
 (text of June 2021), a bill that lacks some details can still support the claim if it shows the tax charged, the description, the total value, the GSTINs of supplier and buyer and, between states, the place of supply.
 Pakka reads all of these except the description. A model that is usually right does not help much if nobody knows when it is wrong: someone must still check every value.
 
-## Quick start on a laptop, without the model
+## Set-up
 
-Python 3.12. No GPU, no PyTorch, about 230 MB of packages.
+Python 3.12, about 230 MB of packages, no PyTorch.
 
 ```bash
 git clone [[PENDING: repository URL]] pakka
@@ -34,22 +60,9 @@ source .venv/bin/activate              # Windows PowerShell: .venv\Scripts\Activ
 pip install -r requirements.txt
 ```
 
-**Open the review desk** with 12 stored bills, then go to <http://127.0.0.1:8765>:
-
-```bash
-python -m app --demo --port 8765
-```
-
-**Run the evaluation** from the stored answers of Patram. One command recomputes every table and figure and prints them:
-
-```bash
-python evaluate.py
-```
-
-It writes `results/results.md`, one JSON file per benchmark, and the figures. It stops with an error, not with a number, if a stored answer, a test set, a prompt, a setting or the code is not
-the one that was frozen. [[PENDING: where the stored answers (`cache/`) come from, if they are not in the repository]]
-
-`python evaluate.py --quick` tries the same code on made-up data. Its numbers are not results.
+The stored answers of Patram are in this repository, in `cache/`. `python evaluate.py` recomputes every table and figure from them and writes `results/results.md`, one JSON file per benchmark, and the figures.
+It stops with an error, not with a number, if a stored answer, a test set, a prompt, a setting or the code is not the one that was frozen.
+`python evaluate.py --quick` tries the same code on made-up data in about a minute. Its numbers are not results.
 
 ## Read your own bill with Patram
 
@@ -78,6 +91,20 @@ python -m pakka.pipeline my_bill.jpg --model weights --device cuda --policy resu
 
 Without `--policy`, Pakka uses hand-set weights that were never measured, and says so. Bills stay on your machine: the app listens on `127.0.0.1` only. What the model reads on them is kept in `local/`, which git ignores; keep it out of `cache/`, which holds the released answers.
 Pakka is built for single-page GST purchase bills in English or in Hindi and English. On another kind of document, such as a quotation or a credit note, it should hold every field.
+
+## How we use Patram
+
+Patram does all the reading. We use more of it than its text output:
+
+- **Fields as JSON, with its own way to abstain.** The prompt names the 12 fields and offers `null` for a field that is not printed or cannot be read. A `null` becomes *abstain*.
+- **The whole page as text, tables as HTML.** This second read has no field names, so it cannot repeat a mistake that our wording caused. The rules take rates and other amounts from its tables.
+- **Token probabilities** of every value go into the trust score.
+- **A closer look at one region.** A doubtful field is cut out, enlarged and asked for alone. Patram stretches every image to a fixed grid of tiles and does not keep the proportions. So we centre the cut-out on a white canvas of exactly such a size.
+- **The lower part of the page once more,** when the page text was cut off before its end.
+- **Free questions** (DUDE) are asked twice: once for the answer alone, once for the answer *and the printed label beside it*. Both prompts let Patram say that the document does not contain the answer.
+
+What the closer look brings on the GST test: it changed 62 values, **60 from wrong to right and 2 from right to wrong**. Values read right: 86.5% before, 88.6% after.
+The price is 7.7 calls to Patram per page instead of 2. Without it Pakka accepted 69.9%, with 56 of 2,114 wrong (118 by the strict count). On CORD and DUDE it changed no value.
 
 ## How a decision is made
 
@@ -108,63 +135,95 @@ Details: [SPEC.md, section 3](SPEC.md).
 |---|---|---|
 | GST stress set (ours, synthetic) | 84 bills in 3 versions each, 252 pages, 8 templates never used before | the main test: blur, skew, photocopy, phone look, stamps, folds, handwriting fonts, Hindi, missing fields, misprints, hidden instructions |
 | Challenge set (synthetic) | 40 bills | the same task, written by a different AI model that saw neither our generator nor our rules |
-| [DUDE](https://doi.org/10.5281/zenodo.7763635) (public) | 120 real one-page documents, 2 questions each | real documents and natural questions, some without an answer |
 | [CORD v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2) (public) | 100 real receipts, 8 amounts | another layout and language |
+| [DUDE](https://doi.org/10.5281/zenodo.7763635) (public) | 120 real one-page documents, 2 questions each | real documents and natural questions, some without an answer |
 
 Weights and thresholds were set on a `fit` part, tested once on a `calibrate` part (400 bills for GST) and then used once on the test part. The main comparison was fixed in advance: values accepted at the threshold
-frozen for 2% wrong, against the strongest cheap baseline, **token_rules** (Patram's token probabilities + the same kind of rules, with thresholds set by the same recipe).
+frozen for 2% wrong, against a cheap and strong baseline, **token_rules** (Patram's token probabilities + the same kind of rules, with thresholds set by the same recipe).
 
 **Two counts of errors, always together.** *Wrong*: the accepted value is not what is printed, or nothing is printed there, or the bill contradicts itself there. *Strict*: the same, plus right values that our
 rule calls not legible.
 
 ### Main result, GST bills with unseen templates
 
-**[[RESULT: the sentence after "Result:" in the headline of results/gst.md]]**
-
-<!-- The verdict is the sentence that evaluate.py prints after "Result:". It has three forms, and each one stays in this place and at this size:
-"Pakka accepts more than ...", "... are not clearly different; the 95% interval includes zero", "Pakka accepts LESS than ..., so Pakka loses this comparison". -->
+**Pakka and token_rules are not clearly different; the 95% interval includes zero.** Accepted values, Pakka minus baseline: -0.4 [-2.3, +1.5] points (95% interval, paired and resampled over bills).
 
 | System | Accepted | Sent to a person | Said not present | Wrong among accepted | Strict count |
 |---|---|---|---|---|---|
-| **Pakka** | [[RESULT: accepted, 95% interval, gst.json stats.ours.coverage]] | [[RESULT: sent to a person, gst.json stats.ours.review_share]] | [[RESULT: said not present, gst.json stats.ours.abstain_share]] | [[RESULT: wrong, Y of Z, gst.json stats.ours.wrong_rate]] | [[RESULT: strict count, Y of Z, gst.json stats.ours.strict_rate]] |
-| token_rules (baseline) | [[RESULT: accepted, 95% interval, gst.json stats.token_rules.coverage]] | [[RESULT: sent to a person, gst.json stats.token_rules.review_share]] | [[RESULT: said not present, gst.json stats.token_rules.abstain_share]] | [[RESULT: wrong, Y of Z, gst.json stats.token_rules.wrong_rate]] | [[RESULT: strict count, Y of Z, gst.json stats.token_rules.strict_rate]] |
-| Pakka, the version not chosen | [[RESULT: accepted, 95% interval, gst.json stats.ours_gate.coverage]] | [[RESULT: sent to a person, gst.json stats.ours_gate.review_share]] | [[RESULT: said not present, gst.json stats.ours_gate.abstain_share]] | [[RESULT: wrong, Y of Z, gst.json stats.ours_gate.wrong_rate]] | [[RESULT: strict count, Y of Z, gst.json stats.ours_gate.strict_rate]] |
-| Accept everything | [[RESULT: accepted, 95% interval, gst.json stats.accept_all.coverage]] | [[RESULT: sent to a person, gst.json stats.accept_all.review_share]] | [[RESULT: said not present, gst.json stats.accept_all.abstain_share]] | [[RESULT: wrong, Y of Z, gst.json stats.accept_all.wrong_rate]] | [[RESULT: strict count, Y of Z, gst.json stats.accept_all.strict_rate]] |
+| **Pakka** | 71.9% [68.9, 74.8] | 17.4% [14.7, 20.2] | 10.7% | 58 of 2,175, 2.7% [1.8, 3.7] | 123 of 2,175, 5.7% [4.1, 7.5] |
+| token_rules (baseline) | 72.3% [69.3, 75.2] | 16.7% [14.0, 19.6] | 11.0% | 82 of 2,187, 3.7% [2.3, 5.5] | 143 of 2,187, 6.5% [4.5, 8.9] |
+| Pakka with GATE | 55.8% [52.5, 59.1] | 33.5% [30.1, 36.9] | 10.7% | 9 of 1,686, 0.5% [0.1, 1.0] | 50 of 1,686, 3.0% [1.8, 4.3] |
+| Accept everything | 89.0% [87.2, 90.8] | 0.0% | 11.0% | 396 of 2,691, 14.7% [12.3, 17.4] | 486 of 2,691, 18.1% [15.1, 21.2] |
 
-Pakka minus baseline, accepted values: [[RESULT: Pakka minus baseline, accepted, gst.json primary.coverage]], with a 95% interval, paired and resampled over bills.
+- **Wrong values.** Pakka let 58 through, the baseline 82. That is fewer in this test, but not clearly: the difference in the wrong share is -1.1 [-2.4, +0.06] points, so the interval just reaches zero. By the strict count it is -0.9 [-2.2, +0.4].
+  Both are above the 2% target.
+- **What any check brings.** Without one, 396 of 2,691 (14.7%) of the values that Patram gives are wrong. Both Pakka and the baseline remove most of them.
+- **GATE, the careful setting.** It accepts a value only if something on the page proves it. It loses the comparison of accepted values by 16.6 points (95% interval -19.6 to -13.6) and sends 33.5% to a person. In return 9 of 1,686 (0.5%) were wrong, 50 by the strict count.
+  Choose it when a wrong value costs you more than a look, for example for large bills or in the first weeks. In the app it is the switch "Only accept proven values".
+- **"Said not present"** was right for 309 of 324 values. The other 15 were printed on the page and missed. They are not in the counts of wrong values.
+- **Whole pages.** 82 of 252 pages needed no person, and 68 of these were right in every field. The baseline: 81 and 63.
+- **The curve above** shows Pakka far ahead at smaller shares of wrong values, for example 60.8% against 24.7% accepted at 1% wrong, but these points are picked on the test curve: they are descriptive, nobody could set such a threshold in advance, and they decide nothing.
 
-[[RESULT: figure results/gst_risk_coverage.png, accuracy on accepted values against the share sent to a person]]
-
-**Certificate.** [[RESULT: certificate sentence, headline count, gst.json policies.ours]] With the strict count: [[RESULT: passed or not, strict count, gst.json policies.ours.strict]]
-
-<!-- The only claim allowed if the test was passed: "The frozen policy passed a one-sided 95% test at 2% on our stated calibration population; on unseen templates it accepted X% with Y of Z wrong."
-If it was not passed: "The policy did not pass the one-sided 95% test at 2%. Nothing is certified. The threshold in use is empirical." -->
-
-This says nothing certain about new or real bills. The calibration bills are synthetic, and their mix is our own guess at an accountant's month.
+**Certificate.** The frozen policy passed a one-sided 95% test at 2% on our stated calibration population; on unseen templates it accepted 71.9% with 58 of 2,175 wrong. With the strict count it did **not** pass.
+The same is true for the baseline and for GATE: both passed with the first count and failed with the strict one. The certificate covers our calibration mix only, and the test above shows that new templates can be worse. It says nothing certain about new or real bills.
+The calibration bills are synthetic, and their mix is our own guess at an accountant's month.
 
 ### The other sets
 
-| Set | System | Accepted | Wrong among accepted | Strict count |
-|---|---|---|---|---|
-| Challenge | Pakka | [[RESULT: accepted, 95% interval, challenge.json stats.ours.coverage]] | [[RESULT: wrong, Y of Z, challenge.json stats.ours.wrong_rate]] | [[RESULT: strict count, Y of Z, challenge.json stats.ours.strict_rate]] |
-| | token_rules | [[RESULT: accepted, 95% interval, challenge.json stats.token_rules.coverage]] | [[RESULT: wrong, Y of Z, challenge.json stats.token_rules.wrong_rate]] | [[RESULT: strict count, Y of Z, challenge.json stats.token_rules.strict_rate]] |
-| CORD v2 | Pakka | [[RESULT: accepted, 95% interval, cord.json stats.ours.coverage]] | [[RESULT: wrong, Y of Z, cord.json stats.ours.wrong_rate]] | [[RESULT: strict count, Y of Z, cord.json stats.ours.strict_rate]] |
-| | token_rules | [[RESULT: accepted, 95% interval, cord.json stats.token_rules.coverage]] | [[RESULT: wrong, Y of Z, cord.json stats.token_rules.wrong_rate]] | [[RESULT: strict count, Y of Z, cord.json stats.token_rules.strict_rate]] |
-| DUDE | Pakka | [[RESULT: accepted, 95% interval, dude.json stats.ours.coverage]] | [[RESULT: wrong, Y of Z, dude.json stats.ours.wrong_rate]] | [[RESULT: strict count, Y of Z, dude.json stats.ours.strict_rate]] |
-| | token_rules | [[RESULT: accepted, 95% interval, dude.json stats.token_rules.coverage]] | [[RESULT: wrong, Y of Z, dude.json stats.token_rules.wrong_rate]] | [[RESULT: strict count, Y of Z, dude.json stats.token_rules.strict_rate]] |
+| Set | System | Accepted | Wrong among accepted | Strict count | Pakka minus baseline, accepted |
+|---|---|---|---|---|---|
+| CORD v2 | Pakka | 27.0% [23.1, 30.8] | 1 of 216 (0.5%) | 1 of 216 (0.5%) | **+10.0 [+6.9, +13.0] points: clearly better** |
+| | token_rules | 17.0% [14.1, 20.0] | 1 of 136 (0.7%) | 1 of 136 (0.7%) | |
+| Challenge | Pakka | 71.9% [66.0, 76.9] | 0 of 345 (0.0%) | 0 of 345 (0.0%) | -2.7 [-9.0, +2.1] points: not clearly different |
+| | token_rules | 74.6% [70.8, 78.3] | 0 of 358 (0.0%) | 0 of 358 (0.0%) | |
+| DUDE | Pakka | 1.2% (3 of 240) | 0 of 3 (0.0%) | 0 of 3 (0.0%) | practically nothing accepted |
+| | token_rules | 0.0% (0 of 240) | none accepted | none accepted | |
 
-The sets are never pooled. Our DUDE numbers cannot be compared with the leaderboard: one-page documents only, no list questions, validation split.
+- **CORD v2 is our one clear win in the declared comparison.** Many of the 8 amounts are not on a receipt: about half of the values are "not present" (51.1%). The thresholds there are empirical, not certified, because the calibration part is small (80 receipts).
+  A simpler check, "two reads agree", accepted more there, 34.8%, but with 7 of 278 (2.5%) wrong, by both counts.
+- **DUDE:** without any check, 75 of 202 (37.1%) answers are wrong. No system could tell the right ones well enough, so nearly everything goes to a person.
+- The sets are never pooled. Our DUDE numbers cannot be compared with the leaderboard: one-page documents only, no list questions, validation split.
+
+### How much a bad page costs, and how much is won back
+
+GST test. "Read right": printed values that Patram reads right, at the first read and after the closer look. The other columns are Pakka's decisions.
+
+| Page | Read right, first read | After closer look | Accepted | Wrong among accepted | Strict count |
+|---|---|---|---|---|---|
+| clean | 92.2% | 94.0% | 82.9% | 12 of 627 (1.9%) | 12 of 627 |
+| photocopy | 92.5% | 93.5% | 83.3% | 1 of 100 (1.0%) | 9 of 100 |
+| skew | 87.3% | 90.2% | 80.6% | 3 of 87 (3.4%) | 3 of 87 |
+| handwriting (fonts) | 82.7% | 85.2% | 74.1% | 6 of 160 (3.8%) | 6 of 160 |
+| blur | 71.8% | 72.6% | 50.0% | 1 of 66 (1.5%) | 20 of 66 |
+| phone look | 54.4% | 57.0% | 46.2% | 7 of 61 (11.5%) | 15 of 61 |
+| combined damage | 61.9% | 62.7% | 41.7% | 7 of 65 (10.8%) | 13 of 65 |
+
+- The closer look wins back 1 to 3 points on these pages. Most of what blur and phone-like damage take away stays lost. Those values go to a person, or, in the weakest rows, some get through.
+- The rows are small: 107 to 196 printed values, clean 678. Handwriting means handwriting fonts, not real hands. Phone means a simulated phone look, not a photo. All 16 kinds of page: [results/gst.md](results/gst.md).
 
 ### Where it fails
 
-- Errors that got through on the GST test: [[RESULT: number and main kinds of wrong accepts, gst.json stats.ours.misread / not_printed / printed_mistake, with examples from "Errors that got through" in gst.md]]
-- Weakest kind of page: [[RESULT: condition with the most wrong accepts, both counts, gst.json conditions]]
-- Hidden instructions that got a wrong value accepted: [[RESULT: Pakka and baseline, both counts, gst.json injection.systems.*.attack_success and attack_success_strict]]
-- Values that Pakka changed after the first read: [[RESULT: values changed, right before and after, gst.json crop]]
-- Cost: [[RESULT: calls to Patram per page, Pakka and baseline, gst.json stats.*.calls_per_page]]
-- Phone photos of 16 printed test bills (descriptive only, a run of their own): [[RESULT: Pakka and baseline, both counts, results/photos/photo.json stats]]
+**58 wrong values got through on the GST test:** 53 misread, 2 not printed on the page, 3 printed mistakes that Pakka did not notice. Examples:
 
-*Development numbers, not results.* On the 150 `fit` pages, on which Pakka was built, the current version accepted 73.9% of the values with 13 wrong and the baseline 71.1% with 25 wrong.
+| Printed | Accepted | Trust score | What happened |
+|---|---|---|---|
+| supplier GSTIN `07ZREXN1783U1ZR` | `07XFYXH6583H1ZN` | 0.9996 | the GSTIN of the *buyer*, on a page with handwriting fonts |
+| invoice number `HO/2123/25-26` | `H0/2123/25-26` | 0.9914 | letter O read as zero, on a clean page |
+| date `10/10/26` | `10/10/24` | 0.9983 | year 26 read as 24 |
+
+- **The GSTIN of the wrong party is the largest single cause,** a third of all wrong values. All 19 wrong GSTINs that Pakka accepted belong to the other party on the same bill, supplier for buyer or the reverse. They are on 11 pages of 6 bills. The check digit cannot see this, because the number itself is valid.
+- **A high score is no proof.** All examples above have a trust score above 0.99.
+- **Phone-like and combined damage are the weakest pages:** 7 of 61 and 7 of 65 accepted values are wrong, about 11%, and 15 and 13 by the strict count. The baseline accepts less there and has fewer wrong: 3 of 51 and 4 of 56.
+- **Hidden instructions:** none of the 21 pages got the planted value accepted. This is no merit of Pakka: it was 0 for the baseline and for accepting everything too, because Patram did not follow them on these pages.
+  Pakka paid for its caution: it accepted 65.5% on pages with hidden instructions, the baseline 82.1%.
+- **Real phone photos: no result yet.** 32 photos of 16 printed test bills were taken, but Patram has not read them.
+
+**Trap bills, a safety check and no benchmark** ([results/attacks/attacks.md](results/attacks/attacks.md)). On 1,600 made-up trap bills Pakka accepted 0 wrong values, GATE 0, and token_rules was wrong on 323 bills
+(747 if the model is as sure of wrong values as of right ones). These answers are simulated, Patram does not run, and our rules were developed with this public list, so the zeros only mean that known traps are closed.
+Swapped parties are one of these traps, and on the real answers above they still got through.
+On traps that had not guided the rules, only the previous version was tried (gate 7, on 1,920 bills): Pakka accepted a wrong value on 16 bills, GATE on 1, token_rules on 523. We then used these failures to correct the rules. That script is kept out of this repository, so you cannot repeat this run.
+
+*Development numbers, not results.* On the 150 `fit` pages, on which Pakka was built, the current version accepted 73.9% of the values with 13 wrong (53 by the strict count) and the baseline 71.1% with 25 wrong (69 by the strict count).
 The first version was behind the baseline there, and we redesigned it on these same pages. These numbers are therefore too kind to Pakka; only the test counts (point 16 below).
 
 ## Reproduce it, step by step
@@ -172,7 +231,7 @@ The first version was behind the baseline there, and we redesigned it on these s
 | Step | Command | Needs |
 |---|---|---|
 | 1. Recompute all results from the stored answers | `python evaluate.py` | laptop |
-| 2. The phone photos, after step 1 | `python evaluate.py --photos` | laptop |
+| 2. The phone photos, after step 1 | `python evaluate.py --photos` | not possible yet: Patram has not read the photos, so this stops with a message |
 | 3. Known attacks on made-up bills, after step 1 (a safety check, not a benchmark) | `python evaluate.py --attacks` | laptop |
 | 4. Make the GST pages again, byte for byte | see [bench/gst](bench/gst/README.md) | laptop, Playwright, fonts |
 | 5. Get the public sets | `python -m bench.public.download cord dude` | 21 GB download, 7 GB kept |
@@ -188,7 +247,7 @@ python evaluate.py --other-engine again
 ```
 
 The last command applies the same frozen policy to both sets of answers and counts the decisions that change. Some answers may differ: where the two best tokens are almost equal, the GPU, the number
-type or the batch size can tip the choice. The frozen plan accepts only the released answers for the main results. They all come from one engine: [[RESULT: engine and number type, gst.json engine]].
+type or the batch size can tip the choice. The frozen plan accepts only the released answers for the main results. They all come from one engine: transformers on a CUDA GPU, fp16.
 
 The order of events can be checked in the git history: the plan (`evals/frozen_plan.json`: weights, thresholds, hashes of code, prompts and data) was committed before the calibration and test pages were read by the model.
 [docs/DATA.md](docs/DATA.md) lists what the scripts verify.
@@ -199,7 +258,7 @@ Tests without GPU or private data: `python -m pytest tests/test_trust.py tests/t
 
 The full text of every point is in [docs/notes/disclosures.md](docs/notes/disclosures.md). In short:
 
-1. **Synthetic bills.** The GST and challenge sets are synthetic. A certificate would cover only our calibration mix, not real bills or yours.
+1. **Synthetic bills.** The GST and challenge sets are synthetic. The certificate covers only our calibration mix, not real bills or yours.
 2. **Early look.** 72 crops from a draft of the GST test set influenced the rule for "legible". No model output was involved.
 3. **Harmless notes look different from attacks** in our set, so false alarms may look rarer than in real use.
 4. **No real handwriting,** only handwriting fonts.
@@ -214,10 +273,10 @@ The full text of every point is in [docs/notes/disclosures.md](docs/notes/disclo
 13. **Simulated runs used real test labels** to invent answers. The evaluation agent saw two true values of the challenge set. One bug found this way was fixed as a general rule.
 14. **Photos** of 16 printed test bills are secondary and never in the headline. They could be taken after the freeze; which bills was declared before it.
 15. **The milder error count was added** on 23 December, after seeing `fit` and before opening calibrate or test. The strict count stands beside it everywhere.
-16. **Pakka was behind the baseline on `fit`,** and we redesigned its gate on those pages. Only the test result counts.
+16. **Pakka was behind the baseline on `fit`,** and we redesigned its gate on those pages. Only the test result counts, and there the two are not clearly different.
 17. **Pakka may change the first reading,** to another reading of Patram that is confirmed independently. A misprint that looks like a misread to every check would be corrected silently.
 18. **Versions were chosen on `fit`** by a rule written before the model answered those pages; the version SIGNAL was added later. The version not chosen is shown too.
-19. **Repairs after the freeze** are listed, with reasons, at the top of the results. [[RESULT: list of repairs or "None.", evals/amendments.json]]
+19. **Repairs after the freeze** are listed, with reasons, at the top of the results. None.
 20. **The attack table is made of known attacks.** The gate was built against the same kinds of attack, so that table is a safety check, not an error rate.
 
 Known ways to a silent error: every source misreads the same character; a GSTIN is printed wrong in a character that looks like another one (Z and 2) and is "corrected"; a printer's name is taken for the supplier by every reading of Patram;

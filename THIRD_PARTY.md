@@ -43,6 +43,14 @@ No font file is in this repository. The fonts appear only as print in the images
 | Challenge set | FreeSans, FreeMono (GNU FreeFont) | GPL-3.0 with font exception, as recorded in [bench/challenge](bench/challenge/README.md); not checked again at its source |
 | Challenge set | Bitstream Charter, Courier 10 Pitch | permissive Bitstream licence, as recorded in the same place; not checked again at its source |
 
+## Voice of the video
+
+| What | Licence | In this repository |
+|---|---|---|
+| Voice "en-US-AndrewNeural" of Microsoft Edge's text-to-speech service, reached through the package [edge-tts](https://pypi.org/project/edge-tts/) | We did not check the terms of the service or of the package. | no sound file; the text that is spoken and the script that asks for it ([video/](video/README.md)) |
+
+It is used only for the submission video. Pakka itself does not use it.
+
 ## Libraries
 
 None is copied into this repository; pip installs them. Licences as stated on PyPI for the pinned versions.
