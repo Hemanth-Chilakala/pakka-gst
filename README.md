@@ -232,7 +232,7 @@ The first version was behind the baseline there, and we redesigned it on these s
 |---|---|---|
 | 1. Recompute all results from the stored answers | `python evaluate.py` | laptop |
 | 2. The phone photos, after step 1 | `python evaluate.py --photos` | not possible yet: Patram has not read the photos, so this stops with a message |
-| 3. Known attacks on made-up bills, after step 1 (a safety check, not a benchmark) | `python evaluate.py --attacks` | laptop |
+| 3. Known attacks on made-up bills, after step 1 (a safety check, not a benchmark) | `python evaluate.py --attacks` | laptop, about 7 minutes |
 | 4. Make the GST pages again, byte for byte | see [bench/gst](bench/gst/README.md) | laptop, Playwright, fonts |
 | 5. Get the public sets | `python -m bench.public.download cord dude` | 21 GB download, 7 GB kept |
 | 6. Make all signals again from pages and stored answers, and compare | `python -m evals.collect --check --tier M --roles fit calibrate test` | pages of steps 4 and 5, Tesseract, RapidOCR; no GPU |
