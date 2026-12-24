@@ -5,9 +5,11 @@
 A LoRA adapter for Patram 1.5 7B (`02bef1fe7f87ee19288aacca852a7314567e3d96`), trained on our own synthetic bills. It is used for Read A (the 12 fields as JSON) and
 for the closer look at an enlarged crop, both with the prompts of version 1, unchanged. Read B stays the original model, so that the two reads fail in different ways.
 
-| | Run 1 |
+**The adapter of version 2 is run 1.** A second run was made and did not meet the rule for replacing it (section "Run 2: result").
+
+| | Run 1, used |
 |---|---|
-| Folder | `~/data/adapter/pakka-v2a-s615` (PEFT form), copy in `~/keep/adapter/` |
+| Folder | `~/data/adapter/pakka-v2a-s615` (PEFT form), copies in `~/keep/adapter/` and, on the development PC, `local/adapter/` |
 | Size | 276 MB, 69,038,080 trained parameters |
 | sha256 of `adapter_model.safetensors` | `85f03ca039cb7cc3360e611585529138b56642edc55f564e2692e254bf40ba2a` |
 | Name in the cache keys | `02bef1fe7f87ee19288aacca852a7314567e3d96+pakka-v2a-s615-85f03ca039cb` |
@@ -22,7 +24,7 @@ Read A, final checkpoint, against the stored answers of the original model, judg
 | Invented where none is printed | 15.9% (35/220) | 1.8% (4/220) | not more | met |
 | Clean pages, read right | 96.4% (162/168) | 98.8% (166/168) | at most 1 point less | met |
 
-The interval comes from drawing pages again with replacement. No answer was invalid JSON. Two checkpoints were looked at on fit: step 154 (+4.1 points, 5 of 220 invented, 2 answers
+The interval comes from drawing pages again with replacement. No answer was invalid JSON. Two checkpoints of this run were looked at on fit: step 154 (+4.1 points, 5 of 220 invented, 2 answers
 that repeat a piece of text without end) and the last one, step 615. The last one is used, as planned, and not because it won.
 
 | Field | Original | Adapted | Points | Fixed / broken | Original invented | Adapted invented |
@@ -151,9 +153,11 @@ It was still falling at the end, slowly.
 | Two Pods to test the guard (own timer, watchdog) | 0.038 |
 | Dry runs: two short Pods with network faults, one stopped because the code was too slow, one complete | 0.387 |
 | Run 1: RTX 4090 at 0.89 an hour, 103 minutes, 9.8 s per step | 1.539 |
-| **Sum in the guard's ledger** | **1.964** |
+| Run 2, first start: stopped by a fault in our code after 5 minutes (an endless loop used up the memory) | 0.072 |
+| Run 2: RTX 4090 at 0.89 an hour, 125 minutes, 8.7 s per step | 1.868 |
+| **Sum in the guard's ledger** (limit for this work: 5) | **3.904** |
 
-Fit checks ran on free Kaggle GPUs (2 x T4): about 0.42 h for 150 pages.
+Fit checks ran on free Kaggle GPUs (2 x T4): about 0.42 h for 150 pages, 1.8 h in all.
 
 ## Run 2, planned before it starts
 
@@ -173,24 +177,61 @@ Written on 24 December 2026 before the first step; the rule when it replaces run
 - **Vision encoder** still frozen: one change at a time, and it would cost about a fifth more.
 - **Looks at fit:** only the final checkpoint decides. Others are looked at only if the final one is not usable, and then only to explain it.
 
+## Run 2: result
+
+Final checkpoint, step 802, Read A on the same 150 fit pages. It was the only checkpoint of run 2 that was looked at on fit.
+
+| Rule (`v2_plan.md`) | Run 1 | Run 2 | Needed to replace run 1 | |
+|---|---|---|---|---|
+| Printed values read right | 93.5% (1477/1580) | 93.6% (1479/1580) | +1 point | **+0.1 points, not met** (95% interval -0.8 to +1.1) |
+| Invented where none is printed | 1.8% (4/220) | 0.9% (2/220) | at most 8 of 220 | met |
+| Clean pages, read right | 98.8% (166/168) | 99.4% (167/168) | at most 1 point less | met |
+
+**So run 1 stays.** Run 2 is kept in `~/data/adapter/pakka-v2b-s802` (sha256 `0ed27b4cb56662131175593754e2f02764f401a9cac0f4298cbe4f5eb4595d74`) and used for nothing.
+
+Run 2 is different rather than better: 22 values fixed and 20 broken against run 1. It is wrong less often (54 values, run 1 72) and says null more often (47, run 1 31).
+
+| Better than run 1 | Values | Worse than run 1 | Values |
+|---|---|---|---|
+| buyer GSTIN | 102 to 106 of 124 | place of supply | 116 to 111 of 117 |
+| supplier GSTIN | 126 to 128 of 146 | invoice date | 141 to 139 of 146 |
+| total | 144 to 146 of 150 | invoice number | 138 to 137 of 145 |
+| bilingual pages | 90 to 94 of 95 | photocopies | 104 to 101 of 112 |
+| phone photos | 110 to 112 of 140 | combined damage | 124 to 122 of 150 |
+
+The page on which run 1 exchanges the two parties is right in run 2. A likely reason for the nulls, not tested: the new pages are much harder, with 217 covered values that are taught as null.
+
+| Step | Read A, watched pages of run 1 | Closer look | Read A, new watched pages | Closer look |
+|---|---|---|---|---|
+| 0 | 0.0168 | 0.1117 | 0.0270 | 0.1124 |
+| 270 | 0.0156 | 0.1107 | 0.0230 | 0.0946 |
+| 540 | 0.0132 | 0.0940 | 0.0197 | 0.0853 |
+| 802 | 0.0128 | 0.0948 | 0.0182 | 0.0792 |
+
+The loss at step 0 on the old pages is that of run 1 at its end, so the adapter was loaded rightly. The loss on training layouts fell by a quarter, and yet the layouts of fit gained almost nothing: what is left
+wrong there is mostly damage that hides the characters, not a layout that is new to the model. Closer looks were not run for run 2, because the rule had already decided.
+
 ## Commands
 
 ```bash
 # on the VM, in the repo, with ~/.pakka_runpod/GO and the watchdog in cron (infra/runpod)
 python -m tune.check_data examples ...                                                   # look at examples first
 python -u -m tune.pod run job_run1.sh --data DATA --gpu "NVIDIA GeForce RTX 4090" --hours 2.3 --max-price 0.95 --disk 45 --home HOME
+python -m tune.mix --old ~/data/gst2 manifests/train.jsonl --new ~/data/gst2b manifests/train_b.jsonl --old-pages 750 --out MIX && cp -r ~/data/adapter/pakka-v2a-s615 MIX/init   # run 2
+python -u -m tune.pod run job_run2.sh --data MIX --gpu "NVIDIA GeForce RTX 4090" --hours 2.65 --max-price 0.95 --disk 45 --home HOME
 python -m tune.kaggle_run images --jobs QUEUE                                            # fit pages, once
 python -m tune.kaggle_run start --adapter ~/data/adapter/pakka-v2a-s615 --hours 0.8 && python -m tune.kaggle_run fetch --home OUT
 python -m tune.fit table --revision REVISION --base fit_pages.jsonl --new OUT/out/answers.jsonl --shas fit_shas.json --changes
 ```
 
 `DATA` has `manifests/train.jsonl` and `images/`. To read with it: `tune.engine.AdapterEngine(weights, [folder])`, or `tune.engine.SplitReader`, which sends Read A and closer looks to the adapted
-model and everything else to the original one. Every record carries the adapter's name and hash in its cache key and is otherwise a version 1 record with token log-probabilities.
+model and everything else to the original one. `tune/adapters.json` lists the hashes of
+weights and config; both are checked before an upload and at loading. Every record carries the adapter's name and hash in its cache key and is otherwise a version 1 record with token log-probabilities.
 
 ## Limits
 
 - Trained and checked on synthetic bills of one generator. The layouts of fit are new to the adapter, the way of drawing and the kinds of damage are not. On real bills the gain can be smaller.
-- 150 pages, 5 layouts. The fit pages were also used to shape the training data (how the pipeline aims, the rule for illegible values), so the gain on them is a little too kind.
+- 150 pages, 5 layouts. The fit pages were also used to shape the training data (how the pipeline aims, the rule for illegible values), so the gain on them is a little too kind. Three checkpoints in all were looked at on them.
 - Hindi, Marathi and Gujarati only as in the training layouts. Receipts (CORD) and other documents were not trained.
 - A model trained on the same kind of errors may be surer of its mistakes. Its probabilities must be weighed again (`tune/` does not do that; the trust layer's weights are learnt anew on fit).
 - **An unplanned look:** while preparing, the training agent printed three stored Read A answers of the original model from the mixed cache of version 1 without filtering by split. They may have been
