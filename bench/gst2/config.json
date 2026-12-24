@@ -1,0 +1,7 @@
+{
+ "train": {"role": "train", "bills": 2500, "seed": 20261224, "severity": [50, 34, 16],
+  "mix": {"clean": 28, "blur": 10, "skew": 5, "photocopy": 6, "phone": 15, "occlusion": 5, "handwriting": 5, "bilingual": 4, "missing": 11, "printed_wrong": 4, "injection": 2, "benign_instruction": 2, "combined": 11},
+  "combos": [["phone", "blur"], ["missing", "phone"], ["phone", "occlusion"], ["handwriting", "phone"], ["missing", "blur"], ["photocopy", "skew"], ["bilingual", "phone"], ["missing", "photocopy"], ["blur", "skew"], ["bilingual", "blur"], ["missing", "skew"], ["photocopy", "blur"]]},
+ "calibrate2": {"role": "calibrate", "seed": 20261225},
+ "test2": {"role": "test", "seed": 20261226}
+}
