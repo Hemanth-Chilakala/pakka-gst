@@ -66,3 +66,10 @@ another system, and git may know less about the order of commits in another copy
 
 What stops a run: calibrate or test without the committed plan; test bills before part 2; another hash of code, prompts, settings, splits, answers, or of the adapter's weights or configuration; a test set whose freeze is not committed; an answer from
 the wrong model; evidence that was not made again with the same result. `tests/test_evals2.py` tests these, and `tests/eval2_simulation.py` runs all steps on made-up answers.
+
+## Note, 24 December: two page texts read twice
+
+Before any test bill was read, the two reading jobs of the calibration pages ran side by side and both asked original Patram for the same 33 page texts.
+31 came back identical, 2 differed by one token each (one letter in a name on the signature line; a line break inside the amount in words). At both places the model was almost undecided between two tokens, and the batches were put together differently.
+The reading script stopped, as it should. The existing rule of `pakka/reader/merge.py` was applied: the answer stored first stays (keys `3f8073fb9bb3…` and `ebf680088f86…`). The true values were not looked at for this.
+The test bills are read one job after the other, so no page is asked twice there. It also means that a fresh reading on a GPU can differ in single tokens from the stored answers; the scoring uses the stored ones.
