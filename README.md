@@ -45,7 +45,7 @@ No GPU and no model needed. First the [set-up](#set-up), 5 lines. Then:
 | [Read your own bill](#read-your-own-bill-with-patram) | needs a GPU | what Pakka accepts and what it holds |
 
 Commit messages were tidied before publication, so `python evaluate.py` notes that the commit recorded in its frozen plan is "NOT in the history of this copy", and `python evaluate_v2.py` adds a remark on the order of commits; [docs/notes/commit_ids.csv](docs/notes/commit_ids.csv) maps each old commit id to its new one, and files and dates are unchanged.
-On Windows, `python evaluate.py` writes the files in `results/policies/` with Windows line ends; `.gitattributes` makes git ignore that, so `git status` stays clean.
+After `python evaluate.py`, `git status` can list files in `results/` as changed: on another computer the last digits of long decimals and the bytes of the charts can differ. The numbers in the tables of `results/results.md` stay the same.
 
 **In short:** [2-page write-up](docs/Pakka_writeup.pdf) · video: [docs/Pakka_video.mp4](docs/Pakka_video.mp4) · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
 
