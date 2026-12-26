@@ -1,0 +1,55 @@
+{
+ "plan": "6defa13da3319476032446bff3880be017aae17bad4266493e248d9bd781108c",
+ "inputs": {
+  "plans": {
+   "stock": "8366e3e260b6ff1f863be962ee710b086335e42b64eb2b2fc3eb24fb4a068c03",
+   "adapted": "6defa13da3319476032446bff3880be017aae17bad4266493e248d9bd781108c"
+  },
+  "decision": null,
+  "amendments": "d212f6b77fa8e33a513a9395ac4897e8e444cbf24f8a304d672b96180c6770ae",
+  "scoring": {
+   "evals2/plan.py": "95744932f6addde1523271468d349f0610e1e27f5433bb8bc286dcf679dd3d18",
+   "evals2/score.py": "621f1f009c4d200d2a45b4f786455685eb0929086e42f6b010a77231f97a8adf",
+   "evals2/amend.py": "e5164aa1a598b9cd50cc1de14deb70d7ad116917b2270601a50982d619a642f5",
+   "evaluate_v2.py": "e98bb4e8bb6190103c51206fbb31931744054aacd2b53e4f42bb813353710115",
+   "tune/fit.py": "b068ef1f8bd5db00cb933d5d2be23ec8824d3aa539e92d267fea3c587e9c04a2"
+  },
+  "samples": 2000,
+  "contents": {
+   "stock": {
+    "outside_fit": "344385d57f1d5a52a755755824d297a314921b6aa667b593ee6b703ed693955b",
+    "splits": {
+     "photo/test": {
+      "answers": {
+       "number": 332,
+       "sha256": "61d722ddcfdf8a6127685e823a2aa89e55f8d3dcfeaa0709556056598b34917e"
+      },
+      "words": {
+       "number": 122,
+       "sha256": "3c9dfbb9193dc4e9ba771da8406ca1c1726bb3b8a2fa14c8dbd88c580ffe96a0"
+      }
+     }
+    }
+   },
+   "adapted": {
+    "outside_fit": "93522c638cb52b0be53904374902ca4f2ab861594d91f01293848eb76c29493c",
+    "splits": {
+     "photo/test": {
+      "answers": {
+       "number": 262,
+       "sha256": "68aa471fa45a5d98e46bc1b7ded5e75845d5f8e5c81d7966fe252384df6d0dd8"
+      },
+      "words": {
+       "number": 120,
+       "sha256": "5c40c3fd187df706051a655f1b2baa1e5a333e001887b77827f8c0530d68c25b"
+      }
+     }
+    }
+   }
+  },
+  "display": {
+   "evals/figures.py": "74b39ad654263afb9199d318c17c6131be9fc74390848befd00540f5061605e6",
+   "evals/report.py": "6a84ef84b07c22090fbcadd2cdf8da1b2e381a644e17c0df05a14efe2991c8fc"
+  }
+ }
+}

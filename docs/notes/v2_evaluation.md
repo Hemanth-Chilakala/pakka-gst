@@ -80,3 +80,6 @@ The test bills are read one job after the other, so no page is asked twice there
 The adapter read the 32 phone photos while the last test bills were still being read, to save time. This was done in a separate copy of the repository and of the answers, and only counts of finished pages were
 printed. In that copy the answers of original Patram from version 1 were taken over without the check of `evals2.seed` that the main results exist. In the official workspace this check stays: nothing about the photos
 goes in before the main results are stored.
+
+What happened: the adapter's first read of the photos finished at 03:21 UTC, the main results were stored at 04:24 UTC, and the closer looks finished at 06:42 UTC. Two reading jobs for the closer looks had failed in
+between, because the session looked for the images in the wrong folder; both gave zero answers. Only the way the images are sent was changed. The photos were scored once, at 06:46 UTC, into `results_v2/photos`.

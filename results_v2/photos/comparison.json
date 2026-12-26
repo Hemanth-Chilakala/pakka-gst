@@ -1,0 +1,2322 @@
+{
+ "systems": {
+  "stock_accept_all": {
+   "coverage": {
+    "value": 0.8958333333333334,
+    "lo": 0.859375,
+    "hi": 0.9244791666666666,
+    "num": 344.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.6848484848484848,
+    "lo": 0.6017951016571509,
+    "hi": 0.7650648325007345,
+    "num": 226.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.34011627906976744,
+    "lo": 0.25297619047619047,
+    "hi": 0.42383968242694,
+    "num": 117.0,
+    "den": 344.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.3430232558139535,
+    "lo": 0.2537281173383802,
+    "hi": 0.4273510242085661,
+    "num": 118.0,
+    "den": 344.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.34011627906976744,
+    "lo": 0.25297619047619047,
+    "hi": 0.42383968242694,
+    "num": 117.0,
+    "den": 344.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 99.0,
+    "den": 344.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 18.0,
+    "den": 344.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 344.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 1.0,
+    "den": 344.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.17074972298248092,
+    "num": 0.0,
+    "den": 384.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "abstain_share": {
+    "value": 0.10416666666666667,
+    "lo": 0.07552083333333333,
+    "hi": 0.140625,
+    "num": 40.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 0.64,
+    "lo": 0.47619047619047616,
+    "hi": 0.8035714285714286,
+    "num": 32.0,
+    "den": 50.0,
+    "how": "bootstrap"
+   },
+   "abstentions_right": {
+    "value": 0.8,
+    "lo": 0.6744059656218403,
+    "hi": 0.9231249999999998,
+    "num": 32.0,
+    "den": 40.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.023952095808383235,
+    "lo": 0.008928571428571428,
+    "hi": 0.041916167664670656,
+    "num": 8.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 1.0,
+    "lo": 0.8292502770175191,
+    "hi": 1.0,
+    "num": 32.0,
+    "den": 32.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "straight_through_and_right": {
+    "value": 0.0625,
+    "lo": 0.0,
+    "hi": 0.15625,
+    "num": 2.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "aurc": {
+    "value": 0.3439170160455665,
+    "lo": 0.2596006663679567,
+    "hi": 0.4256033921513227,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.3401162790697675,
+    "lo": 0.25297619047619047,
+    "hi": 0.42383968242693987,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.4801863862835173,
+    "num": 117.0,
+    "den": 344.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.483008465107275,
+    "num": 118.0,
+    "den": 344.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 1.0,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 3023.03125,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 149.46875,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 4.98609375,
+    "how": "mean over pages"
+   }
+  },
+  "stock_token_rules": {
+   "coverage": {
+    "value": 0.4479166666666667,
+    "lo": 0.3776041666666667,
+    "hi": 0.5234375,
+    "num": 172.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.5,
+    "lo": 0.41665419161676653,
+    "hi": 0.5882483466759484,
+    "num": 165.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.040697674418604654,
+    "lo": 0.0099939024390244,
+    "hi": 0.07947019867549669,
+    "num": 7.0,
+    "den": 172.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.040697674418604654,
+    "lo": 0.0099939024390244,
+    "hi": 0.07947019867549669,
+    "num": 7.0,
+    "den": 172.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.040697674418604654,
+    "lo": 0.0099939024390244,
+    "hi": 0.07947019867549669,
+    "num": 7.0,
+    "den": 172.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 7.0,
+    "den": 172.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 172.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 172.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 172.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.4479166666666667,
+    "lo": 0.3541666666666667,
+    "hi": 0.5364583333333334,
+    "num": 172.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "abstain_share": {
+    "value": 0.10416666666666667,
+    "lo": 0.07552083333333333,
+    "hi": 0.140625,
+    "num": 40.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 0.64,
+    "lo": 0.47619047619047616,
+    "hi": 0.8035714285714286,
+    "num": 32.0,
+    "den": 50.0,
+    "how": "bootstrap"
+   },
+   "abstentions_right": {
+    "value": 0.8,
+    "lo": 0.6744059656218403,
+    "hi": 0.9231249999999998,
+    "num": 32.0,
+    "den": 40.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.023952095808383235,
+    "lo": 0.008928571428571428,
+    "hi": 0.041916167664670656,
+    "num": 8.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.17074972298248092,
+    "num": 0.0,
+    "den": 32.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "straight_through_and_right": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.17074972298248092,
+    "num": 0.0,
+    "den": 32.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "aurc": {
+    "value": 0.16066255494566387,
+    "lo": 0.10855897706826673,
+    "hi": 0.2207596692112176,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.062345760681216944,
+    "lo": 0.04176245034009417,
+    "hi": 0.11584968769159616,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.2890625,
+    "lo": 0.19270833333333334,
+    "hi": 0.5234375,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.2890625,
+    "lo": 0.19270833333333334,
+    "hi": 0.5234375,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.2760416666666667,
+    "lo": 0.1822265625000001,
+    "hi": 0.44537760416666633,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.2760416666666667,
+    "lo": 0.1822265625000001,
+    "hi": 0.44537760416666633,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.234375,
+    "lo": 0.1796875,
+    "hi": 0.3828125,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.234375,
+    "lo": 0.1796875,
+    "hi": 0.3828125,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.34622913773491826,
+    "num": 7.0,
+    "den": 172.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.34622913773491826,
+    "num": 7.0,
+    "den": 172.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 2.0,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 5891.0625,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 1166.0,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 33.550749999999994,
+    "how": "mean over pages"
+   }
+  },
+  "v1": {
+   "coverage": {
+    "value": 0.5286458333333334,
+    "lo": 0.4453125,
+    "hi": 0.6119791666666666,
+    "num": 203.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.603030303030303,
+    "lo": 0.5030111517498566,
+    "hi": 0.7030326704545454,
+    "num": 199.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.019704433497536946,
+    "lo": 0.004608294930875576,
+    "hi": 0.03813848754283596,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.019704433497536946,
+    "lo": 0.004608294930875576,
+    "hi": 0.03813848754283596,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.019704433497536946,
+    "lo": 0.004608294930875576,
+    "hi": 0.03813848754283596,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.3671875,
+    "lo": 0.2760416666666667,
+    "hi": 0.4583333333333333,
+    "num": 141.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "abstain_share": {
+    "value": 0.10416666666666667,
+    "lo": 0.07552083333333333,
+    "hi": 0.140625,
+    "num": 40.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 0.64,
+    "lo": 0.47619047619047616,
+    "hi": 0.8035714285714286,
+    "num": 32.0,
+    "den": 50.0,
+    "how": "bootstrap"
+   },
+   "abstentions_right": {
+    "value": 0.8,
+    "lo": 0.6744059656218403,
+    "hi": 0.9231249999999998,
+    "num": 32.0,
+    "den": 40.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.023952095808383235,
+    "lo": 0.008928571428571428,
+    "hi": 0.041916167664670656,
+    "num": 8.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 0.0625,
+    "lo": 0.0,
+    "hi": 0.15625,
+    "num": 2.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "straight_through_and_right": {
+    "value": 0.0625,
+    "lo": 0.0,
+    "hi": 0.15625,
+    "num": 2.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "aurc": {
+    "value": 0.14269012388897762,
+    "lo": 0.09343996517576836,
+    "hi": 0.20377414977446892,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.015758089200872235,
+    "lo": 0.0067149229644984905,
+    "hi": 0.036806859938061424,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.5286458333333334,
+    "lo": 0.421875,
+    "hi": 0.6067708333333334,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.5286458333333334,
+    "lo": 0.421875,
+    "hi": 0.6067708333333334,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.5104166666666666,
+    "lo": 0.3229166666666667,
+    "hi": 0.6015625,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.5104166666666666,
+    "lo": 0.3229166666666667,
+    "hi": 0.6015625,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3125,
+    "hi": 0.59375,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3125,
+    "hi": 0.59375,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.29690163813633275,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.29690163813633275,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 10.375,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 16331.8125,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 1216.6875,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 44.939062500000006,
+    "how": "mean over pages"
+   }
+  },
+  "stock_ours": {
+   "coverage": {
+    "value": 0.5286458333333334,
+    "lo": 0.4453125,
+    "hi": 0.6119791666666666,
+    "num": 203.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.603030303030303,
+    "lo": 0.5030111517498566,
+    "hi": 0.7030326704545454,
+    "num": 199.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.019704433497536946,
+    "lo": 0.004608294930875576,
+    "hi": 0.03813848754283596,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.019704433497536946,
+    "lo": 0.004608294930875576,
+    "hi": 0.03813848754283596,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.019704433497536946,
+    "lo": 0.004608294930875576,
+    "hi": 0.03813848754283596,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 203.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.3671875,
+    "lo": 0.2760416666666667,
+    "hi": 0.4583333333333333,
+    "num": 141.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "abstain_share": {
+    "value": 0.10416666666666667,
+    "lo": 0.07552083333333333,
+    "hi": 0.140625,
+    "num": 40.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 0.64,
+    "lo": 0.47619047619047616,
+    "hi": 0.8035714285714286,
+    "num": 32.0,
+    "den": 50.0,
+    "how": "bootstrap"
+   },
+   "abstentions_right": {
+    "value": 0.8,
+    "lo": 0.6744059656218403,
+    "hi": 0.9231249999999998,
+    "num": 32.0,
+    "den": 40.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.023952095808383235,
+    "lo": 0.008928571428571428,
+    "hi": 0.041916167664670656,
+    "num": 8.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 0.0625,
+    "lo": 0.0,
+    "hi": 0.15625,
+    "num": 2.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "straight_through_and_right": {
+    "value": 0.0625,
+    "lo": 0.0,
+    "hi": 0.15625,
+    "num": 2.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "aurc": {
+    "value": 0.14269012388897762,
+    "lo": 0.09343996517576836,
+    "hi": 0.20377414977446892,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.01541102960816522,
+    "lo": 0.006214164862443088,
+    "hi": 0.03657179988404281,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.5286458333333334,
+    "lo": 0.421875,
+    "hi": 0.6067708333333334,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.5286458333333334,
+    "lo": 0.421875,
+    "hi": 0.6067708333333334,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.5104166666666666,
+    "lo": 0.3229166666666667,
+    "hi": 0.6015625,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.5104166666666666,
+    "lo": 0.3229166666666667,
+    "hi": 0.6015625,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3125,
+    "hi": 0.59375,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3125,
+    "hi": 0.59375,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.29690163813633275,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.29690163813633275,
+    "num": 4.0,
+    "den": 203.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 10.375,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 16331.8125,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 1216.6875,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 44.939062500000006,
+    "how": "mean over pages"
+   }
+  },
+  "adapted_accept_all": {
+   "coverage": {
+    "value": 0.8463541666666666,
+    "lo": 0.8151041666666666,
+    "hi": 0.875,
+    "num": 325.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.7818181818181819,
+    "lo": 0.7017916339915876,
+    "hi": 0.8592814371257484,
+    "num": 258.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.20615384615384616,
+    "lo": 0.13207113091793032,
+    "hi": 0.28572527472527465,
+    "num": 67.0,
+    "den": 325.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.20615384615384616,
+    "lo": 0.13207113091793032,
+    "hi": 0.28572527472527465,
+    "num": 67.0,
+    "den": 325.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.20615384615384616,
+    "lo": 0.13207113091793032,
+    "hi": 0.28572527472527465,
+    "num": 67.0,
+    "den": 325.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 67.0,
+    "den": 325.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 325.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 325.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 325.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.17074972298248092,
+    "num": 0.0,
+    "den": 384.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "abstain_share": {
+    "value": 0.15364583333333334,
+    "lo": 0.125,
+    "hi": 0.18489583333333334,
+    "num": 59.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 1.0,
+    "lo": 0.8292502770175191,
+    "hi": 1.0,
+    "num": 50.0,
+    "den": 50.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "abstentions_right": {
+    "value": 0.847457627118644,
+    "lo": 0.7142857142857143,
+    "hi": 0.9698447893569837,
+    "num": 50.0,
+    "den": 59.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.02694610778443114,
+    "lo": 0.005745765144990071,
+    "hi": 0.05521516978170923,
+    "num": 9.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 1.0,
+    "lo": 0.8292502770175191,
+    "hi": 1.0,
+    "num": 32.0,
+    "den": 32.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "straight_through_and_right": {
+    "value": 0.28125,
+    "lo": 0.09375,
+    "hi": 0.5,
+    "num": 9.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "aurc": {
+    "value": 0.21620324558949564,
+    "lo": 0.14279243829582966,
+    "hi": 0.2945254601929102,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.20615384615384616,
+    "lo": 0.1320711309179303,
+    "hi": 0.28572527472527465,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.3734811833848314,
+    "num": 67.0,
+    "den": 325.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.3734811833848314,
+    "num": 67.0,
+    "den": 325.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 1.0,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 3023.03125,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 147.46875,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 8.882906250000001,
+    "how": "mean over pages"
+   }
+  },
+  "adapted_token_rules": {
+   "coverage": {
+    "value": 0.6041666666666666,
+    "lo": 0.5364583333333334,
+    "hi": 0.6744791666666666,
+    "num": 232.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.6666666666666666,
+    "lo": 0.5748281543422031,
+    "hi": 0.7633216783216783,
+    "num": 220.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.05172413793103448,
+    "lo": 0.008888888888888889,
+    "hi": 0.10551894713785019,
+    "num": 12.0,
+    "den": 232.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.05172413793103448,
+    "lo": 0.008888888888888889,
+    "hi": 0.10551894713785019,
+    "num": 12.0,
+    "den": 232.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.05172413793103448,
+    "lo": 0.008888888888888889,
+    "hi": 0.10551894713785019,
+    "num": 12.0,
+    "den": 232.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 12.0,
+    "den": 232.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 232.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 232.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 232.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.2421875,
+    "lo": 0.171875,
+    "hi": 0.3125,
+    "num": 93.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "abstain_share": {
+    "value": 0.15364583333333334,
+    "lo": 0.125,
+    "hi": 0.18489583333333334,
+    "num": 59.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 1.0,
+    "lo": 0.8292502770175191,
+    "hi": 1.0,
+    "num": 50.0,
+    "den": 50.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "abstentions_right": {
+    "value": 0.847457627118644,
+    "lo": 0.7142857142857143,
+    "hi": 0.9698447893569837,
+    "num": 50.0,
+    "den": 59.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.02694610778443114,
+    "lo": 0.005745765144990071,
+    "hi": 0.05521516978170923,
+    "num": 9.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 0.21875,
+    "lo": 0.09375,
+    "hi": 0.375,
+    "num": 7.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "straight_through_and_right": {
+    "value": 0.21875,
+    "lo": 0.09375,
+    "hi": 0.375,
+    "num": 7.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "aurc": {
+    "value": 0.11010890277233215,
+    "lo": 0.06609347721681025,
+    "hi": 0.16377861365776863,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.07243856038857414,
+    "lo": 0.03541401150114826,
+    "hi": 0.12808021569978228,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.3151041666666667,
+    "lo": 0.0390625,
+    "hi": 0.6666666666666666,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.3151041666666667,
+    "lo": 0.0390625,
+    "hi": 0.6666666666666666,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.0625,
+    "lo": 0.036458333333333336,
+    "hi": 0.625,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.0625,
+    "lo": 0.036458333333333336,
+    "hi": 0.625,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.0625,
+    "lo": 0.036458333333333336,
+    "hi": 0.578125,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.0625,
+    "lo": 0.036458333333333336,
+    "hi": 0.578125,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.29721785462200634,
+    "num": 12.0,
+    "den": 232.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.29721785462200634,
+    "num": 12.0,
+    "den": 232.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 2.0,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 5891.0625,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 1164.0,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 37.447562500000004,
+    "how": "mean over pages"
+   }
+  },
+  "adapted_ours": {
+   "coverage": {
+    "value": 0.5651041666666666,
+    "lo": 0.4947916666666667,
+    "hi": 0.6380208333333334,
+    "num": 217.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.6333333333333333,
+    "lo": 0.5419161676646707,
+    "hi": 0.7239342814649563,
+    "num": 209.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.03686635944700461,
+    "lo": 0.008582773926121567,
+    "hi": 0.07272947925860546,
+    "num": 8.0,
+    "den": 217.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.03686635944700461,
+    "lo": 0.008582773926121567,
+    "hi": 0.07272947925860546,
+    "num": 8.0,
+    "den": 217.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.03686635944700461,
+    "lo": 0.008582773926121567,
+    "hi": 0.07272947925860546,
+    "num": 8.0,
+    "den": 217.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 8.0,
+    "den": 217.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 217.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 217.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 217.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.28125,
+    "lo": 0.21354166666666666,
+    "hi": 0.35162760416666633,
+    "num": 108.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "abstain_share": {
+    "value": 0.15364583333333334,
+    "lo": 0.125,
+    "hi": 0.18489583333333334,
+    "num": 59.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 1.0,
+    "lo": 0.8292502770175191,
+    "hi": 1.0,
+    "num": 50.0,
+    "den": 50.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "abstentions_right": {
+    "value": 0.847457627118644,
+    "lo": 0.7142857142857143,
+    "hi": 0.9698447893569837,
+    "num": 50.0,
+    "den": 59.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.02694610778443114,
+    "lo": 0.005745765144990071,
+    "hi": 0.05521516978170923,
+    "num": 9.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 0.09375,
+    "lo": 0.0,
+    "hi": 0.25,
+    "num": 3.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "straight_through_and_right": {
+    "value": 0.09375,
+    "lo": 0.0,
+    "hi": 0.25,
+    "num": 3.0,
+    "den": 32.0,
+    "how": "bootstrap"
+   },
+   "aurc": {
+    "value": 0.12870160467117722,
+    "lo": 0.08444161954293372,
+    "hi": 0.1823086935854575,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.031359822600629195,
+    "lo": 0.007759715669394252,
+    "hi": 0.0642875872947211,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.421875,
+    "lo": 0.3307291666666667,
+    "hi": 0.625,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.421875,
+    "lo": 0.3307291666666667,
+    "hi": 0.625,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.4010416666666667,
+    "lo": 0.3255208333333333,
+    "hi": 0.6067708333333334,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.4010416666666667,
+    "lo": 0.3255208333333333,
+    "hi": 0.6067708333333334,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3177083333333333,
+    "hi": 0.5911458333333334,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3177083333333333,
+    "hi": 0.5911458333333334,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.2969823117806871,
+    "num": 8.0,
+    "den": 217.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.2969823117806871,
+    "num": 8.0,
+    "den": 217.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 8.1875,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 13676.84375,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 1208.0,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 48.70978125,
+    "how": "mean over pages"
+   }
+  },
+  "adapted_other": {
+   "coverage": {
+    "value": 0.3880208333333333,
+    "lo": 0.328125,
+    "hi": 0.4557291666666667,
+    "num": 149.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "useful_coverage": {
+    "value": 0.4484848484848485,
+    "lo": 0.3735294117647059,
+    "hi": 0.5272727272727272,
+    "num": 148.0,
+    "den": 330.0,
+    "how": "bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.006711409395973154,
+    "lo": 0.0,
+    "hi": 0.022727272727272728,
+    "num": 1.0,
+    "den": 149.0,
+    "how": "bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.006711409395973154,
+    "lo": 0.0,
+    "hi": 0.022727272727272728,
+    "num": 1.0,
+    "den": 149.0,
+    "how": "bootstrap"
+   },
+   "silent_error_rate": {
+    "value": 0.006711409395973154,
+    "lo": 0.0,
+    "hi": 0.022727272727272728,
+    "num": 1.0,
+    "den": 149.0,
+    "how": "bootstrap"
+   },
+   "misread": {
+    "value": null,
+    "num": 1.0,
+    "den": 149.0,
+    "how": "count"
+   },
+   "not_printed": {
+    "value": null,
+    "num": 0.0,
+    "den": 149.0,
+    "how": "count"
+   },
+   "printed_mistake": {
+    "value": null,
+    "num": 0.0,
+    "den": 149.0,
+    "how": "count"
+   },
+   "only_strict": {
+    "value": null,
+    "num": 0.0,
+    "den": 149.0,
+    "how": "count"
+   },
+   "review_share": {
+    "value": 0.4583333333333333,
+    "lo": 0.3958333333333333,
+    "hi": 0.5260416666666666,
+    "num": 176.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "abstain_share": {
+    "value": 0.15364583333333334,
+    "lo": 0.125,
+    "hi": 0.18489583333333334,
+    "num": 59.0,
+    "den": 384.0,
+    "how": "bootstrap"
+   },
+   "correct_abstentions": {
+    "value": 1.0,
+    "lo": 0.8292502770175191,
+    "hi": 1.0,
+    "num": 50.0,
+    "den": 50.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "abstentions_right": {
+    "value": 0.847457627118644,
+    "lo": 0.7142857142857143,
+    "hi": 0.9698447893569837,
+    "num": 50.0,
+    "den": 59.0,
+    "how": "bootstrap"
+   },
+   "false_abstentions": {
+    "value": 0.02694610778443114,
+    "lo": 0.005745765144990071,
+    "hi": 0.05521516978170923,
+    "num": 9.0,
+    "den": 334.0,
+    "how": "bootstrap"
+   },
+   "straight_through": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.17074972298248092,
+    "num": 0.0,
+    "den": 32.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "straight_through_and_right": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.17074972298248092,
+    "num": 0.0,
+    "den": 32.0,
+    "how": "one-sided 95% exact bound over source documents"
+   },
+   "aurc": {
+    "value": 0.24798551126466448,
+    "lo": 0.18889811151509095,
+    "hi": 0.3129515076365386,
+    "how": "bootstrap"
+   },
+   "ece": {
+    "value": 0.008066055545584651,
+    "lo": 0.003799564241644017,
+    "hi": 0.023576520330053807,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_2%": {
+    "value": 0.3880208333333333,
+    "lo": 0.3229166666666667,
+    "hi": 0.4557291666666667,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_2%": {
+    "value": 0.3880208333333333,
+    "lo": 0.3229166666666667,
+    "hi": 0.4557291666666667,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_1%": {
+    "value": 0.3880208333333333,
+    "lo": 0.3203125,
+    "hi": 0.45319010416666633,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_1%": {
+    "value": 0.3880208333333333,
+    "lo": 0.3203125,
+    "hi": 0.45319010416666633,
+    "how": "bootstrap"
+   },
+   "oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3177083333333333,
+    "hi": 0.447981770833333,
+    "how": "bootstrap"
+   },
+   "strict_oracle_coverage_at_0.5%": {
+    "value": 0.375,
+    "lo": 0.3177083333333333,
+    "hi": 0.447981770833333,
+    "how": "bootstrap"
+   },
+   "wrong_upper_bound": {
+    "value": 0.35353932874540317,
+    "num": 1.0,
+    "den": 149.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "strict_upper_bound": {
+    "value": 0.35353932874540317,
+    "num": 1.0,
+    "den": 149.0,
+    "how": "one-sided 95%, any dependence inside a document"
+   },
+   "calls_per_page": {
+    "value": 8.1875,
+    "how": "mean over pages"
+   },
+   "tokens_in_per_page": {
+    "value": 13676.84375,
+    "how": "mean over pages"
+   },
+   "tokens_out_per_page": {
+    "value": 1208.0,
+    "how": "mean over pages"
+   },
+   "seconds_per_page": {
+    "value": 48.70978125,
+    "how": "mean over pages"
+   }
+  }
+ },
+ "differences": {
+  "adapted_ours - stock_token_rules": {
+   "coverage": {
+    "value": 0.11718749999999994,
+    "lo": 0.05729166666666663,
+    "hi": 0.17708333333333331,
+    "how": "paired bootstrap"
+   },
+   "wrong_rate": {
+    "value": -0.003831314971600046,
+    "lo": -0.03757687013242807,
+    "hi": 0.03025082261001548,
+    "how": "paired bootstrap"
+   },
+   "strict_rate": {
+    "value": -0.003831314971600046,
+    "lo": -0.03757687013242807,
+    "hi": 0.03025082261001548,
+    "how": "paired bootstrap"
+   },
+   "review_share": {
+    "value": -0.16666666666666669,
+    "lo": -0.23437499999999994,
+    "hi": -0.09895833333333337,
+    "how": "paired bootstrap"
+   }
+  },
+  "adapted_ours - adapted_token_rules": {
+   "coverage": {
+    "value": -0.0390625,
+    "lo": -0.0859375,
+    "hi": 0.0078125,
+    "how": "paired bootstrap"
+   },
+   "wrong_rate": {
+    "value": -0.014857778484029874,
+    "lo": -0.048052443033342856,
+    "hi": 0.021379509164083585,
+    "how": "paired bootstrap"
+   },
+   "strict_rate": {
+    "value": -0.014857778484029874,
+    "lo": -0.048052443033342856,
+    "hi": 0.021379509164083585,
+    "how": "paired bootstrap"
+   },
+   "review_share": {
+    "value": 0.0390625,
+    "lo": -0.0078125,
+    "hi": 0.0859375,
+    "how": "paired bootstrap"
+   }
+  },
+  "adapted_ours - v1": {
+   "coverage": {
+    "value": 0.03645833333333326,
+    "lo": -0.01822916666666674,
+    "hi": 0.09114583333333337,
+    "how": "paired bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.017161925949467662,
+    "lo": -0.013125409747057101,
+    "hi": 0.0536822291181617,
+    "how": "paired bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.017161925949467662,
+    "lo": -0.013125409747057101,
+    "hi": 0.0536822291181617,
+    "how": "paired bootstrap"
+   },
+   "review_share": {
+    "value": -0.0859375,
+    "lo": -0.14322916666666669,
+    "hi": -0.03125,
+    "how": "paired bootstrap"
+   }
+  },
+  "stock_ours - v1": {
+   "coverage": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "paired bootstrap"
+   },
+   "wrong_rate": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "paired bootstrap"
+   },
+   "strict_rate": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "paired bootstrap"
+   },
+   "review_share": {
+    "value": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "how": "paired bootstrap"
+   }
+  },
+  "v1 - stock_token_rules": {
+   "coverage": {
+    "value": 0.08072916666666669,
+    "lo": 0.015624999999999998,
+    "hi": 0.14843750000000006,
+    "how": "paired bootstrap"
+   },
+   "wrong_rate": {
+    "value": -0.020993240921067708,
+    "lo": -0.053142338828227144,
+    "hi": 0.007566105505172629,
+    "how": "paired bootstrap"
+   },
+   "strict_rate": {
+    "value": -0.020993240921067708,
+    "lo": -0.053142338828227144,
+    "hi": 0.007566105505172629,
+    "how": "paired bootstrap"
+   },
+   "review_share": {
+    "value": -0.08072916666666669,
+    "lo": -0.1484375,
+    "hi": -0.015625,
+    "how": "paired bootstrap"
+   }
+  }
+ },
+ "conditions": {
+  "stock_token_rules": {
+   "difficult photo": {
+    "coverage": {
+     "value": 0.359375,
+     "lo": 0.2604166666666667,
+     "hi": 0.4635416666666667,
+     "num": 69.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.043478260869565216,
+     "lo": 0.0,
+     "hi": 0.09211032388663964,
+     "num": 3.0,
+     "den": 69.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.043478260869565216,
+     "lo": 0.0,
+     "hi": 0.09211032388663964,
+     "num": 3.0,
+     "den": 69.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 3.0,
+     "den": 69.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 69.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 69.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 69.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.5677083333333334,
+     "lo": 0.4375,
+     "hi": 0.6875,
+     "num": 109.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.07291666666666667,
+     "lo": 0.036458333333333336,
+     "hi": 0.11458333333333333,
+     "num": 14.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.6107784431137725,
+     "lo": 0.4764705882352941,
+     "hi": 0.7365512724550897,
+     "num": 102.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   },
+   "ordinary photo": {
+    "coverage": {
+     "value": 0.5364583333333334,
+     "lo": 0.4582031250000002,
+     "hi": 0.6145833333333334,
+     "num": 103.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.038834951456310676,
+     "lo": 0.0,
+     "hi": 0.0891089108910891,
+     "num": 4.0,
+     "den": 103.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.038834951456310676,
+     "lo": 0.0,
+     "hi": 0.0891089108910891,
+     "num": 4.0,
+     "den": 103.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 4.0,
+     "den": 103.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 103.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 103.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 103.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.328125,
+     "lo": 0.22916666666666666,
+     "hi": 0.421875,
+     "num": 63.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.13541666666666666,
+     "lo": 0.09895833333333333,
+     "hi": 0.17708333333333334,
+     "num": 26.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.7485029940119761,
+     "lo": 0.6804733727810651,
+     "hi": 0.8170865930357416,
+     "num": 125.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   }
+  },
+  "v1": {
+   "difficult photo": {
+    "coverage": {
+     "value": 0.421875,
+     "lo": 0.2864583333333333,
+     "hi": 0.5572916666666666,
+     "num": 81.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.037037037037037035,
+     "lo": 0.0,
+     "hi": 0.09090909090909091,
+     "num": 3.0,
+     "den": 81.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.037037037037037035,
+     "lo": 0.0,
+     "hi": 0.09090909090909091,
+     "num": 3.0,
+     "den": 81.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 3.0,
+     "den": 81.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 81.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 81.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 81.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.5052083333333334,
+     "lo": 0.3541666666666667,
+     "hi": 0.6614583333333334,
+     "num": 97.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.07291666666666667,
+     "lo": 0.036458333333333336,
+     "hi": 0.11458333333333333,
+     "num": 14.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.6526946107784432,
+     "lo": 0.5088044485634848,
+     "hi": 0.7857142857142857,
+     "num": 109.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   },
+   "ordinary photo": {
+    "coverage": {
+     "value": 0.6354166666666666,
+     "lo": 0.5729166666666666,
+     "hi": 0.6875,
+     "num": 122.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.00819672131147541,
+     "lo": 0.0,
+     "hi": 0.025210084033613446,
+     "num": 1.0,
+     "den": 122.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.00819672131147541,
+     "lo": 0.0,
+     "hi": 0.025210084033613446,
+     "num": 1.0,
+     "den": 122.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 1.0,
+     "den": 122.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 122.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 122.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 122.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.22916666666666666,
+     "lo": 0.16666666666666666,
+     "hi": 0.2916666666666667,
+     "num": 44.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.13541666666666666,
+     "lo": 0.09895833333333333,
+     "hi": 0.17708333333333334,
+     "num": 26.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.8083832335329342,
+     "lo": 0.7455621301775148,
+     "hi": 0.8703902522154054,
+     "num": 135.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   }
+  },
+  "adapted_token_rules": {
+   "difficult photo": {
+    "coverage": {
+     "value": 0.515625,
+     "lo": 0.3854166666666667,
+     "hi": 0.6302083333333334,
+     "num": 99.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.06060606060606061,
+     "lo": 0.017241379310344827,
+     "hi": 0.11764705882352941,
+     "num": 6.0,
+     "den": 99.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.06060606060606061,
+     "lo": 0.017241379310344827,
+     "hi": 0.11764705882352941,
+     "num": 6.0,
+     "den": 99.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 6.0,
+     "den": 99.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 99.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 99.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 99.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.3229166666666667,
+     "lo": 0.20833333333333334,
+     "hi": 0.453125,
+     "num": 62.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.16145833333333334,
+     "lo": 0.13020833333333334,
+     "hi": 0.19791666666666666,
+     "num": 31.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.7065868263473054,
+     "lo": 0.5628556496474507,
+     "hi": 0.8292941611234292,
+     "num": 118.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   },
+   "ordinary photo": {
+    "coverage": {
+     "value": 0.6927083333333334,
+     "lo": 0.6197916666666666,
+     "hi": 0.765625,
+     "num": 133.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.045112781954887216,
+     "lo": 0.0,
+     "hi": 0.10219409161446058,
+     "num": 6.0,
+     "den": 133.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.045112781954887216,
+     "lo": 0.0,
+     "hi": 0.10219409161446058,
+     "num": 6.0,
+     "den": 133.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 6.0,
+     "den": 133.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 133.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 133.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 133.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.16145833333333334,
+     "lo": 0.08854166666666667,
+     "hi": 0.23958333333333334,
+     "num": 31.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.14583333333333334,
+     "lo": 0.11458333333333333,
+     "hi": 0.17708333333333334,
+     "num": 28.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.8383233532934131,
+     "lo": 0.7737756629597948,
+     "hi": 0.905891544117647,
+     "num": 140.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   }
+  },
+  "adapted_ours": {
+   "difficult photo": {
+    "coverage": {
+     "value": 0.46875,
+     "lo": 0.3436197916666669,
+     "hi": 0.5885416666666666,
+     "num": 90.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.06666666666666667,
+     "lo": 0.010526315789473684,
+     "hi": 0.14492753623188406,
+     "num": 6.0,
+     "den": 90.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.06666666666666667,
+     "lo": 0.010526315789473684,
+     "hi": 0.14492753623188406,
+     "num": 6.0,
+     "den": 90.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 6.0,
+     "den": 90.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 90.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 90.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 90.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.3697916666666667,
+     "lo": 0.2604166666666667,
+     "hi": 0.4895833333333333,
+     "num": 71.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.16145833333333334,
+     "lo": 0.13020833333333334,
+     "hi": 0.19791666666666666,
+     "num": 31.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.7065868263473054,
+     "lo": 0.5628556496474507,
+     "hi": 0.8292941611234292,
+     "num": 118.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   },
+   "ordinary photo": {
+    "coverage": {
+     "value": 0.6614583333333334,
+     "lo": 0.5989583333333334,
+     "hi": 0.7239583333333334,
+     "num": 127.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "wrong_rate": {
+     "value": 0.015748031496062992,
+     "lo": 0.0,
+     "hi": 0.04032258064516129,
+     "num": 2.0,
+     "den": 127.0,
+     "how": "bootstrap"
+    },
+    "strict_rate": {
+     "value": 0.015748031496062992,
+     "lo": 0.0,
+     "hi": 0.04032258064516129,
+     "num": 2.0,
+     "den": 127.0,
+     "how": "bootstrap"
+    },
+    "misread": {
+     "value": null,
+     "num": 2.0,
+     "den": 127.0,
+     "how": "count"
+    },
+    "not_printed": {
+     "value": null,
+     "num": 0.0,
+     "den": 127.0,
+     "how": "count"
+    },
+    "printed_mistake": {
+     "value": null,
+     "num": 0.0,
+     "den": 127.0,
+     "how": "count"
+    },
+    "only_strict": {
+     "value": null,
+     "num": 0.0,
+     "den": 127.0,
+     "how": "count"
+    },
+    "review_share": {
+     "value": 0.19270833333333334,
+     "lo": 0.13020833333333334,
+     "hi": 0.2553385416666659,
+     "num": 37.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "abstain_share": {
+     "value": 0.14583333333333334,
+     "lo": 0.11458333333333333,
+     "hi": 0.17708333333333334,
+     "num": 28.0,
+     "den": 192.0,
+     "how": "bootstrap"
+    },
+    "read_right": {
+     "value": 0.8383233532934131,
+     "lo": 0.7737756629597948,
+     "hi": 0.905891544117647,
+     "num": 140.0,
+     "den": 167.0,
+     "how": "bootstrap"
+    }
+   }
+  }
+ }
+}

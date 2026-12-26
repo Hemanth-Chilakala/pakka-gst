@@ -75,5 +75,19 @@
     "sha256": "597dd90ebdc0febcccccbbac9c40b178b9c0416490fa0c846c15cafd95a18a4b"
    }
   }
+ },
+ "photo": {
+  "test": {
+   "answers": {
+    "number": 332,
+    "sha256": "61d722ddcfdf8a6127685e823a2aa89e55f8d3dcfeaa0709556056598b34917e"
+   },
+   "pages": 32,
+   "sha256": "4194bb62deac3b9c298f8d212cc104097bea5462b13c2a248b8144ef4c5403ba",
+   "words": {
+    "number": 122,
+    "sha256": "3c9dfbb9193dc4e9ba771da8406ca1c1726bb3b8a2fa14c8dbd88c580ffe96a0"
+   }
+  }
  }
 }
