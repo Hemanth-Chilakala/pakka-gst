@@ -10,6 +10,7 @@ second model. `python evaluate.py` and everything it reads stay as they were.
 | Plan | `evals2/frozen_plan_stock.json` (part 1), `evals2/frozen_plan_adapted.json` (part 2) or `evals2/no_adapter.json` |
 | Changes to part 1 | `evals2/amendments_stock.json`: what, when, why, old and new value (`python -m evals2.amend REASONS.json`). Possible only until part 2 |
 | Training runs | `evals2/choice.json`: hashes and fit counts of both final checkpoints, and which one the rule picks |
+| Answers of run 2 | `run2_answers/`, not in `cache2/`: they served only the choice. `python run2_answers/check.py` computes the choice again |
 | Policies for use elsewhere | `evals2/policy.py`: "certified" only with the two readers of the plan, both files of the adapter included |
 | Results | `results_v2/results.md`, full reports in `results_v2/stock` and `results_v2/adapted`, photos in `results_v2/photos` |
 
@@ -73,3 +74,9 @@ Before any test bill was read, the two reading jobs of the calibration pages ran
 31 came back identical, 2 differed by one token each (one letter in a name on the signature line; a line break inside the amount in words). At both places the model was almost undecided between two tokens, and the batches were put together differently.
 The reading script stopped, as it should. The existing rule of `pakka/reader/merge.py` was applied: the answer stored first stays (keys `3f8073fb9bb3…` and `ebf680088f86…`). The true values were not looked at for this.
 The test bills are read one job after the other, so no page is asked twice there. It also means that a fresh reading on a GPU can differ in single tokens from the stored answers; the scoring uses the stored ones.
+
+## Note, 26 December: the photos are read in a workspace of their own
+
+The adapter read the 32 phone photos while the last test bills were still being read, to save time. This was done in a separate copy of the repository and of the answers, and only counts of finished pages were
+printed. In that copy the answers of original Patram from version 1 were taken over without the check of `evals2.seed` that the main results exist. In the official workspace this check stays: nothing about the photos
+goes in before the main results are stored.
