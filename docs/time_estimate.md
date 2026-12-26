@@ -6,15 +6,15 @@
 
 We use the keystroke-level model of Card, Moran and Newell (1980). A task is a list of small steps. Each step has a time: a keystroke (K), pointing with the mouse (P), moving the hand to the mouse (H), a mouse button (B), mental preparation (M) and waiting for the system (R). Steps that the model has no value for, such as finding a field on a paper bill, are our assumptions.
 
-**By hand.** For each field printed on the bill: prepare (M), find it on the paper, type the characters really printed, and press Tab. For a field that is not printed: prepare, search the bill, press Tab. Open and save each bill with the mouse. The lengths are the real ones of the test bills: the base page of a bill has 10.8 printed fields with 192 keystrokes on average. A second case adds a second look at every typed value, as careful bookkeepers do: find it on the paper again and compare.
+**By hand.** For each field printed on the bill: prepare (M), find it on the paper, type the characters really printed, and press Tab. For a field that is not printed: prepare, search the bill, press Tab. Open each bill with the mouse and save it with one key. The lengths are the real ones of the test bills: the base page of a bill has 10.8 printed fields with 192 keystrokes on average. A second case adds a second look at every typed value, as careful bookkeepers do: find it on the paper again and compare.
 
-**With Pakka.** One key opens the next bill, and the first held field is already selected. Accepted fields and fields that Pakka reported as not printed are closed, as the app treats them, and cost nothing. Each held field costs preparation and a comparison of the value with the enlarged piece of the bill, then one key: C to confirm, X for "not on bill", or S to take Pakka's suggestion when it is right. When the value is wrong or missing, E opens it selected, the person types the printed value and presses Enter. Without an enlarged piece, the person searches the page as on paper. A second case adds a glance at every closed field. We assume the person always sees a wrong value.
+**With Pakka.** One key opens the next bill, and the first held field is already selected. Accepted fields and fields that Pakka reported as not printed are closed, as the app treats them, and cost nothing. Each held field costs preparation and a comparison of the value with the enlarged piece of the bill, then one key: C to confirm, X for "not on bill", or S to take Pakka's suggestion when it is right. For a held value that needs retyping, E selects it for replacement and Enter saves. An abstention is left blank. Without an enlarged piece, the person searches the page as on paper. We assume perfect decisions on held fields, including knowing when a suggestion is right. A second case adds only a fixed glance at each closed field. It leaves out opening collapsed lists and correcting any errors found.
 
 Three ways of deciding, all on the same stored answers: Pakka version 2, its careful setting (the gate that was not chosen), and the adapter's own token probability with rules. Model time is not counted (see below).
 
 ## Result: seconds of a person's time per bill
 
-Middle value, then the range from all constants low (a fast person) to all high (a slow one). Base pages: the first page of each of the 84 test bills (74 clean, 10 with two-language print). All pages: the 252 test pages, each counted as one bill, with blur, photocopies, phone photos, missing fields, printed mistakes and planted instructions.
+Middle value, then the range from all constants low (a fast person) to all high (a slow one). Base pages: the first page of each of the 84 test bills (74 clean, 10 with two-language print). All pages: the 252 test pages, each counted as one bill, with simulated blur, photocopies and phone effects, missing fields, printed mistakes and planted instructions. The 32 real photos are not included.
 
 | Way | Base pages (84) | Clean base pages (74) | All pages (252) |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Pakka version 2 against typing by hand, all pages, every other constant in the m
 - with a glance at every closed field, compare: never, between 0 and 30 s (middle 2.0 s)
 - with a glance at every closed field, find: never, between 0 and 30 s (middle 2.0 s)
 
-The least favourable mix for Pakka: the fastest typist (all constants low) against a slow checker (all high). Base pages: 66 s by hand against 8 s with Pakka; all pages: 66 s against 15 s. So the conclusion turns only if something left out costs Pakka much more than typing: scanning or photographing a bill would have to take more than 94 s per bill (middle values), or more than 51 s in the least favourable mix. With a glance at every closed field and the careful setting, the margin in that mix is 23 s.
+The least favourable mix for Pakka: the fastest typist (all constants low) against a slow checker (all high). Base pages: 66 s by hand against 8 s with Pakka; all pages: 66 s against 15 s. Across all pages the model leaves about 94 s per bill at middle values, or 51 s in this fast-typist, slow-checker mix, for all additional work together. Scanning, waiting, checking blanks and fixing errors must fit in that margin. We did not measure those costs. With a glance at every closed field and the careful setting, the margin in that mix is 23 s.
 
 ## Model time, not counted above
 

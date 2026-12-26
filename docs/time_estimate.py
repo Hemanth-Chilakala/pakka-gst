@@ -183,6 +183,13 @@ def errors(pages: dict) -> dict[str, float]:
     return out
 
 
+def common_missed(e: dict) -> float:
+    counts = {e[s + " missed"] for s in POLICIES}
+    if len(counts) != 1:
+        raise ValueError("Report missed values separately for each policy")
+    return counts.pop()
+
+
 def break_even(pages: dict, name: str, a: str, b: str) -> float | None:
     """The value of one constant, all others in the middle, at which way `a` stops being faster than way `b`. None: not between 0 and 30 s."""
     gap = lambda v: (lambda r: r[a] - r[b])(per_bill(pages, replace(MID, **{name: v})))
@@ -231,15 +238,16 @@ def report(pages: dict, seconds: dict, accepted: dict) -> str:
         "Steps that the model has no value for, such as finding a field on a paper bill, are our assumptions.",
         "",
         f"**By hand.** For each field printed on the bill: prepare (M), find it on the paper, type the characters really printed, and press Tab. "
-        f"For a field that is not printed: prepare, search the bill, press Tab. Open and save each bill with the mouse. The lengths are the real ones "
+        f"For a field that is not printed: prepare, search the bill, press Tab. Open each bill with the mouse and save it with one key. The lengths are the real ones "
         f"of the test bills: the base page of a bill has {printed_n:.1f} printed fields with {chars:.0f} keystrokes on average. "
         "A second case adds a second look at every typed value, as careful bookkeepers do: find it on the paper again and compare.",
         "",
         "**With Pakka.** One key opens the next bill, and the first held field is already selected. Accepted fields and fields that Pakka "
         "reported as not printed are closed, as the app treats them, and cost nothing. Each held field costs preparation and a comparison of the "
         "value with the enlarged piece of the bill, then one key: C to confirm, X for \"not on bill\", or S to take Pakka's suggestion when it is right. "
-        "When the value is wrong or missing, E opens it selected, the person types the printed value and presses Enter. Without an enlarged piece, the "
-        "person searches the page as on paper. A second case adds a glance at every closed field. We assume the person always sees a wrong value.",
+        "For a held value that needs retyping, E selects it for replacement and Enter saves. An abstention is left blank. Without an enlarged piece, the "
+        "person searches the page as on paper. We assume perfect decisions on held fields, including knowing when a suggestion is right. A second case adds only a fixed glance at each closed "
+        "field. It leaves out opening collapsed lists and correcting any errors found.",
         "",
         "Three ways of deciding, all on the same stored answers: Pakka version 2, its careful setting (the gate that was not chosen), and the "
         "adapter's own token probability with rules. Model time is not counted (see below).",
@@ -248,7 +256,7 @@ def report(pages: dict, seconds: dict, accepted: dict) -> str:
         "",
         f"Middle value, then the range from all constants low (a fast person) to all high (a slow one). Base pages: the first page of each of the "
         f"{n_base} test bills ({clean} clean, {n_base - clean} with two-language print). All pages: the {len(pages)} test pages, each counted as one bill, "
-        f"with blur, photocopies, phone photos, missing fields, printed mistakes and planted instructions.",
+        f"with simulated blur, photocopies and phone effects, missing fields, printed mistakes and planted instructions. The 32 real photos are not included.",
         "",
         f"| Way | Base pages ({n_base}) | Clean base pages ({clean}) | All pages ({len(pages)}) |",
         "|---|---|---|---|",
@@ -265,7 +273,7 @@ def report(pages: dict, seconds: dict, accepted: dict) -> str:
         f"| | Base pages ({n_base}) | Clean base pages ({clean}) | All pages ({len(pages)}) |",
         "|---|---|---|---|",
         *(f"| {LABELS[s]}: accepted and wrong | " + " | ".join(f"{e[s]:.3f}" for e in err.values()) + " |" for s in POLICIES),
-        "| All three: a printed value reported as not printed, exported empty with no person in between | " + " | ".join(f"{e['adapted_ours missed']:.3f}" for e in err.values()) + " |",
+        "| All three: a printed value reported as not printed, exported empty with no person in between | " + " | ".join(f"{common_missed(e):.3f}" for e in err.values()) + " |",
         "| Printed mistakes on the bill (a typist copies them; Pakka holds some and accepts others) | " + " | ".join(f"{e['printed mistakes']:.3f}" for e in err.values()) + " |",
         "",
         f"Pakka's counts are those of the scored run ({accepted['adapted_ours']} values accepted by version 2 on all pages). Its wrong values include "
@@ -281,8 +289,9 @@ def report(pages: dict, seconds: dict, accepted: dict) -> str:
         "",
         f"The least favourable mix for Pakka: the fastest typist (all constants low) against a slow checker (all high). Base pages: "
         f"{cross['base'][0]:.0f} s by hand against {cross['base'][1]:.0f} s with Pakka; all pages: {cross['all'][0]:.0f} s against {cross['all'][1]:.0f} s. "
-        f"So the conclusion turns only if something left out costs Pakka much more than typing: scanning or photographing a bill would have to take more than "
-        f"{res['all', 'mid']['hand'] - res['all', 'mid']['adapted_ours']:.0f} s per bill (middle values), or more than {cross['all'][0] - cross['all'][1]:.0f} s in the least favourable mix. "
+        f"Across all pages the model leaves about {res['all', 'mid']['hand'] - res['all', 'mid']['adapted_ours']:.0f} s per bill at middle values, or "
+        f"{cross['all'][0] - cross['all'][1]:.0f} s in this fast-typist, slow-checker mix, for all additional work together. Scanning, waiting, checking blanks "
+        f"and fixing errors must fit in that margin. We did not measure those costs. "
         f"With a glance at every closed field and the careful setting, the margin in that mix is "
         f"{per_bill(pages, LOW)['hand'] - per_bill(pages, HIGH)['adapted_other+glance']:.0f} s.",
         "",

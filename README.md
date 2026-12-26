@@ -2,8 +2,8 @@
 
 *Pakka* (पक्का) means certain, confirmed.
 
-**Pakka reads GST purchase bills for bookkeepers with the open model Patram 1.5 7B and marks each of 12 fields accept, review or abstain, so that only doubtful values go to a person.** On 3,024 field requests on 84 synthetic test bills with new layouts, version 2 accepted 74.1%, and 15 of the 2,240 accepted values were wrong (0.7%; 63 by the strict count): it met our 2% target, which the baseline, token probabilities plus rules, missed (2.1%).
-An accepted value goes straight to the export. A doubtful one goes to a person, with the reason and the piece of the page it came from. Nobody has been timed yet. A calculated [estimate with a keystroke model](docs/time_estimate.md) on the test bills gives about 10 seconds of a person's time per bill (6 to 15), or 20 (12 to 36) with a glance at every value Pakka settled, against 104 (66 to 149) to type the fields by hand. Scanning the bill is not counted.
+**Pakka uses the open model Patram 1.5 7B to accept, flag for review or leave blank 12 fields of GST purchase bills, for bookkeepers.** On 84 synthetic test bills with new layouts, version 2 accepted 74.1% of 3,024 field requests. Of the 2,240 accepted values, 15 were wrong (0.7%, below our 2% target; the baseline, token probabilities plus rules, had 2.1%), 63 by the strict count (2.8%). Separately, it left 70 printed values blank, so a person must check the blanks too. On 32 phone photos of 16 synthetic bills, 8 of 217 accepted values were wrong (3.7%), above the target.
+An accepted value goes straight to the export. A doubtful one goes to a person, with the reason and the piece of the page it came from. A blank is exported blank unless a person fills it. Nobody has been timed yet. A calculated [estimate with a keystroke model](docs/time_estimate.md) on the test bills gives about 10 seconds of a person's time per bill (6 to 15), or 20 (12 to 36) with a glance at every value Pakka settled, against 104 (66 to 149) to type the fields by hand. This models review work on pages already read. It leaves out scanning, about 40 seconds of model time per page, and fixing errors or omissions after review. The 10-second case skips all 402 blanks, including the 70 missed values.
 
 Entry for the Patram Innovision Hackathon by BharatGen, Track 3 "Zero silent errors" (the name of the track, not a claim of ours).
 
@@ -18,24 +18,24 @@ Weights and candidate thresholds were set on development pages, one test on 400 
 | Baseline **token_rules**: token probability + rules, original Patram | 70.4% [67.7, 73.1] | 20.0% | 45 of 2,130, 2.1% [0.9, 3.5] | 77 (3.6%) |
 | token_rules on the answers of our adapter | 79.1% [76.3, 81.7] | 7.6% | 19 of 2,391, 0.8% [0.3, 1.5] | 69 (2.9%) |
 | Pakka version 1, as published | 73.1% [70.3, 75.9] | 17.6% | 42 of 2,211, 1.9% [1.1, 2.8] | 91 (4.1%) |
-| Pakka version 2, "Only accept proven values" (GATE) | 59.7% [55.9, 63.4] | 27.1% | 0 of 1,804, 0.0% [0.0, 5.7] | 28 (1.6%) |
+| Pakka version 2, careful setting (GATE) | 59.7% [55.9, 63.4] | 27.1% | 0 of 1,804, 0.0% [0.0, 5.7] | 28 (1.6%) |
 | Original Patram, every value it gives is accepted | 90.5% [88.9, 92.1] | 0.0% | 377 of 2,736, 13.8% [11.5, 16.1] | 452 (16.5%) |
 
 - **The comparison fixed in advance,** Pakka version 2 against token_rules on original Patram. Acceptance: clearly higher, +3.6 points [+1.5, +5.7]. Wrong among accepted: clearly lower, -1.4 points [-2.9, -0.3]. Strict count: not clearly different, -0.8 points [-2.4, +0.7].
 - The 2% target on these pages, main count: Pakka version 2 met it (15 of 2,240 wrong, 0.7% [0.3, 1.2]); token_rules missed it (45 of 2,130 wrong, 2.1% [0.9, 3.5]).
 - **Where the gain comes from.** With our adapter, plain token_rules accepts even more, 79.1%, at a similar wrong share, 0.8% (Pakka minus it: -0.1 points [-0.5, +0.2], not clearly different). So in this test the gain over the baseline comes from the adapter, not from our trust layer, which on the adapter's answers accepts clearly less (-5.0 points [-6.5, -3.5]).
-  What the trust layer adds: at the stricter 1% setting (descriptive, empirical thresholds) Pakka keeps 0.7% wrong against 1.5%, clearly fewer (-0.8 points [-1.5, -0.3]), but it also accepts clearly fewer (74.1% against 80.6%). And the careful setting, GATE, accepted 59.7%, with 0 of 1,804 wrong in this test (95% upper bound 5.7%) and 28 by the strict count.
-- **Certificate.** On 400 synthetic calibration bills, version 2 passed the one-sided 95% test for at most 2% wrong, under the main count only. This applies only to that synthetic mix. The risk on real bills is unknown.
+  At the 1% target (empirical thresholds, not certified), Pakka accepts 74.1% against 80.6%, with 0.7% against 1.5% wrong. On the test curves, at the same 2,240 accepted values, token_rules with the adapter has 8 wrong against Pakka's 15 (descriptive, seen after the test, maybe on other fields). So on these pages the trust layer did not rank the adapter's answers better than token_rules. And the careful setting, GATE, accepted 59.7%, with 0 of 1,804 wrong in this test (95% upper bound 5.7%) and 28 by the strict count.
+- **Certificate.** Pakka, GATE and both token_rules baselines passed the one-sided 95% test for at most 2% wrong on 400 synthetic calibration bills, by the main count only; all four failed it by the strict count. It covers that synthetic mix alone, so a certified baseline could still miss 2% on new layouts. The risk on real bills is unknown.
 - **Highest error shares** among conditions with at least 30 accepted values: combined damage (4 of 75, 5.3%) and bills printed with a mistake (3 of 105, 2.9%). [Where version 2 fails](#where-version-2-fails)
-- **Version 1 was our first scored result** and stays published in full: on 84 other bills it accepted 71.9%, with 58 of 2,175 wrong (123 by the strict count). It missed the 2% target, and the share it accepted was not clearly different from the baseline's. On version 2's test pages it had 42 of 2,211 (1.9%) wrong: this test is easier than version 1's own, so only systems on the same pages compare. [Results of version 1](#results-of-version-1)
+- **Version 1 was our first scored result** and stays published in full: on 84 other bills it accepted 71.9%, with 58 of 2,175 wrong (123 by the strict count). It missed the 2% target, and the share it accepted was not clearly different from the baseline's. On version 2's test pages it had 42 of 2,211 (1.9%) wrong: version 1 made fewer errors here than on its own test, so compare systems only on the same pages. [Results of version 1](#results-of-version-1)
 
 ![Values accepted against wrong among them, for each system on the same test pages of version 2](docs/tradeoff.svg)
 
-*Each system on the same test pages: values accepted (x) and wrong among them (y). Dots: thresholds fixed before the test. Thin curves: the same systems when the threshold moves; descriptive only. All trust signals on the answers of the adapter: [results_v2/adapted/gst_risk_coverage.png](results_v2/adapted/gst_risk_coverage.png).*
+*Each system on the same test pages: values accepted (x) and wrong among them (y). Dots: thresholds fixed before the test. Curves: the same systems when the threshold moves, descriptive only; GATE and version 1 have dots only. All trust signals on the answers of the adapter: [results_v2/adapted/gst_risk_coverage.png](results_v2/adapted/gst_risk_coverage.png).*
 
 ## For judges: check it on a laptop
 
-No GPU and no model needed. First the [set-up](#set-up), 5 lines. Then:
+No GPU and no model needed. [Watch the video](docs/Pakka_video.mp4) or [read the two pages](docs/Pakka_writeup.pdf) while the [set-up](#set-up), 5 lines, installs. For the demo alone, `pip install -r app/requirements.txt` is enough and takes about a minute. Then:
 
 | Type | Time | Look at |
 |---|---|---|
@@ -110,7 +110,7 @@ On the command line (one image, result as JSON) there is version 1 only:
 python -m pakka.pipeline my_bill.jpg --model weights --device cuda --policy results/policies/gst_ours.json --cache local/my_bills
 ```
 
-The app uses the tested policy also without `--policy`. The command line needs it: without `--policy` it uses hand-set weights that were never measured, and says so. Bills stay on your machine: the app listens on `127.0.0.1` only. What the model reads on them is kept in `local/`, which git ignores; keep it out of `cache/`, which holds the released answers.
+The app uses the tested policy also without `--policy`. The command line needs it: without `--policy` it uses hand-set weights that were never measured, and says so. These commands bind the app to `127.0.0.1` by default; changing `--host` can expose the desk to the network. Version 1 with `--server` sends page images to that server. What the model reads on them is kept in `local/`, which git ignores; keep it out of `cache/`, which holds the released answers.
 Pakka is built for single-page GST purchase bills in English or in Hindi and English. On another kind of document, such as a quotation or a credit note, it should hold every field.
 
 ## How we use Patram
@@ -150,10 +150,10 @@ Patram does all the reading. Everything else only decides whether to trust it.
 |---|---|
 | accept | nothing contradicts the value, and its score is above the frozen threshold |
 | review | read, but contradicted or not certain enough; a person sees the crop and the reason |
-| abstain | Patram finds no such field on the page |
+| abstain | Patram returned no value: the field may be missing, unreadable or overlooked. It is exported blank unless a person fills it |
 
 Both versions use the gate SIGNAL. In version 2 no other reading replaces the first one: a closer look can confirm or stop a value, and it can still confirm a mistake. In version 1 another reading of Patram could replace the first one under strict conditions (point 17 below). A bill that is *printed* wrong must go to a person as it is, not be corrected silently.
-A stricter mode, GATE, accepts a value only with supporting evidence on the page; the app offers it as "Only accept proven values".
+A stricter mode, GATE, accepts a value only with supporting evidence on the page; the app offers it as "Require supporting evidence".
 Details: [SPEC.md, section 3](SPEC.md).
 
 ## Results of version 2
@@ -188,7 +188,7 @@ Seven of the kinds of page; all of them are in [results_v2/results.md](results_v
 
 **At the 1% calibration target** (descriptive, a table added after a rehearsal on the development pages): Pakka version 2 accepted 74.1% with 15 of 2,240 (0.7%) wrong (63 strict), token_rules on original Patram 73.0% with 52 of 2,209 (2.4%) (92).
 
-**Real receipts,** 254 of CORD v2 that no version had read, with original Patram, because the adapter was made for bills. Pakka against token_rules: Acceptance: clearly higher, +6.0 points [+3.9, +8.0]. Wrong among accepted: not clearly different, -0.4 points [-1.0, 0.0]. By the strict count the difference in wrong among accepted is -0.4 points [-1.0, 0.0]. Accepted: Pakka 26.3% [23.9, 28.6], token_rules 20.3% [18.2, 22.3]. Wrong among accepted: 2 of 534, 0.4% [0.0, 1.0] against 3 of 412, 0.7% [0.0, 1.6]; strict count 2 (0.4%) and 3 (0.7%). The 2% target on these pages, main count: Pakka met it (2 of 534 wrong, 0.4% [0.0, 1.0]); token_rules met it (3 of 412 wrong, 0.7% [0.0, 1.6]).
+**Real receipts,** 254 of CORD v2 that no version had read, with original Patram, because the adapter was made for bills. Pakka against token_rules: Acceptance: clearly higher, +6.0 points [+3.9, +8.0]. Wrong among accepted: not clearly different, -0.4 points [-1.0, 0.0]. By the strict count the difference in wrong among accepted is -0.4 points [-1.0, 0.0]. Accepted: Pakka 26.3% [23.9, 28.6], token_rules 20.3% [18.2, 22.3]. Wrong among accepted: 2 of 534, 0.4% [0.0, 1.0] against 3 of 412, 0.7% [0.0, 1.6]; strict count 2 (0.4%) and 3 (0.7%). The 2% target on these pages, main count: Pakka met it (2 of 534 wrong, 0.4% [0.0, 1.0]); token_rules met it (3 of 412 wrong, 0.7% [0.0, 1.6]). Both missed 70 of 943 printed amounts.
 As expected with 212 calibration receipts, both thresholds are empirical, not certified. The receipts come from the official training split, so Patram may have seen them.
 
 **Real phone photos,** 32 photos of 16 printed synthetic bills from version 1's test, scored once, after the main results, secondary and descriptive. At the first read, printed fields only: 227 of 334 (68.0%) read correctly by original Patram, 258 of 334 (77.2%) with the adapter. The reads of original Patram are those of version 1. The adapter's first read came before the main scoring and its closer looks after it, because two reading jobs failed; nothing was changed in between.
@@ -201,13 +201,13 @@ As expected with 212 calibration receipts, both thresholds are empirical, not ce
 | token_rules with our adapter | 60.4% [53.6, 67.4] | 12 of 232, 5.2% [0.9, 10.6] | 12 (5.2%) |
 | Pakka version 2, careful (GATE) | 38.8% [32.8, 45.6] | 1 of 149, 0.7% [0.0, 2.3] | 1 (0.7%) |
 
-**On real photos version 2 misses the 2% target.** It accepts clearly more than token_rules on original Patram (+11.7 points [+5.7, +17.7]), but its share of wrong values is not clearly different from that of token_rules (-0.4 [-3.8, +3.0]) or of version 1 (+1.7 [-1.3, +5.4]). Six of its 8 wrong values are on the 16 difficult photos (tilted, in shadow, folded or written on), 2 on the 16 ordinary ones. For phone photos the careful setting is the safer choice, or a person checks every value.
+**On real photos version 2 misses the 2% target.** It accepts clearly more than token_rules on original Patram (+11.7 points [+5.7, +17.7]), but its share of wrong values is not clearly different from that of token_rules (-0.4 [-3.8, +3.0]) or of version 1 (+1.7 [-1.3, +5.4]). Six of its 8 wrong values are on the 16 difficult photos (tilted, in shadow, folded or written on), 2 on the 16 ordinary ones. The careful setting had 1 wrong in 149 accepted on these photos, with a 95% interval up to 2.3%. For high-stakes use, check every value.
 
 ### Where version 2 fails
 
 - **15 wrong values got through** (63 by the strict count): 11 misread, 1 not printed, 3 printed mistakes. Largest error counts: supplier name 6, amount in words 4, supplier GSTIN 2. Examples: the buyer's name, Somajeet Sons Paper Mart Pvt. Ltd., accepted as the supplier on a clean page; date 20th April 2026 for the printed 26th April 2026.
+- **Missed values:** 70 printed values were left blank (of 402 blanks); on the same pages original Patram left 17. The adapter gives a value for an absent field far less often (4 of 336, original Patram 65), but misses more printed ones. Accepted errors plus printed values left blank: 85 of 2,642 requests not sent to a person (3.2%), against 62 of 2,418 (2.6%) for token_rules on original Patram (descriptive, not tested). Blanks must be checked before export.
 - **Highest error shares** among conditions with at least 30 accepted values: combined damage (4 of 75, 5.3%) and bills printed with a mistake (3 of 105, 2.9%).
-- **Missed values:** 70 printed values were called "not present" (of 402 such answers); on the same pages original Patram did so for 17. The adapter gives a value for an absent field far less often (4 of 336, original Patram 65), but misses more printed ones.
 - **Hidden instructions:** a planted value was accepted on 0 of 22 attacked pages with version 2, and on 0 of 22 with original Patram and no check. The models differ, so this does not isolate the defence.
 
 All tables: [results_v2/results.md](results_v2/results.md).
@@ -245,8 +245,8 @@ rule calls not legible.
 - **Wrong values.** Pakka let 58 through, the baseline 82. That is fewer in this test, but not clearly: the difference in the wrong share is -1.1 [-2.4, +0.06] points, so the interval just reaches zero. By the strict count it is -0.9 [-2.2, +0.4].
   Both are above the 2% target.
 - **What any check brings.** Without one, 396 of 2,691 (14.7%) of the values that Patram gives are wrong. Both Pakka and the baseline remove most of them.
-- **GATE, the careful setting.** It accepts a value only if something on the page proves it. It loses the comparison of accepted values by 16.6 points (95% interval -19.6 to -13.6) and sends 33.5% to a person. In return 9 of 1,686 (0.5%) were wrong, 50 by the strict count.
-  Choose it when a wrong value costs you more than a look, for example for large bills or in the first weeks. In the app it is the switch "Only accept proven values".
+- **GATE, the careful setting.** It requires supporting evidence on the page, which can still point to the wrong party. It loses the comparison of accepted values by 16.6 points (95% interval -19.6 to -13.6) and sends 33.5% to a person. In return 9 of 1,686 (0.5%) were wrong, 50 by the strict count.
+  Choose it when a wrong value costs you more than a look, for example for large bills or in the first weeks. In the app it is the switch "Require supporting evidence".
 - **"Said not present"** was right for 309 of 324 values. The other 15 were printed on the page and missed. They are not in the counts of wrong values.
 - **Whole pages.** 82 of 252 pages needed no person, and 68 of these were right in every field. The baseline: 81 and 63.
 - **The [curve of version 1](results/gst_risk_coverage.png)** shows Pakka far ahead at smaller shares of wrong values, for example 60.8% against 24.7% accepted at 1% wrong, but these points are picked on the test curve: they are descriptive, nobody could set such a threshold in advance, and they decide nothing.
@@ -286,7 +286,7 @@ GST test. "Read right": printed values that Patram reads right, at the first rea
 | combined damage | 61.9% | 62.7% | 41.7% | 7 of 65 (10.8%) | 13 of 65 |
 
 - The closer look wins back 1 to 3 points on these pages. Most of what blur and phone-like damage take away stays lost. Those values go to a person, or, in the weakest rows, some get through.
-- The rows are small: 107 to 196 printed values, clean 678. Handwriting means handwriting fonts, not real hands. Phone means a simulated phone look, not a photo. All 16 kinds of page: [results/gst.md](results/gst.md).
+- The rows are small, with 102 to 196 printed values apart from clean (678). Handwriting means handwriting fonts, not real hands. Phone means a simulated phone look, not a photo. All 16 kinds of page: [results/gst.md](results/gst.md).
 
 ### Where it fails
 
@@ -317,15 +317,15 @@ The first version was behind the baseline there, and we redesigned it on these s
 
 | Step | Command | Needs |
 |---|---|---|
-| 1. Recompute all results from the stored answers | `python evaluate_v2.py` (version 2: bills and receipts) and `python evaluate.py` (version 1) | laptop |
+| 1. Recompute the main tables from the stored answers | `python evaluate_v2.py` (version 2: bills and receipts) and `python evaluate.py` (version 1) | laptop |
 | 2. The phone photos, both versions, after step 1 | `python evaluate_v2.py --photos` | laptop |
 | 3. Known attacks on made-up bills, after step 1 (a safety check, not a benchmark) | `python evaluate.py --attacks` | laptop, about 7 minutes |
-| 4. Make the GST pages again, byte for byte | see [bench/gst](bench/gst/README.md) | laptop, Playwright, fonts |
+| 4. Make version 1's GST pages again with the original fonts; for version 2 see [GST data](docs/notes/gst2_data.md) | see [bench/gst](bench/gst/README.md) | laptop, Playwright, fonts |
 | 5. Get the public sets | `python -m bench.public.download cord dude` | 21 GB download, 7 GB kept |
 | 6. Make all signals again from pages and stored answers, and compare | `python -m evals.collect --check --tier M --roles fit calibrate test` | pages of steps 4 and 5, Tesseract, RapidOCR; no GPU |
 | 7. Ask Patram again and compare | below | the same, and a CUDA GPU |
 
-Step 7 collects new answers in a folder of its own. Repeat the first two commands until nothing is missing, because the closer looks depend on the first answers:
+Steps 4 to 7 cover version 1; for version 2 see [the evaluation notes](docs/notes/v2_evaluation.md). Step 7 writes new answers to a folder of its own. Repeat the first two commands until nothing is missing, because the closer looks depend on the first answers:
 
 ```bash
 python -m evals.collect --tier M --roles test --cache again --jobs again_jobs
@@ -379,7 +379,7 @@ The full text of every point is in [docs/notes/disclosures.md](docs/notes/disclo
 32. **Receipts.** The 254 test receipts are from the official training split of CORD, so Patram may have seen them. That holds for all systems alike. The adapter was not tried on receipts. With 212 calibration receipts we expected no certificate at development coverage.
 33. **The phone photos show bills of version 1's test,** which was opened before. The reads of original Patram are those of version 1. The adapter read them in a separate copy of the repository. Its first read finished an hour before the main scoring. Its closer looks came two hours after it: two reading jobs had failed because the session looked for the images in the wrong folder, and they gave zero answers. Weights, thresholds, prompts and code did not change in between, and only counts of finished pages were shown. The photos were scored once.
 34. **Not run again for version 2:** DUDE, the challenge bills, the table of known attacks, and the comparison with the injection defence switched off.
-35. **A version 3 was tried after the scored run and dropped.** We asked whether the trust layer could accept more on the same stored answers, using the 150 development pages only. The rule was fixed first: at least 3 points more accepted than version 2, at most 3 more errors by the strict count, and no attack accepted that version 2 stops. Three variants gained 0.4, 0.8 and 3.6 points. The third accepted 21 wrong values against 3, and all three accepted planted values that version 2 stops. Nothing of it is used, and no new test page was read.
+35. **A version 3 was tried after the scored run and dropped.** We asked whether the trust layer could accept more on the same stored answers, using the 150 development pages only. The rule was fixed first: at least 3 points more accepted than version 2, at most 3 more errors by the strict count, no more wrong values than token_rules with the adapter, acceptance at most 1 point below it, and no attack accepted that version 2 stops. Three variants gained 0.4, 0.8 and 3.6 points. The third accepted 21 wrong values against 3, and all three accepted planted values that version 2 stops, in the simulation where wrong answers are as sure as right ones. Nothing of it is used, and no new test page was read.
 36. **The time estimate is a calculation.** `docs/time_estimate.py` was written after the results were known. Nobody was timed, and the times for finding and comparing a value are our assumptions.
 
 Known ways to a silent error: every source misreads the same character; a GSTIN is printed wrong in a character that looks like another one (Z and 2) and is "corrected"; a printer's name is taken for the supplier by every reading of Patram;
@@ -397,7 +397,6 @@ Pakka helps with data entry. It does not check whether a GSTIN is registered, wh
 | `tune/` | training and use of the adapter |
 | `cache/`, `cache2/` | the stored answers of Patram, version 1 and version 2 |
 | `bench/` | the GST generators, the challenge set, loaders for the public sets, the photo set |
-
 | `app/` | the review desk |
 | `tests/` | tests, and the attack generator in `tests/attack` |
 | `docs/` | write-up, installation, data, notes |

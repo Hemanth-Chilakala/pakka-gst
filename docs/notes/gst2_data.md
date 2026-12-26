@@ -10,7 +10,7 @@ Everything is on the VM. The manifest format is that of version 1 (`bench/gst/SC
 | calibrate2 | `~/data/gst2`, `manifests/calibrate2.jsonl` | 400 | the 7 of version 1 calibrate | 20261225 |
 | trial | `~/data/gst2_trial`, `manifests/train.jsonl` | 300 | 10 new | 20261223 |
 | train_b | `~/data/gst2b`, `manifests/train_b.jsonl` | 2,500 | 8 more new (1,500 pages) + the 10 of train (1,000) | 20261227 |
-| test2 | not rendered; done by the coordinator | 252 | `families_test.py`, held back until the scoring | 20261226 |
+| test2 | `~/data/gst2_test`, rendered separately by the coordinator on 24 December (see [v2_heldback.md](v2_heldback.md)) | 252 | `families_test.py`, held back until the scoring | 20261226 |
 
 The trial set was made just before the last fix of a layout (see below) and shares its merchant words with train. Use it to try code, not to measure.
 
@@ -21,7 +21,7 @@ python -m bench.gst2.get_fonts ~/data/fonts_gst2          # 18 more open fonts, 
 python -m bench.gst2.generate --families bench/gst2/families_train.py --split train --out ~/data/gst2 --workers 8
 python -m bench.gst2.generate --families calibrate --split calibrate2 --out ~/data/gst2 --workers 8
 python -m bench.gst2.generate --families bench/gst2/families_test.py --split test2 --out ~/data/gst2_test --workers 8
-python -m bench.gst2.check ~/data/gst2/manifests/*.jsonl --ocr 200
+python -m bench.gst2.check ~/data/gst2/manifests/*.jsonl ~/data/gst2_test/manifests/test2.jsonl --ocr 200
 ```
 
 `--bills` and `--seed` replace the defaults in `bench/gst2/config.json`. A stopped run goes on where it was. For test2 neither the generator nor the check prints
@@ -115,7 +115,7 @@ python -m bench.gst2.check ~/data/gst2b/manifests/train_b.jsonl ~/data/gst2/mani
 - Severity 1/2/3: phone 156/263/206, blur 75/126/99, combined 131/150/93.
 - 83.0% of 26,330 printed values are legible by the version 1 rule (phone 74.2%, combined 74.9%, blur 51.3%). The rule is strict: a person can still guess some of the others.
 - A field was taken out on purpose on 10.9% of the pages. 489 pages have a ship-to party with another GSTIN, 885 have several tax rates.
-- Check: 0 problems on train_b, train and calibrate2 together; nothing shared between them or with version 1. The word pools of train_b and test2 share nothing; rendered test2 pages were not compared.
+- Check: 0 problems on train_b, train and calibrate2 together; nothing shared between them or with version 1. This check compared only the word pools of train_b and test2, which share nothing. The coordinator separately compared rendered pages ([v2_heldback.md](v2_heldback.md)).
 - The check first reported 2 pages: total and amount in words disagree in the bill, but the words are not printed on that page. The pages are right; `check.py` now sorts this out. `planted` still names the mistake there.
 - Tesseract on 200 undamaged crops: median 1.000; the 12 under 0.7 were looked at, the labels are right.
 - 9 handwritten buyer GSTINs were "weak before damage"; all looked at. Eight can be read or are marked not legible. `gb13ec...` (small writing in boxes, marked legible) is hard to read.

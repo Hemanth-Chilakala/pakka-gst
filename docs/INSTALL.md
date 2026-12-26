@@ -12,7 +12,7 @@ Tested on **Python 3.12.3** on Ubuntu Linux (`x86_64`) and Windows 11 (`x64`).
 | Step | Linux (cloud VM) | Windows 11 (broadband) | Notes |
 |---|---:|---:|---|
 | Clone repo + create `.venv` | ~3 s | ~21 s | Fresh virtual environment |
-| `pip install -r requirements.txt` | ~24 s | ~3 min | ~230 MB wheels, no PyTorch |
+| `pip install -r requirements.txt` | ~24 s | ~3 min | ~230 MB of wheels in this run, no PyTorch; README gives a separate clean install |
 | Tesseract + Hindi data (`eng`, `hin`) | ~15–30 s | ~1–2 min | System package (see Step 3) |
 | RapidOCR ONNX models (40.1 MB) | ~7 s | ~8 s | 4 pinned Apache-2.0 files, SHA-256 checked |
 | CPU test suite (no private data) | ~2.5 min | ~2 min | 1,200+ tests |
@@ -27,9 +27,9 @@ Tested on **Python 3.12.3** on Ubuntu Linux (`x86_64`) and Windows 11 (`x64`).
 ### Linux (bash)
 
 ```bash
-git clone <repo-url> pakka
+git clone https://github.com/Hemanth-Chilakala/pakka-gst pakka
 cd pakka
-python3 -m venv .venv
+python3.12 -m venv .venv
 ```
 
 ### Windows (PowerShell)
@@ -37,7 +37,7 @@ python3 -m venv .venv
 Use Python 3.12 inside a dedicated virtual environment so global Python stays untouched:
 
 ```powershell
-git clone <repo-url> pakka
+git clone https://github.com/Hemanth-Chilakala/pakka-gst pakka
 cd pakka
 py -3.12 -m venv .venv
 ```
@@ -69,7 +69,7 @@ Confirm PyTorch was not pulled in:
 .venv\Scripts\python.exe -c "import importlib.util; assert importlib.util.find_spec('torch') is None; print('torch absent: OK')"
 ```
 
-If you only need the web app dependencies without evaluation plotting/parquet libraries, `app/requirements.txt` pins the exact web-app subset (`fastapi`, `pydantic`, `uvicorn`, `python-multipart`, `pillow`, `pypdfium2`).
+If you only need the web app dependencies without evaluation plotting/parquet libraries, `app/requirements.txt` pins the exact web-app subset (`fastapi`, `pydantic`, `uvicorn`, `python-multipart`, `numpy`, `pillow`, `pypdfium2`).
 
 ### Option B: Reading New Bills with Patram 1.5 (GPU)
 
@@ -131,7 +131,7 @@ tesseract --list-langs
 | Main recogniser | `PP-OCRv6_rec_small.onnx` | 21.23 MB (21,234,383 B) | Apache-2.0 |
 | Devanagari fallback | `devanagari_PP-OCRv5_rec_mobile.onnx` | 7.94 MB (7,940,361 B) | Apache-2.0 |
 | Textline orientation | `ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx` | 1.02 MB (1,018,508 B) | Apache-2.0 |
-| **Total** | **4 files** | **40.12 MB (39 MiB)** | **Apache-2.0** |
+| **Total** | **4 files** | **40.12 MB (38.3 MiB)** | **Apache-2.0** |
 
 By default files are stored in `~/models/rapidocr` (override with `--dir` or the `PAKKA_RAPID_MODELS` environment variable).
 
@@ -233,11 +233,11 @@ Notes:
 .venv\Scripts\python.exe -m app --demo --host 127.0.0.1 --port 8765
 ```
 
-Open `http://127.0.0.1:8765` in a browser. The app binds to `127.0.0.1` by default so bills stay on your machine.
+Open `http://127.0.0.1:8765` in a browser. The app binds to `127.0.0.1` by default; changing `--host` can expose the desk to the network.
 
 ### Live / Cached Modes
 
-- With local Patram weights and our adapter (requires `requirements-gpu.txt` and Step 5):
+- With local Patram weights and our adapter: after Step 5, download `adapter_model.safetensors` and `adapter_config.json` from [the adapter release](https://github.com/Hemanth-Chilakala/pakka-gst/releases/tag/adapter-v2a-s615) and put both in a folder `pakka-v2a-s615` (the app checks both by hash). The app listens on port 8000 unless you add `--port`. Windows (PowerShell): `.venv\Scripts\python.exe -m app --model "$HOME\models\Patram1.5-7B" --adapter pakka-v2a-s615 --device cuda --dtype fp16`. Linux:
   ```bash
   .venv/bin/python -m app --model ~/models/Patram1.5-7B --adapter pakka-v2a-s615 --device cuda --dtype fp16
   ```

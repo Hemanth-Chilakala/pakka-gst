@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = Path(os.environ.get("PAKKA_VIDEO_OUT", ROOT / "local" / "video"))
 MISSING = "RESULT MISSING"
-LEAD, TAIL, LIMIT, LUFS = .3, .5, 165.0, -16.0
+LEAD, TAIL, LIMIT, LUFS = .3, .5, 175.0, -16.0
 
 
 def own_python() -> None:
@@ -72,10 +72,11 @@ def target(r: dict) -> str | None:
 
 def certificate(r: dict) -> str | None:
     c = r["certificate"]
+    assert (c["passed"], c["strict_passed"]) == (c["baseline_passed"], c["baseline_strict_passed"]), "the slide says one outcome of this test for both systems"
     return None if None in (c["passed"], c["strict_passed"]) else "none" if not c["passed"] else "both" if c["strict_passed"] else "one"
 
 
-CHOICES = {"outcome": outcome, "wrong": wrong, "target": target, "certificate": certificate, "stopped": lambda r: r["stopped"]}
+CHOICES = {"outcome": outcome, "wrong": wrong, "target": target, "certificate": certificate, "strict_target": lambda r: "both" if r["strict_missed"] else "not_both", "stopped": lambda r: r["stopped"]}
 
 
 def written(shots: list[dict], r: dict) -> list[dict]:
@@ -345,7 +346,7 @@ def main() -> int:
            "-map_metadata", "-1", "-metadata", "title=Pakka", "-movflags", "+faststart", film)
     print(f"{film}\nlength {int(t // 60)}:{t % 60:04.1f}, made in {time.time() - start:.0f} s. Voice by a person: shots {own or 'none'}. Still open: {len(gaps)}")
     if t > LIMIT:
-        print("TOO LONG: the limit is 2:45")
+        print("TOO LONG: our own limit is 2:55")
         return 1
     return 0
 

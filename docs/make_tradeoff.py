@@ -67,7 +67,7 @@ def main() -> None:
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="Segoe UI, Noto Sans, Arial, sans-serif" role="img">',
            "<title>Share of values accepted against the share of wrong ones among them</title>", f'<rect width="{W}" height="{H}" fill="{PAPER}"/>',
            text(L, 40, "Best is the lower right: more accepted, fewer wrong", 28, INK, 700),
-           text(L, 70, "84 new synthetic bills, 3,024 values. Dots: thresholds fixed before the test. Lines: every other threshold.", 21, MUTED),
+           text(L, 70, "84 synthetic bills · 3,024 requests · Dots fixed before the test · Curves: baseline dashed, adapter grey, Pakka green", 20, MUTED),
            f'<rect x="{L}" y="{y(2):.1f}" width="{W - L - R}" height="{y(0) - y(2):.1f}" fill="#E9F4F2"/>', text(L + 12, y(2) + 28, "target: at most 2% wrong", 20, ACCENT, 600)]
     for v in (0, 1, 2, 3):
         out += [f'<line x1="{L}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{ACCENT if v == 2 else GRID}" stroke-width="{2 if v == 2 else 1}"/>', text(L - 12, y(v) + 7, f"{v}%", 20, MUTED, anchor="end")]

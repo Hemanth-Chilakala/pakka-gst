@@ -25,8 +25,8 @@ PROVEN_POLICY = "gst_ours_gate.json"        # lies beside the main policy
 
 LABELS = {
     "main": "Main version, weights set on development bills",
-    "gate": "Proven-values-only version, weights set on development bills",
-    "strict": "Stricter version: accepts proven values only",
+    "gate": "Version that requires supporting evidence, weights set on development bills",
+    "strict": "Stricter version: requires supporting evidence",
     "hand": "Starting version, weights set by hand",
     "custom": "Another version, not the one in the evaluation plan",
     "simulated": "Sample data, no version of Pakka decided",

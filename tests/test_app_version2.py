@@ -404,7 +404,7 @@ def test_browser_shows_version_2_and_both_first_reads(tmp_path, world, adapter_a
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url, wait_until="networkidle")
             assert page.locator("#policy-note-text").inner_text() == "Version 2 (Patram with our adapter). Main version, weights set on development bills"
-            assert f"On 7 test bills with new layouts: {ACCEPTED}% of values accepted, {WRONG}% of those wrong." in page.locator("#version-measured").inner_text()
+            assert f"On 7 synthetic test bills with new layouts, {ACCEPTED}% accepted and {WRONG}% wrong among accepted (main count)." in page.locator("#version-measured").inner_text()
             page.locator("#bill-list-body tr", has_text=BILL).click()
             page.locator("#toggle-accept").click()
             line = page.locator('[data-first-reads="invoice_no"]')

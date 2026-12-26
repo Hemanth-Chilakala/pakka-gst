@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--demo", action="store_true", help="Run from stored demo results without a model")
     mode.add_argument("--model", type=Path, help="Path to local Patram 1.5 weights folder")
-    mode.add_argument("--server", type=str, help="URL of a running vLLM Patram server (e.g. http://127.0.0.1:8000)")
+    mode.add_argument("--server", type=str, help="Version 1 only: --version 1 --server URL --tokenizer WEIGHTS/tokenizer.json. Page images go to that server.")
     mode.add_argument("--cache-only", action="store_true", help="Read only cached answers from --cache (no GPU needed)")
 
     ap.add_argument("--version", type=int, choices=(1, 2), default=DEFAULT_VERSION, help=f"Version of Pakka: 1 original Patram; 2 first reads by Patram with our adapter (default: {DEFAULT_VERSION})")

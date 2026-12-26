@@ -2,7 +2,7 @@
 <title>Share of values accepted against the share of wrong ones among them</title>
 <rect width="1200" height="640" fill="#FFFFFF"/>
 <text x="96.0" y="40.0" font-size="28" fill="#1A1F24" font-weight="700" text-anchor="start">Best is the lower right: more accepted, fewer wrong</text>
-<text x="96.0" y="70.0" font-size="21" fill="#5F6873" font-weight="400" text-anchor="start">84 new synthetic bills, 3,024 values. Dots: thresholds fixed before the test. Lines: every other threshold.</text>
+<text x="96.0" y="70.0" font-size="20" fill="#5F6873" font-weight="400" text-anchor="start">84 synthetic bills · 3,024 requests · Dots fixed before the test · Curves: baseline dashed, adapter grey, Pakka green</text>
 <rect x="96" y="246.7" width="1064" height="301.3" fill="#E9F4F2"/>
 <text x="108.0" y="274.7" font-size="20" fill="#0F6B5E" font-weight="600" text-anchor="start">target: at most 2% wrong</text>
 <line x1="96" x2="1160" y1="548.0" y2="548.0" stroke="#E4E1D8" stroke-width="1"/>

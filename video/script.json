@@ -64,7 +64,7 @@
      "say": "It reads each bill with Patrum one point five, the open model by Bharat Jen."
     },
     {
-     "text": "Then it marks twelve fields: accept, review or abstain. You check only the doubtful ones."
+     "text": "Then it marks twelve fields: accept, review or abstain. You check what it flags, and what it left blank."
     },
     {
      "text": "The bills are synthetic. The answers are real."
@@ -116,8 +116,8 @@
    "screen": "Slide, built up step by step, with the state tax of the stopped bill as the example.",
    "lines": [
     {
-     "text": "How does Pakka decide? The trained Patram reads the fields. The original Patram reads the whole page as text.",
-     "say": "How does Pukka decide? The trained Patrum reads the fields. The original Patrum reads the whole page as text."
+     "text": "The trained Patram reads the fields. The original Patram reads the whole page as text.",
+     "say": "The trained Patrum reads the fields. The original Patrum reads the whole page as text."
     },
     {
      "text": "Rules check the sums and the check digits."
@@ -136,31 +136,31 @@
   {
    "id": 6,
    "title": "Why a second test",
-   "screen": "Slide: version 1, 84 bills, 58 of 2,175 wrong (123 strict), target missed. Then: version 2, 84 new bills, sealed until the plan was fixed.",
+   "screen": "Slide: version 1, 84 bills, 58 of 2,175 wrong (123 strict), target missed. Then: version 2, 84 new bills, the plan fixed before any model read them.",
    "lines": [
     {
      "text": "Our first version missed its target of at most 2% wrong.",
      "say": "Our first version missed its target of at most two percent wrong."
     },
     {
-     "text": "The new version got a new test: 84 synthetic bills with new layouts, sealed until everything was fixed.",
-     "say": "The new version got a new test: eighty four synthetic bills with new layouts, sealed until everything was fixed."
+     "text": "For version 2, we fixed the plan before any model read the 84 new test bills.",
+     "say": "For version two, we fixed the plan before any model read the eighty four new test bills."
     }
    ]
   },
   {
    "id": 7,
    "title": "Results",
-   "screen": "Two cards side by side: accepted share, and wrong values by both counts, for Pakka and the baseline, then the outcome, the target and the certificate. Then the chart docs/tradeoff.svg with every system.",
+   "screen": "Two cards side by side: accepted share and wrong share, with the counts and the strict count, for Pakka and the baseline, then the outcome, the target and the certificate. Then the chart docs/tradeoff.svg with every system.",
    "figure": true,
    "lines": [
     {
-     "text": "Pakka accepted {pakka.accepted_percent}% of the values. {pakka.wrong} were wrong, or {pakka.strict} by our stricter count.",
-     "say": "Pukka accepted {pakka.accepted_percent} percent of the values. {pakka.wrong} were wrong, or {pakka.strict} by our stricter count."
+     "text": "Pakka accepted {pakka.accepted_percent}% of the values, and {pakka.wrong_percent}% of those were wrong.",
+     "say": "Pukka accepted {pakka.accepted_percent} percent of the values, and {pakka.wrong_percent} percent of those were wrong."
     },
     {
-     "text": "The baseline, original Patram's confidence plus rules, accepted {baseline.accepted_percent}%, with {baseline.wrong} wrong, or {baseline.strict}.",
-     "say": "The baseline, original Patrum's confidence plus rules, accepted {baseline.accepted_percent} percent, with {baseline.wrong} wrong, or {baseline.strict}."
+     "text": "The baseline, original Patram's confidence plus rules, accepted {baseline.accepted_percent}%, with {baseline.wrong_percent}% wrong.",
+     "say": "The baseline, original Patrum's confidence plus rules, accepted {baseline.accepted_percent} percent, with {baseline.wrong_percent} percent wrong."
     },
     {
      "choose": "outcome",
@@ -213,26 +213,39 @@
      "both": {
       "text": "Before that, its threshold passed our test on 400 other bills, by both counts.",
       "say": "Before that, its threshold passed our test on four hundred other bills, by both counts.",
-      "short": "Test on 400 other bills: passed by both counts"
+      "short": "Test on 400 other synthetic bills: both passed at 2%, by both counts"
      },
      "one": {
       "text": "Before that, its threshold passed our test on 400 other bills, but not by the stricter count.",
       "say": "Before that, its threshold passed our test on four hundred other bills, but not by the stricter count.",
-      "short": "Test on 400 other bills: passed, but not by the strict count"
+      "short": "Test on 400 other synthetic bills: both passed at 2%, but not by the strict count"
      },
      "none": {
       "text": "Its threshold did not pass our test on 400 other bills. Nothing is certified.",
       "say": "Its threshold did not pass our test on four hundred other bills. Nothing is certified.",
-      "short": "Test on 400 other bills: not passed"
+      "short": "Test on 400 other synthetic bills: neither passed at 2%"
      }
     },
     {
-     "text": "This gain comes from the training: our adapter with simple rules accepts even more, {adapter.accepted_percent}%, with {adapter.wrong} wrong.",
-     "say": "This gain comes from the training: our adapter with simple rules accepts even more, {adapter.accepted_percent} percent, with {adapter.wrong} wrong."
+     "choose": "strict_target",
+     "both": {
+      "text": "A stricter count adds right but illegible values. By that count, both miss the target."
+     },
+     "not_both": {
+      "text": "A stricter count adds right but illegible values."
+     }
     },
     {
-     "text": "Pakka adds a careful setting: {careful.accepted_percent}% accepted, with {careful.wrong} wrong in this test, or {careful.strict} by the stricter count.",
-     "say": "Pukka adds a careful setting: {careful.accepted_percent} percent accepted, with {careful.wrong} wrong in this test, or {careful.strict} by the stricter count."
+     "text": "The gain comes from the training: our adapter with simple rules accepts {adapter.accepted_percent}%, with {adapter.wrong_percent}% wrong.",
+     "say": "The gain comes from the training: our adapter with simple rules accepts {adapter.accepted_percent} percent, with {adapter.wrong_percent} percent wrong."
+    },
+    {
+     "text": "It has a price: {blank.pakka} printed values were left blank. Original Patram left {blank.baseline}.",
+     "say": "It has a price: {blank.pakka} printed values were left blank. Original Patrum left {blank.baseline}."
+    },
+    {
+     "text": "Our careful setting accepts {careful.accepted_percent}%, with {careful.wrong} wrong in this test, or {careful.strict} by the stricter count.",
+     "say": "Our careful setting accepts {careful.accepted_percent} percent, with {careful.wrong} wrong in this test, or {careful.strict} by the stricter count."
     }
    ]
   },
@@ -249,7 +262,8 @@
      "say": "On this bill, Pukka took the buyer for the supplier."
     },
     {
-     "text": "And all our bills are synthetic. We do not know the error rate on real ones."
+     "text": "On 32 phone photos of printed test bills, {photos.wrong_percent}% of the accepted values were wrong. That misses our target. Real bills are untested.",
+     "say": "On thirty two phone photos of printed test bills, {photos.wrong_percent} percent of the accepted values were wrong. That misses our target. Real bills are untested."
     }
    ]
   },
@@ -260,11 +274,11 @@
    "tail": 2.2,
    "lines": [
     {
-     "text": "One command recomputes every number."
+     "text": "One command checks the main results from the stored answers."
     },
     {
-     "text": "Try your own bills, and look at what Pakka accepts.",
-     "say": "Try your own bills, and look at what Pukka accepts."
+     "text": "Then try your own bills.",
+     "say": "Then try your own bills."
     }
    ]
   }

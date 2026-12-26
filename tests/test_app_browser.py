@@ -93,8 +93,8 @@ def test_browser_keyboard_flow_boxes_crops_flags_hindi_export_and_responsive():
             strip = page.locator("#policy-strip")
             assert "Main version, weights set on development bills" in strip.inner_text()
             figures = page.locator("#version-measured").inner_text()
-            assert "On 84 test bills with new layouts: 71.9% of values accepted, 2.7% of those wrong." in figures
-            assert "55.8% accepted, 0.5% of those wrong." in figures
+            assert "On 84 synthetic test bills with new layouts, 71.9% accepted and 2.7% wrong among accepted (main count)." in figures
+            assert "With supporting evidence required, 55.8% accepted and 0.5% wrong among accepted on this test. Errors remain possible." in figures
             assert page.locator("#version-state-pill").is_hidden()
             assert "They are not test bills" in real_banner_en
             assert "SIGNAL" not in page.locator("body").inner_text()

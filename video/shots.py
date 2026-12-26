@@ -135,10 +135,10 @@ def shot7(s, slide, app):
     s.step(1)
     for i in (2, 3, 4):
         s.cue(i, .1)
-        s.step(i if i < 4 else 5)                                  # with the target also the line about the certificate, which is not said
-    s.cue(5, -.1)
+        s.step(i)                                                  # from step 2 on also the line about the certificate, which is not said
+    s.cue(6, -.1)
     s.use(slide("figure"), False)
-    s.cue(5, 3.2)
+    s.cue(6, 3.2)
     s.zoom((236, 390, 1190, 254), dur=1.6)                         # the points of version 2 and of the adapter with rules
 
 

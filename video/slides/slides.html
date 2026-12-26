@@ -47,10 +47,11 @@ h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
 /* results */
 #results { padding-top:28px; } #results h1 { font-size:40px; }
 .duel { display:grid; grid-template-columns:1fr 1fr; gap:36px; margin-top:20px; } .side { padding:22px 34px 24px; border-top:9px solid #A8A29A; } .side.ours { border-top-color:var(--accent); }
-.side h2 { font-size:38px; } .side > p { font-size:26px; color:var(--muted); } .nums { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; margin-top:14px; height:226px; align-items:start; }
-.nums b { display:block; font-size:112px; line-height:1.08; font-variant-numeric:tabular-nums; letter-spacing:-3px; white-space:nowrap; } .nums b.bad { color:var(--bad); } .nums span { font-size:31px; display:block; line-height:1.25; } .nums small { font-size:26px; color:var(--muted); display:block; margin-top:4px; white-space:nowrap; }
+.side h2 { font-size:38px; } .side > p { font-size:26px; color:var(--muted); } .nums { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; margin-top:12px; height:236px; align-items:start; }
+.nums b { display:block; font-size:102px; line-height:1.08; font-variant-numeric:tabular-nums; letter-spacing:-3px; white-space:nowrap; } .nums b.bad { color:var(--bad); } .nums span { font-size:31px; display:block; line-height:1.25; } .nums small { font-size:26px; color:var(--muted); display:block; margin-top:3px; white-space:nowrap; }
 .nums .missing { font-size:27px; letter-spacing:0; line-height:1.4; margin:42px 0 38px; width:max-content; }
 .verdicts { display:grid; grid-template-columns:1fr 1fr; gap:14px 36px; margin-top:20px; } .verdict { padding:13px 24px; font-size:30px; font-weight:600; border-left:8px solid var(--accent); min-height:70px; display:flex; align-items:center; } .verdict.wide { grid-column:1 / 3; }
+.nums i, .limits i { font-style:normal; }
 .note { font-size:22px; color:var(--muted); margin-top:16px; line-height:1.4; }
 #figure { padding:10px 40px; text-align:center; } #figure img { height:700px; max-width:1500px; object-fit:contain; border:1px solid var(--border); border-radius:10px; background:#fff; } #figure > p { font-size:26px; font-weight:600; margin-top:12px; } .nofig { margin:180px auto; width:900px; padding:90px 40px; }
 .nofig .missing { font-size:64px; padding:12px 34px; } .nofig p { margin-top:26px; }
@@ -60,14 +61,14 @@ h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
 #failure_test { padding:36px 70px; } .strip { width:1460px; height:300px; margin-top:20px; border:1.5px solid var(--border); border-radius:10px; position:relative; overflow:hidden; background-repeat:no-repeat; background-color:#fff; }
 .strip i { position:absolute; border:5px solid; border-radius:7px; } .strip i.right { border-color:var(--ok); } .strip i.wrong { border-color:var(--bad); }
 .took { display:grid; grid-template-columns:860px 1fr; gap:36px; margin-top:24px; } .took .what { padding:16px 0; border-bottom:1px solid var(--border); } .took .what span { display:block; font-size:28px; color:var(--ink2); } .took .what b { font-size:42px; }
-.took .limits { padding:22px 30px; } .took .limits p { font-size:29px; margin-top:12px; }
+.took .limits { padding:16px 28px; } .took .limits p { font-size:27px; margin-top:9px; } .took .limits h2 { font-size:32px; }
 </style>
 </head>
 <body>
 <section id="title">
   <span class="mark"><svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M6 10.2L8.7 12.9L14.2 7.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   <h1>Pakka <span class="deva">पक्का</span></h1>
-  <p style="font-size:34px;margin-top:8px">Checks purchase bills, and shows you only the doubtful values</p>
+  <p style="font-size:34px;margin-top:8px">Checks purchase bills, and shows you the doubtful values</p>
   <p class="muted" style="margin-top:44px">Patram Innovision Hackathon by BharatGen · Track 3</p>
 </section>
 
@@ -95,29 +96,29 @@ h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
     <div class="panel card" data-step="4"><h2>4 Closer look</h2><p>Doubtful fields are read again, enlarged.</p><div class="ex">again <span class="mono" data-v="read_crop"></span></div></div>
     <div class="panel card" data-step="5"><h2>5 Decision</h2><p>Contradiction: stop. Otherwise a trust score above a frozen threshold.</p><div class="ex"><span class="pill review" style="font-size:30px">review</span></div></div>
   </div>
-  <div class="legend" data-step="5"><span><span class="pill accept">accept</span>&ensp;goes to the export</span><span><span class="pill review">review</span>&ensp;a person looks</span><span><span class="pill abstain">abstain</span>&ensp;not found on the page</span></div>
+  <div class="legend" data-step="5"><span><span class="pill accept">accept</span>&ensp;goes to the export</span><span><span class="pill review">review</span>&ensp;a person looks</span><span><span class="pill abstain">abstain</span>&ensp;no value read</span></div>
 </section>
 
 <section id="second_test">
   <h1>Why a second test</h1>
   <div class="tests">
     <div class="panel" data-step="1"><h2>Version 1</h2><p>84 synthetic test bills</p><p class="big no"><span data-one="wrong"></span> wrong</p><p>of <span data-one="accepted"></span> accepted values<br>(<span data-one="strict"></span> by our stricter count),<br>published in full</p><p class="no" style="font-weight:700">Target of at most 2% wrong: missed</p></div>
-    <div class="panel new" data-step="2"><h2>Version 2</h2><p>A new test</p><p class="big" style="color:var(--accent)">84 new bills</p><p>synthetic, with new layouts</p><p style="font-weight:700">Sealed until the plan was fixed</p></div>
+    <div class="panel new" data-step="2"><h2>Version 2</h2><p>A new test</p><p class="big" style="color:var(--accent)">84 new bills</p><p>synthetic, with new layouts</p><p style="font-weight:700">Plan fixed before any model read them</p></div>
   </div>
 </section>
 
 <section id="command">
   <div class="term"><div>Terminal</div><p><span class="muted">$</span> <span data-type="python |evaluate|_v2|.py"></span><span style="color:#6FC7B6">▌</span></p></div>
-  <p style="text-align:center;margin-top:44px;font-size:32px" class="muted">Recomputes every number from the stored answers</p>
+  <p style="text-align:center;margin-top:44px;font-size:32px" class="muted">Checks the main results from the stored answers. With --photos: the photo test</p>
 </section>
 
 <section id="results">
   <h1>The new test: 84 synthetic bills, new layouts</h1>
   <div class="duel">
-    <div class="panel side ours"><h2>Pakka version 2</h2><p>Patram with our adapter, checked by Pakka</p><div class="nums"><div><b data-r="pakka.accepted_percent" data-after="%"></b><span>of values accepted</span></div><div><b class="bad" data-r="pakka.wrong"></b><span>of them wrong</span><small>stricter count: <span data-r="pakka.strict" style="display:inline;font-size:inherit"></span></small></div></div></div>
-    <div class="panel side" data-step="1"><h2>Baseline</h2><p>Original Patram's confidence plus rules</p><div class="nums"><div><b data-r="baseline.accepted_percent" data-after="%"></b><span>of values accepted</span></div><div><b class="bad" data-r="baseline.wrong"></b><span>of them wrong</span><small>stricter count: <span data-r="baseline.strict" style="display:inline;font-size:inherit"></span></small></div></div></div>
+    <div class="panel side ours"><h2>Pakka version 2</h2><p>Patram with our adapter, checked by Pakka</p><div class="nums"><div><b data-r="pakka.accepted_percent" data-after="%"></b><span>of values accepted</span></div><div><b class="bad" data-r="pakka.wrong_percent" data-after="%"></b><span>of those wrong</span><small><i data-r="pakka.wrong"></i> of <i data-r="pakka.accepted"></i></small><small>with illegible ones: <i data-r="pakka.strict"></i> (<i data-r="pakka.strict_percent" data-after="%"></i>)</small></div></div></div>
+    <div class="panel side" data-step="1"><h2>Baseline</h2><p>Original Patram's confidence plus rules</p><div class="nums"><div><b data-r="baseline.accepted_percent" data-after="%"></b><span>of values accepted</span></div><div><b class="bad" data-r="baseline.wrong_percent" data-after="%"></b><span>of those wrong</span><small><i data-r="baseline.wrong"></i> of <i data-r="baseline.accepted"></i></small><small>with illegible ones: <i data-r="baseline.strict"></i> (<i data-r="baseline.strict_percent" data-after="%"></i>)</small></div></div></div>
   </div>
-  <div class="verdicts"><div class="panel verdict" data-step="2" id="outcome"></div><div class="panel verdict" data-step="3" id="wrong"></div><div class="panel verdict wide" data-step="4" id="target"></div><div class="panel verdict wide" data-step="5" id="certificate"></div></div>
+  <div class="verdicts"><div class="panel verdict" data-step="2" id="outcome"></div><div class="panel verdict" data-step="3" id="wrong"></div><div class="panel verdict wide" data-step="4" id="target"></div><div class="panel verdict wide" data-step="2" id="certificate"></div></div>
 </section>
 
 <section id="figure"></section>
@@ -130,7 +131,7 @@ h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
       <div style="margin-top:18px"><div class="row"><span>Printed on the bill</span><span class="mono" data-d="fail_printed"></span></div><div class="row"><span>Pakka accepted</span><span class="mono" data-diff="fail_accepted" data-to="fail_printed"></span></div></div>
       <p class="muted" id="fail-note" style="margin-top:14px;font-size:26px"></p>
     </div>
-    <div class="panel limits" data-step="1" style="align-self:start"><h2>Limits</h2><p>All our bills are synthetic.</p><p>We do not know the error rate on real bills.</p><p>If every reading makes the same mistake, Pakka may not see it.</p></div>
+    <div class="panel limits" data-step="1" style="align-self:start"><h2>Limits</h2><p>32 phone photos: <b><i data-r="photos.wrong"></i> of <i data-r="photos.accepted"></i> accepted values wrong, <i data-r="photos.wrong_percent" data-after="%"></i></b>. Target missed.</p><p>Our bills are synthetic. Real ones are untested.</p><p>If every reading makes the same mistake, Pakka may not see it.</p></div>
   </div>
 </section>
 
@@ -143,7 +144,7 @@ h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
       <div class="what" data-step="2"><span>What Pakka accepted as the supplier: the buyer</span><b class="no" data-d="fail_accepted"></b></div>
       <p class="muted" id="test-note" style="margin-top:14px;font-size:26px"></p>
     </div>
-    <div class="panel limits" data-step="3" style="align-self:start"><h2>Limits</h2><p>All our bills are synthetic.</p><p>We do not know the error rate on real bills.</p><p>If every reading makes the same mistake, Pakka may not see it.</p></div>
+    <div class="panel limits" data-step="3" style="align-self:start"><h2>Limits</h2><p>32 phone photos: <b><i data-r="photos.wrong"></i> of <i data-r="photos.accepted"></i> accepted values wrong, <i data-r="photos.wrong_percent" data-after="%"></i></b>. Target missed.</p><p>Our bills are synthetic. Real ones are untested.</p><p>If every reading makes the same mistake, Pakka may not see it.</p></div>
   </div>
 </section>
 
@@ -188,7 +189,7 @@ window.show = (name, data) => {
     if (v == null) e.innerHTML = MISSING; else text(e, Number(v).toLocaleString("en-IN", e.dataset.after ? { minimumFractionDigits: 1 } : {}) + (e.dataset.after || "")); });
   for (const id of ["outcome", "wrong", "target", "certificate"]) { const e = document.getElementById(id); if (D.short[id]) text(e, D.short[id]); else e.innerHTML = MISSING; }
   const fig = $("#figure")[0];
-  if (D.figure) { const i = document.createElement("img"), p = document.createElement("p"); i.src = D.figure; text(p, "By the stricter count: Pakka 2: 63, careful setting: 28, our adapter + rules: 69, baseline: 77".replace(/63|28|69|77/g, m => ({ 63: get("pakka.strict"), 28: get("careful.strict"), 69: get("adapter.strict"), 77: get("baseline.strict") })[m])); fig.append(i, p); }
+  if (D.figure) { const i = document.createElement("img"), p = document.createElement("p"); i.src = D.figure; text(p, "With illegible values: Pakka 2: 63, careful setting: 28, adapter + rules: 69, baseline: 77".replace(/63|28|69|77/g, m => ({ 63: get("pakka.strict"), 28: get("careful.strict"), 69: get("adapter.strict"), 77: get("baseline.strict") })[m])); fig.append(i, p); }
   else fig.innerHTML = `<div class="panel nofig">${MISSING}<p class="muted">Figure: wrong among the accepted values, against the share accepted without a person</p></div>`;
   const u = document.getElementById("url"); if (get("repository_url")) text(u, get("repository_url").replace(/^https?:\/\//, "")); else u.innerHTML = '<span class="missing">REPOSITORY LINK MISSING</span>';
   text(document.getElementById("voice"), D.voice); text($("#fail-note")[0], D.crops.fails.note);
