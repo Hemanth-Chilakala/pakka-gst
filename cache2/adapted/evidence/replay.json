@@ -1,0 +1,40 @@
+{
+ "gst": {
+  "calibrate": {
+   "answers": {
+    "number": 1999,
+    "sha256": "14717350cab81cd1620fa5b9effca9f0cd62b68201e84e5af32467eec0291fa8"
+   },
+   "pages": 400,
+   "sha256": "43fffd7e6ab8581f0f805d10ea4c1e7d860660f3566cf9459f998712d28c9afe",
+   "words": {
+    "number": 963,
+    "sha256": "ee923a05c172f683e0efaf707a2488a76ddd88817e16d40e0f8d4f976ae37dfa"
+   }
+  },
+  "fit": {
+   "answers": {
+    "number": 875,
+    "sha256": "5d1f1e5ba365428f5573266e8b0cc2ec158b70dc5bcf7b20c0d100a662acdf02"
+   },
+   "pages": 150,
+   "sha256": "98803187280e04f7a8323355c98c4685eb0e5a946b357674114b991744c2ac2b",
+   "words": {
+    "number": 403,
+    "sha256": "736c61ff4b0c9497d545968833a94c0b8041ff62940879d23bb2396f899f9aa9"
+   }
+  },
+  "test": {
+   "answers": {
+    "number": 1227,
+    "sha256": "eb14e1fba8bca1dce13006305091801973e793a318920763d57e989b5e335242"
+   },
+   "pages": 252,
+   "sha256": "bfae2950e223e9f217e37333aa56016402021dff70567b658b6fceef8c58826a",
+   "words": {
+    "number": 597,
+    "sha256": "cf7d8e43b3e1344e8b9db2c916d8fdc93d66c69a476e6fec489c335982a902bb"
+   }
+  }
+ }
+}

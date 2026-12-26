@@ -1,0 +1,598 @@
+{
+"cord-train-0000": {},
+"cord-train-0001": {},
+"cord-train-0005": {},
+"cord-train-0009": {
+"subtotal": "20000"
+},
+"cord-train-0010": {},
+"cord-train-0016": {
+"card_paid": "39",
+"subtotal": "30000",
+"total": "30000"
+},
+"cord-train-0019": {
+"service_charge": "80580",
+"subtotal": "1343000",
+"tax": "108"
+},
+"cord-train-0020": {},
+"cord-train-0024": {},
+"cord-train-0027": {
+"cash_paid": "0"
+},
+"cord-train-0028": {},
+"cord-train-0030": {},
+"cord-train-0031": {
+"cash_paid": "40000",
+"total": "3"
+},
+"cord-train-0035": {},
+"cord-train-0038": {},
+"cord-train-0042": {},
+"cord-train-0045": {},
+"cord-train-0046": {},
+"cord-train-0054": {
+"cash_paid": "30000",
+"subtotal": "26364"
+},
+"cord-train-0056": {},
+"cord-train-0059": {},
+"cord-train-0061": {},
+"cord-train-0068": {
+"subtotal": "113000"
+},
+"cord-train-0072": {},
+"cord-train-0074": {
+"change": "74000",
+"total": "26000"
+},
+"cord-train-0075": {},
+"cord-train-0077": {
+"tax": "136",
+"total": "118.1"
+},
+"cord-train-0078": {
+"cash_paid": "100000",
+"change": "44000",
+"subtotal": "56000",
+"total": "56000"
+},
+"cord-train-0083": {
+"card_paid": "101000",
+"change": "0",
+"subtotal": "101000",
+"total": "101000"
+},
+"cord-train-0084": {
+"cash_paid": "40000",
+"change": "9000",
+"total": "31000"
+},
+"cord-train-0088": {
+"tax": "4549"
+},
+"cord-train-0089": {},
+"cord-train-0091": {},
+"cord-train-0092": {
+"cash_paid": "0"
+},
+"cord-train-0098": {},
+"cord-train-0099": {
+"subtotal": "60"
+},
+"cord-train-0105": {},
+"cord-train-0108": {},
+"cord-train-0112": {},
+"cord-train-0114": {
+"card_paid": "70000",
+"total": "10000"
+},
+"cord-train-0118": {
+"cash_paid": "50000",
+"change": "22000",
+"subtotal": "28000"
+},
+"cord-train-0121": {},
+"cord-train-0122": {
+"change": "15500"
+},
+"cord-train-0124": {
+"service_charge": "56220",
+"subtotal": "537000",
+"tax": "99322"
+},
+"cord-train-0125": {},
+"cord-train-0130": {},
+"cord-train-0131": {},
+"cord-train-0134": {},
+"cord-train-0135": {},
+"cord-train-0140": {
+"cash_paid": "80000",
+"change": "11000",
+"total": "3"
+},
+"cord-train-0142": {
+"card_paid": "55500",
+"subtotal": "55500"
+},
+"cord-train-0143": {},
+"cord-train-0146": {
+"discount": "0",
+"service_charge": "33740",
+"tax": "48685"
+},
+"cord-train-0147": {},
+"cord-train-0148": {},
+"cord-train-0150": {
+"cash_paid": "22000",
+"subtotal": "20000",
+"tax": "2000",
+"total": "22000"
+},
+"cord-train-0151": {
+"cash_paid": "52000",
+"change": "30000"
+},
+"cord-train-0155": {},
+"cord-train-0163": {},
+"cord-train-0166": {
+"cash_paid": "50000",
+"change": "30000"
+},
+"cord-train-0174": {},
+"cord-train-0179": {},
+"cord-train-0180": {},
+"cord-train-0183": {},
+"cord-train-0185": {},
+"cord-train-0187": {},
+"cord-train-0188": {},
+"cord-train-0193": {},
+"cord-train-0194": {},
+"cord-train-0199": {},
+"cord-train-0200": {
+"tax": "10"
+},
+"cord-train-0203": {
+"cash_paid": "300000",
+"subtotal": "216361",
+"tax": "1",
+"total": "281"
+},
+"cord-train-0205": {},
+"cord-train-0213": {},
+"cord-train-0217": {},
+"cord-train-0221": {
+"card_paid": "123",
+"total": "123"
+},
+"cord-train-0226": {
+"subtotal": "18000"
+},
+"cord-train-0228": {
+"cash_paid": "100000"
+},
+"cord-train-0232": {
+"service_charge": "33720"
+},
+"cord-train-0240": {},
+"cord-train-0244": {},
+"cord-train-0245": {
+"subtotal": "3"
+},
+"cord-train-0246": {
+"cash_paid": "50000",
+"change": "7000",
+"total": "43"
+},
+"cord-train-0250": {},
+"cord-train-0252": {},
+"cord-train-0260": {
+"subtotal": "77700"
+},
+"cord-train-0261": {
+"subtotal": "134000",
+"tax": "2"
+},
+"cord-train-0262": {},
+"cord-train-0274": {},
+"cord-train-0275": {
+"service_charge": "1311",
+"subtotal": "0"
+},
+"cord-train-0278": {
+"cash_paid": "45000",
+"change": "0",
+"subtotal": "909",
+"tax": "4090"
+},
+"cord-train-0282": {},
+"cord-train-0288": {},
+"cord-train-0296": {
+"change": "0"
+},
+"cord-train-0298": {},
+"cord-train-0299": {},
+"cord-train-0303": {
+"subtotal": "760000",
+"total": "836000"
+},
+"cord-train-0305": {
+"cash_paid": "100000",
+"change": "58000"
+},
+"cord-train-0308": {},
+"cord-train-0309": {},
+"cord-train-0310": {
+"cash_paid": "770000"
+},
+"cord-train-0315": {},
+"cord-train-0317": {},
+"cord-train-0318": {},
+"cord-train-0320": {
+"change": "31",
+"total": "1300"
+},
+"cord-train-0321": {
+"subtotal": "120000"
+},
+"cord-train-0324": {
+"cash_paid": "39200",
+"subtotal": "35636.36",
+"tax": "3563.64",
+"total": "39200"
+},
+"cord-train-0325": {},
+"cord-train-0327": {
+"cash_paid": "39600",
+"total": "39600"
+},
+"cord-train-0328": {},
+"cord-train-0329": {},
+"cord-train-0331": {},
+"cord-train-0334": {
+"subtotal": "80909"
+},
+"cord-train-0337": {
+"card_paid": "72600"
+},
+"cord-train-0343": {
+"change": "9540",
+"subtotal": "169",
+"tax": "16854"
+},
+"cord-train-0346": {},
+"cord-train-0347": {},
+"cord-train-0348": {
+"subtotal": "45000",
+"total": "45000"
+},
+"cord-train-0353": {},
+"cord-train-0355": {},
+"cord-train-0356": {},
+"cord-train-0358": {},
+"cord-train-0364": {
+"cash_paid": "26000",
+"discount": "100000",
+"subtotal": "114545",
+"tax": "11455",
+"total": "126000"
+},
+"cord-train-0365": {},
+"cord-train-0366": {
+"change": "67"
+},
+"cord-train-0369": {},
+"cord-train-0373": {
+"cash_paid": "50500",
+"subtotal": "39545",
+"tax": "3955"
+},
+"cord-train-0376": {},
+"cord-train-0383": {},
+"cord-train-0385": {},
+"cord-train-0386": {
+"total": "198646"
+},
+"cord-train-0388": {},
+"cord-train-0392": {},
+"cord-train-0395": {
+"cash_paid": "160000",
+"tax": "14182",
+"total": "159"
+},
+"cord-train-0397": {
+"subtotal": "499"
+},
+"cord-train-0398": {},
+"cord-train-0402": {
+"tax": "22500"
+},
+"cord-train-0404": {
+"card_paid": "2704",
+"subtotal": "49000"
+},
+"cord-train-0406": {},
+"cord-train-0407": {},
+"cord-train-0413": {
+"cash_paid": "11"
+},
+"cord-train-0424": {
+"tax": "20"
+},
+"cord-train-0425": {},
+"cord-train-0430": {},
+"cord-train-0433": {
+"cash_paid": "125000",
+"subtotal": "113656"
+},
+"cord-train-0437": {},
+"cord-train-0438": {},
+"cord-train-0441": {
+"cash_paid": "25000",
+"change": "0",
+"discount": "0",
+"total": "25000"
+},
+"cord-train-0442": {
+"subtotal": "166",
+"tax": "17679",
+"total": "194469"
+},
+"cord-train-0443": {
+"cash_paid": "50000"
+},
+"cord-train-0444": {
+"subtotal": "48000"
+},
+"cord-train-0445": {
+"cash_paid": "100000",
+"change": "209"
+},
+"cord-train-0450": {},
+"cord-train-0451": {},
+"cord-train-0452": {
+"change": "28000"
+},
+"cord-train-0453": {},
+"cord-train-0456": {},
+"cord-train-0469": {},
+"cord-train-0471": {
+"total": "30000"
+},
+"cord-train-0478": {
+"change": "250000"
+},
+"cord-train-0490": {},
+"cord-train-0496": {
+"change": "4000"
+},
+"cord-train-0506": {
+"cash_paid": "50000",
+"change": "30"
+},
+"cord-train-0507": {},
+"cord-train-0510": {},
+"cord-train-0513": {},
+"cord-train-0518": {
+"cash_paid": "100"
+},
+"cord-train-0529": {},
+"cord-train-0535": {},
+"cord-train-0537": {},
+"cord-train-0541": {},
+"cord-train-0542": {
+"cash_paid": "70000",
+"change": "4000",
+"subtotal": "60000",
+"total": "66000"
+},
+"cord-train-0545": {},
+"cord-train-0547": {
+"total": "39"
+},
+"cord-train-0554": {},
+"cord-train-0555": {
+"card_paid": "2"
+},
+"cord-train-0565": {
+"cash_paid": "10000",
+"change": "72200",
+"total": "28000"
+},
+"cord-train-0575": {
+"subtotal": "300000"
+},
+"cord-train-0576": {},
+"cord-train-0577": {
+"cash_paid": "20",
+"change": "0",
+"subtotal": "20",
+"total": "20000"
+},
+"cord-train-0584": {
+"subtotal": "20500"
+},
+"cord-train-0585": {},
+"cord-train-0586": {},
+"cord-train-0588": {},
+"cord-train-0590": {},
+"cord-train-0598": {},
+"cord-train-0600": {},
+"cord-train-0601": {
+"cash_paid": "6",
+"tax": "5"
+},
+"cord-train-0603": {},
+"cord-train-0605": {
+"total": "128000"
+},
+"cord-train-0610": {
+"subtotal": "123181",
+"total": "135500"
+},
+"cord-train-0612": {
+"cash_paid": "50000",
+"subtotal": "33636",
+"tax": "3364"
+},
+"cord-train-0613": {},
+"cord-train-0616": {},
+"cord-train-0617": {},
+"cord-train-0620": {},
+"cord-train-0624": {},
+"cord-train-0627": {},
+"cord-train-0629": {},
+"cord-train-0631": {},
+"cord-train-0638": {
+"tax": "2121"
+},
+"cord-train-0640": {
+"change": "0",
+"subtotal": "4454.55"
+},
+"cord-train-0644": {},
+"cord-train-0646": {},
+"cord-train-0647": {
+"card_paid": "118000"
+},
+"cord-train-0656": {},
+"cord-train-0657": {
+"subtotal": "12000",
+"tax": "1200",
+"total": "13200"
+},
+"cord-train-0660": {},
+"cord-train-0663": {},
+"cord-train-0664": {
+"cash_paid": "20",
+"change": "2000",
+"subtotal": "18",
+"total": "18000"
+},
+"cord-train-0666": {},
+"cord-train-0667": {
+"cash_paid": "105999"
+},
+"cord-train-0668": {
+"cash_paid": "94999"
+},
+"cord-train-0670": {},
+"cord-train-0672": {},
+"cord-train-0675": {
+"cash_paid": "50000",
+"change": "5000",
+"total": "45000"
+},
+"cord-train-0688": {},
+"cord-train-0693": {
+"service_charge": "10285",
+"tax": "71919",
+"total": "215985"
+},
+"cord-train-0697": {},
+"cord-train-0701": {
+"service_charge": "238210",
+"subtotal": "3403000",
+"tax": "362581"
+},
+"cord-train-0706": {
+"cash_paid": "20000",
+"total": "0"
+},
+"cord-train-0707": {
+"subtotal": "108548",
+"tax": "10485"
+},
+"cord-train-0708": {
+"subtotal": "149091"
+},
+"cord-train-0714": {},
+"cord-train-0718": {
+"card_paid": "364716",
+"service_charge": "24560",
+"tax": "33156",
+"total": "364716"
+},
+"cord-train-0723": {
+"subtotal": "28000"
+},
+"cord-train-0725": {},
+"cord-train-0730": {},
+"cord-train-0733": {},
+"cord-train-0734": {},
+"cord-train-0735": {
+"cash_paid": "100000",
+"change": "16503",
+"subtotal": "75906",
+"tax": "7590"
+},
+"cord-train-0737": {
+"cash_paid": "200000"
+},
+"cord-train-0741": {
+"change": "2000",
+"total": "33000"
+},
+"cord-train-0743": {},
+"cord-train-0744": {
+"cash_paid": "0",
+"change": "2000",
+"discount": "0",
+"subtotal": "98178",
+"tax": "0",
+"total": "408000"
+},
+"cord-train-0745": {},
+"cord-train-0748": {},
+"cord-train-0749": {
+"subtotal": "100000"
+},
+"cord-train-0752": {
+"service_charge": "2475",
+"subtotal": "500",
+"tax": "5198",
+"total": "57173"
+},
+"cord-train-0754": {},
+"cord-train-0756": {
+"cash_paid": "100000",
+"tax": "1"
+},
+"cord-train-0757": {},
+"cord-train-0759": {
+"change": "36000",
+"total": "0"
+},
+"cord-train-0762": {},
+"cord-train-0763": {},
+"cord-train-0774": {
+"subtotal": "150000",
+"tax": "15000"
+},
+"cord-train-0776": {
+"tax": "104",
+"total": "3"
+},
+"cord-train-0778": {
+"subtotal": "49544",
+"total": "2"
+},
+"cord-train-0779": {},
+"cord-train-0784": {
+"cash_paid": "25000",
+"change": "3000",
+"subtotal": "20000",
+"tax": "2000",
+"total": "22000"
+},
+"cord-train-0787": {
+"discount": "2514"
+},
+"cord-train-0788": {},
+"cord-train-0794": {
+"cash_paid": "1250000",
+"total": "2220500"
+},
+"cord-train-0796": {}
+}

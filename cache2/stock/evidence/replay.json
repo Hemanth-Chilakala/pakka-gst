@@ -1,0 +1,79 @@
+{
+ "cord": {
+  "calibrate": {
+   "answers": {
+    "number": 1109,
+    "sha256": "c3cd08e152e5ee046c7afd7dcbcaa804fc91553f7b3730690d3a8de22d586216"
+   },
+   "pages": 212,
+   "sha256": "3b0cddb231e436590eb269d3e667f6286de58e39883730e47d984289c7e2f55f",
+   "words": {
+    "number": 424,
+    "sha256": "b1e349a505e395be0c679ba85186e65ac63ab986bdbde7ca79cd3ac1cdfc33d2"
+   }
+  },
+  "fit": {
+   "answers": {
+    "number": 1041,
+    "sha256": "211cd4c54a87cf27ae28b9ab7ba7571bb47826e5fdbfa95a0c87e7a264d6fba3"
+   },
+   "pages": 200,
+   "sha256": "bcdb3a570f2d80a1bf66cf7197521c238a1dd009385d03b562f3062d0329b33b",
+   "words": {
+    "number": 400,
+    "sha256": "9437441577eec349e9e8160fd6e727703ace07b6ea40b93ddfeb521d394a6d41"
+   }
+  },
+  "test": {
+   "answers": {
+    "number": 1338,
+    "sha256": "bac26ac4244373cb3c2257265933a213c4652b01179d04824a2d285495563262"
+   },
+   "pages": 254,
+   "sha256": "a45ef7faa65adaec726166b9ed710745e4471e50b1b0ea1a502fd2eb1a8772b3",
+   "tesseract": "61369a46fd217f78f3bc061902276dec0042d4fad4a35991d473431395dfbbf9",
+   "words": {
+    "number": 508,
+    "sha256": "6fd5892114ac4c8c1e324e084a8cc8b2faaef0b29c6a3eed61510028e9db94fb"
+   }
+  }
+ },
+ "gst": {
+  "calibrate": {
+   "answers": {
+    "number": 2902,
+    "sha256": "27e89d68446e5d8b1a8e1c7a813d206b3b00875fe171c7e938e41e3b63d847a5"
+   },
+   "pages": 400,
+   "sha256": "c513f08f034f1a5c74f8093b6d7a72ab06b965bb0b6c0bb45bf114bb4586271e",
+   "words": {
+    "number": 973,
+    "sha256": "6274419a65ff9ebc34987ab08faf5688be20493d90b4892afdd459df52e58ea2"
+   }
+  },
+  "fit": {
+   "answers": {
+    "number": 1162,
+    "sha256": "784411e2399a066fabb27d7068f52737c02acc7ed6083a9edf1fad79ae609d82"
+   },
+   "pages": 150,
+   "sha256": "993699fa79bd26fd698d93058c6c1e6b79de8acc6d1c62d3a035af90f3b9f4a4",
+   "words": {
+    "number": 403,
+    "sha256": "8d276452bc924a51ca7a1ac0f8f12be101cae2ba450fc49427ed66bc45a27829"
+   }
+  },
+  "test": {
+   "answers": {
+    "number": 1731,
+    "sha256": "d026f3989b497c7d886375d67b56e557d0c8c9d57295bb95aea076d299d3d320"
+   },
+   "pages": 252,
+   "sha256": "c711f99ca99b50563eec08de5ed497b72441e125d40bbe2437e6e99a5b5cfa9b",
+   "words": {
+    "number": 607,
+    "sha256": "597dd90ebdc0febcccccbbac9c40b178b9c0416490fa0c846c15cafd95a18a4b"
+   }
+  }
+ }
+}

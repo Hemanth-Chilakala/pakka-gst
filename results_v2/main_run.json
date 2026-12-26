@@ -1,0 +1,187 @@
+{
+ "plan": "6defa13da3319476032446bff3880be017aae17bad4266493e248d9bd781108c",
+ "inputs": {
+  "plans": {
+   "stock": "8366e3e260b6ff1f863be962ee710b086335e42b64eb2b2fc3eb24fb4a068c03",
+   "adapted": "6defa13da3319476032446bff3880be017aae17bad4266493e248d9bd781108c"
+  },
+  "decision": null,
+  "amendments": "d212f6b77fa8e33a513a9395ac4897e8e444cbf24f8a304d672b96180c6770ae",
+  "scoring": {
+   "evals2/plan.py": "95744932f6addde1523271468d349f0610e1e27f5433bb8bc286dcf679dd3d18",
+   "evals2/score.py": "621f1f009c4d200d2a45b4f786455685eb0929086e42f6b010a77231f97a8adf",
+   "evals2/amend.py": "e5164aa1a598b9cd50cc1de14deb70d7ad116917b2270601a50982d619a642f5",
+   "evaluate_v2.py": "e98bb4e8bb6190103c51206fbb31931744054aacd2b53e4f42bb813353710115",
+   "tune/fit.py": "b068ef1f8bd5db00cb933d5d2be23ec8824d3aa539e92d267fea3c587e9c04a2"
+  },
+  "samples": 2000,
+  "contents": {
+   "stock": {
+    "outside_fit": "653a2ebe87ca5ee74b2757519818205fa5df8af9deaf283060c8ae57b5acfee5",
+    "splits": {
+     "gst/fit": {
+      "answers": {
+       "number": 1162,
+       "sha256": "784411e2399a066fabb27d7068f52737c02acc7ed6083a9edf1fad79ae609d82"
+      },
+      "words": {
+       "number": 403,
+       "sha256": "8d276452bc924a51ca7a1ac0f8f12be101cae2ba450fc49427ed66bc45a27829"
+      }
+     },
+     "gst/calibrate": {
+      "answers": {
+       "number": 2902,
+       "sha256": "27e89d68446e5d8b1a8e1c7a813d206b3b00875fe171c7e938e41e3b63d847a5"
+      },
+      "words": {
+       "number": 973,
+       "sha256": "6274419a65ff9ebc34987ab08faf5688be20493d90b4892afdd459df52e58ea2"
+      }
+     },
+     "gst/test": {
+      "answers": {
+       "number": 1731,
+       "sha256": "d026f3989b497c7d886375d67b56e557d0c8c9d57295bb95aea076d299d3d320"
+      },
+      "words": {
+       "number": 607,
+       "sha256": "597dd90ebdc0febcccccbbac9c40b178b9c0416490fa0c846c15cafd95a18a4b"
+      }
+     },
+     "cord/fit": {
+      "answers": {
+       "number": 1041,
+       "sha256": "211cd4c54a87cf27ae28b9ab7ba7571bb47826e5fdbfa95a0c87e7a264d6fba3"
+      },
+      "words": {
+       "number": 400,
+       "sha256": "9437441577eec349e9e8160fd6e727703ace07b6ea40b93ddfeb521d394a6d41"
+      }
+     },
+     "cord/calibrate": {
+      "answers": {
+       "number": 1109,
+       "sha256": "c3cd08e152e5ee046c7afd7dcbcaa804fc91553f7b3730690d3a8de22d586216"
+      },
+      "words": {
+       "number": 424,
+       "sha256": "b1e349a505e395be0c679ba85186e65ac63ab986bdbde7ca79cd3ac1cdfc33d2"
+      }
+     },
+     "cord/test": {
+      "answers": {
+       "number": 1338,
+       "sha256": "bac26ac4244373cb3c2257265933a213c4652b01179d04824a2d285495563262"
+      },
+      "words": {
+       "number": 508,
+       "sha256": "6fd5892114ac4c8c1e324e084a8cc8b2faaef0b29c6a3eed61510028e9db94fb"
+      }
+     }
+    }
+   },
+   "adapted": {
+    "outside_fit": "49eea241eb4d7c4ab3765ac999b13d1b993d4ff45316e219744e06296bb7130c",
+    "splits": {
+     "gst/fit": {
+      "answers": {
+       "number": 875,
+       "sha256": "5d1f1e5ba365428f5573266e8b0cc2ec158b70dc5bcf7b20c0d100a662acdf02"
+      },
+      "words": {
+       "number": 403,
+       "sha256": "736c61ff4b0c9497d545968833a94c0b8041ff62940879d23bb2396f899f9aa9"
+      }
+     },
+     "gst/calibrate": {
+      "answers": {
+       "number": 1999,
+       "sha256": "14717350cab81cd1620fa5b9effca9f0cd62b68201e84e5af32467eec0291fa8"
+      },
+      "words": {
+       "number": 963,
+       "sha256": "ee923a05c172f683e0efaf707a2488a76ddd88817e16d40e0f8d4f976ae37dfa"
+      }
+     },
+     "gst/test": {
+      "answers": {
+       "number": 1227,
+       "sha256": "eb14e1fba8bca1dce13006305091801973e793a318920763d57e989b5e335242"
+      },
+      "words": {
+       "number": 597,
+       "sha256": "cf7d8e43b3e1344e8b9db2c916d8fdc93d66c69a476e6fec489c335982a902bb"
+      }
+     }
+    }
+   }
+  },
+  "display": {
+   "evals/figures.py": "74b39ad654263afb9199d318c17c6131be9fc74390848befd00540f5061605e6",
+   "evals/report.py": "6a84ef84b07c22090fbcadd2cdf8da1b2e381a644e17c0df05a14efe2991c8fc"
+  }
+ },
+ "files": {
+  "adapted/gst.json": "625f664ac67e562a44ef72857de04ae1fe77e68ad3bcef14b4372dea5e864e22",
+  "adapted/gst.md": "81315289a94ab14f7ced4e9d4e9bb96e562237e33dc9c502a7030dddc3515f94",
+  "adapted/gst_conditions.png": "989f8811364c28b94098f4fe3a6badf0a65faccecdde13976c21b485777a60d4",
+  "adapted/gst_reliability.png": "8fc73d97b49a5b35b3e62ad2b05913bd2994d30da2cbcc16b78ce9297476d291",
+  "adapted/gst_risk_coverage.png": "036051030eb13b16aa56e4af0a8dafd1abfb35c56e5be8c731f6dc288ceea806",
+  "adapted/policies/gst_agreement.json": "ab01843aa57cd49000c3ac0598eef1474f1992a30473d82e6ade7a2cb435950c",
+  "adapted/policies/gst_ours.json": "0b7fa1acb220757c433844c11b2fcfe6d48adaf7c82e258efcc8a38334853ea6",
+  "adapted/policies/gst_ours_gate.json": "1bd3524236ecb51b32f263508c89063c54da2831e0f0cd6755b8609753a5191e",
+  "adapted/policies/gst_ours_no_crop.json": "52a2963244d292988fa8138c9ab3e7ac14f8b82bec95d3812079f4d09629a3e6",
+  "adapted/policies/gst_ours_without_agreement.json": "a7343720c1e4ba9ad1415fa473c2872ddd2709a42681ab1411ccce2378a2ef4e",
+  "adapted/policies/gst_ours_without_belief.json": "4425cd484b5ce62bdf1e428de12edbe95dbbd2b952a67e18dd231d26187dcb5a",
+  "adapted/policies/gst_ours_without_crop.json": "13a59251399c810275c4f8052c578fb12b590086fa0efa21359f24060d5e2bc5",
+  "adapted/policies/gst_ours_without_evidence.json": "6eed858426ae3250644c875589cede786ec3a17f959e1696818b6e6a76e82f67",
+  "adapted/policies/gst_ours_without_proof.json": "dbbd8b6d1163408c46d918a9ead2e90902158f7cb2fbd09e68489fdd16a4da31",
+  "adapted/policies/gst_ours_without_quality.json": "0c1008ce19e21f4ab491cfb7bc04b09c18495bdf0b0c82ee424c129cfc538bf5",
+  "adapted/policies/gst_ours_without_rules.json": "af2a724f5bf16ffd2a346c63564ce842b35333a31eb946b25052ea7f2005dae2",
+  "adapted/policies/gst_rules.json": "de300343f6b029302c6b6dc9d17a4d49e44ca4d8ea7c05ca91bf5aadeb8e9c9d",
+  "adapted/policies/gst_token.json": "6eeaa89f2fedad0308789245988a82dd61a1302e3e0c3a6d9eb8b748d477fbc0",
+  "adapted/policies/gst_token_rules.json": "ca6b0ad4ddfc920dc1bc3a7c609d142e382cfe209f2e514ee038f6f21d0c7f49",
+  "adapted/policies/gst_token_rules_min.json": "48e5c7e5a10e078d38770fc84ca1819fa14b9818c8fbec031406e4f2aa02d556",
+  "comparison.json": "6ed1d2bc5575dda807866fb7dfee890ca94770c1b8c5366cf78260d2b11bedd4",
+  "results.md": "ed33a1fd64567a86d808dcc088d1d80bbf58be807f3565540998fa7cd414681b",
+  "stock/cord.json": "5d6be719617a8d65482273c999836d2c7ac5147507d96dafeb3b566fb0d01b51",
+  "stock/cord.md": "0c63910611078419a288ee86b940ab7b82c408009a8d32da34b9ebe48a2b06fa",
+  "stock/cord_reliability.png": "4401ac99a8fcd594c7a48ee497e5f9c0ee31a5a7e823d4f75786b566ee73e006",
+  "stock/cord_risk_coverage.png": "476ae3ef356d77b2d50d5ea4c0f839e5dc1703ab8b5d9d066f85aadf9e5f37c3",
+  "stock/gst.json": "5e1e3647e94f361ae8c67538013942471a31fe778278d3379ab6db453f20de91",
+  "stock/gst.md": "43b98d0a4fcc8d59f244493b3e66dec51593278e9ba3df50f5d0e29e14c2c720",
+  "stock/gst_conditions.png": "162b80f291cd953c430643d7efac8d567e886ad44190b44126d3b216a4bab0c6",
+  "stock/gst_reliability.png": "b17dc08289b29d50c210e384d000ecc16b55c0ef9948250a3e884f1207fd6d8f",
+  "stock/gst_risk_coverage.png": "5be58d56a2c84d23bec20accf2fa6a29eb5aa2ed1d1872b018c31e41c2fdc095",
+  "stock/policies/cord_agreement.json": "82ce02d7763362b753a120daf640e981e7031b161a634ebf240e545a66bba5e0",
+  "stock/policies/cord_ours.json": "b2a3fb9f32ccfd7840d21f7c9e70400200b76160b13d69560c2a30d5b2295951",
+  "stock/policies/cord_ours_no_crop.json": "cba916b9d9c8be7a967c3a070ff9f39fb2cfa327f4fb49e729467e01f6a235cc",
+  "stock/policies/cord_ours_without_agreement.json": "9027a966d98b0c924bad8024fb3066528d70002e918cc041596ac4b676e267e1",
+  "stock/policies/cord_ours_without_belief.json": "b20828826349d720308c7635695d3ec6da536dd41bf922ab667e56ccf7b6d12c",
+  "stock/policies/cord_ours_without_crop.json": "d0c9e4d4caade73e8a1870b853f101fda8c5899afdf9e98cfeb0dd6835b91b81",
+  "stock/policies/cord_ours_without_evidence.json": "5f145f5c0d6c72c2c42a33970260509f71ddc5707f1b94e34d3b95eddfb80a56",
+  "stock/policies/cord_ours_without_proof.json": "3b70f747c23a5571b6e12391477a9d2b10f4a0c956b3635b36810916daf4832e",
+  "stock/policies/cord_ours_without_quality.json": "08a060a1535aecf742255ecb42cd3c5996d28f2b14ba1e2dcbc884e44cc8b992",
+  "stock/policies/cord_ours_without_rules.json": "0972cb037e7efd8d904ab2b2b6447f2191c7800269c1dbe842192978f9577b38",
+  "stock/policies/cord_rules.json": "b052df9520e310076bf750f4ffca7161798141fddf2bf5b3c7c63b70020a8947",
+  "stock/policies/cord_token.json": "05f556b1acfcd7cb0cda74591319b73fd65ee2872389177ecea991ad5417c358",
+  "stock/policies/cord_token_rules.json": "840bebf5820ab397556e1ea4dd44c2f11c9f7d807040080625df418a98e345fd",
+  "stock/policies/cord_token_rules_min.json": "6457102fb5d5d53e7bc437d76d61db1545e76757f5742587e164ddf7b2121858",
+  "stock/policies/gst_agreement.json": "a3f34290e1f11769518b1a42264933bff5ffbdb9bff45fc9c394a1de9b7a254b",
+  "stock/policies/gst_ours.json": "32fd1db8ee7d4fa9c01d199e0e331223b5a629eef1f14b198fac64b1ebba27fe",
+  "stock/policies/gst_ours_gate.json": "c5577fd9c20a9a56bb86ea5661ce4422f04a37d5cc37ff770958824a43b5cd0c",
+  "stock/policies/gst_ours_no_crop.json": "16569f1894c493f0ce69f1f0a379fc468ef92a71cc5e6a5ffe0e9d54f702d636",
+  "stock/policies/gst_ours_without_agreement.json": "dfbf9c7ff9beb54435e96b44e67697177dab1ce10c5f96367ba276581e2d28ee",
+  "stock/policies/gst_ours_without_belief.json": "bec64ecf850c099a1457331dc0476d77583b8a00fa518b0823346caa440b87ab",
+  "stock/policies/gst_ours_without_crop.json": "37dd6b1525993ad285782af54ff6b5fab3f6318eaf249f9f9d32e19027acbaad",
+  "stock/policies/gst_ours_without_evidence.json": "46f47f96182cc15f3b46d01b301a43ee3be5ea7f193d8c604d6c39cbd978e385",
+  "stock/policies/gst_ours_without_proof.json": "87b872c089467cf7245efea06cd51430e873efee6b2207ff2f24356f78262085",
+  "stock/policies/gst_ours_without_quality.json": "0da70e07206e7b52f5644aef5a7357b9e4323b7367cd6a6b42287f50bd383508",
+  "stock/policies/gst_ours_without_rules.json": "473bd9bc4137f3c0eb4afb61f0151f4eb94da48b2db243f4a8545bd8229e8219",
+  "stock/policies/gst_rules.json": "055796b51223ec1e552593f5feeabef3df904cb3ec01e9e07df5d9ea816460d5",
+  "stock/policies/gst_token.json": "6d2e102388edcc220063abf54abc9bdd6af972a9cd7f4d554b7c14faf6e76b17",
+  "stock/policies/gst_token_rules.json": "51130b0c141ad8cff1de69fac167ab920c3a5d9347c905be93f838dcbc88a97c",
+  "stock/policies/gst_token_rules_min.json": "3360084e2578541d14e8682a4eb2b7343d36766a5d7b90e790adf926f3593cd6"
+ }
+}
