@@ -1,0 +1,649 @@
+{
+  "doc_id": "g2e7ec3b6e67",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "HIMDEEP BALAJI FOODS",
+      "status": "accept",
+      "trust": 0.9995,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 6.0311,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4314,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 6.502,
+        "lp_mean": -0.0007,
+        "lp_min": -0.0024,
+        "n_tokens": 9.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        711,
+        174,
+        1256,
+        260
+      ],
+      "read_a": "HIMDEEP BALAJI FOODS",
+      "read_b": "HIMDEEP BALAJI FOODS",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "27SLJXG3826N1ZS",
+      "status": "accept",
+      "trust": 0.9998,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 5.0483,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.549,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 5.3179,
+        "lp_mean": -0.002,
+        "lp_min": -0.0064,
+        "n_tokens": 11.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        412,
+        237,
+        582,
+        301
+      ],
+      "read_a": "27SLJXG3826N1ZS",
+      "read_b": "27SLJXG3826N1ZS",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "20EFZXQ5668S2ZZ (buyer)"
+      ],
+      "rules": {
+        "gstins_differ": "pass",
+        "supplier_gstin:checksum": "pass",
+        "supplier_gstin:format": "pass",
+        "supplier_gstin:holder_type": "not_applicable",
+        "supplier_gstin:state": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "20EZFXQ5668S2ZZ",
+      "status": "accept",
+      "trust": 0.9787,
+      "reasons": [
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.28,
+        "belief": -0.1994,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.5333,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 0.0391,
+        "lp_mean": -0.0908,
+        "lp_min": -0.7978,
+        "n_tokens": 9.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        390,
+        483,
+        582,
+        551
+      ],
+      "read_a": "20EZFXQ5668S2ZZ",
+      "read_b": "20EFZXQ5668S2ZZ",
+      "read_crop": null,
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "20EFZXQ5668S2ZZ (buyer)",
+        "27SLJXG3826N1ZS (supplier)"
+      ],
+      "rules": {
+        "buyer_gstin:checksum": "pass",
+        "buyer_gstin:format": "pass",
+        "buyer_gstin:holder_type": "not_applicable",
+        "buyer_gstin:state": "pass",
+        "gstins_differ": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "1421",
+      "status": "accept",
+      "trust": 0.9996,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 7.8238,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4667,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 8.0948,
+        "lp_mean": -0.0002,
+        "lp_min": -0.0004,
+        "n_tokens": 2.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        1405,
+        530,
+        1484,
+        579
+      ],
+      "read_a": "1421",
+      "read_b": "1421",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "27SLJXG3826N1ZS (gstin)",
+        "SLJXG3826N (another number)",
+        "20EFZXQ5668S2ZZ (gstin)",
+        "16.02.2026 (invoice date)",
+        "T2102 (another number)"
+      ],
+      "rules": {
+        "invoice_no_format": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "16.02.2026",
+      "status": "accept",
+      "trust": 0.9996,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 20.7233,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.502,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 10.9942,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 6.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        1423,
+        562,
+        1533,
+        620
+      ],
+      "read_a": "16.02.2026",
+      "read_b": "16.02.2026",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "01.02.2026 (date)",
+        "03.03.2026 (another date)"
+      ],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 7.2641,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.3098,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 7.2695,
+        "lp_mean": -0.0007,
+        "lp_min": -0.0007,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "place_consistent": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "49,765.05",
+      "status": "review",
+      "trust": 0.2827,
+      "reasons": [
+        "The item lines add up to 49,565.05, not the taxable value of 49,765.05. Tax, a discount or a charge may explain it.",
+        "Taxable value plus tax is 57,808.83, but the total shown is 57,609.00.",
+        "On a closer look, Patram could not read it.",
+        "Two readings disagree: '49,765.05' and '49,565.05'.",
+        "This value is printed next to another label (sgst)."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.3,
+        "belief": 1.0545,
+        "both": 1.0,
+        "check_fail": 0.5,
+        "check_pass": 0.0,
+        "clarity": 0.5175,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 1.0586,
+        "lp_mean": -0.0598,
+        "lp_min": -0.2989,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.5,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        1327,
+        1261,
+        1414,
+        1290
+      ],
+      "read_a": "49,765.05",
+      "read_b": "49,565.05",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "49,565.05 (taxable)"
+      ],
+      "rules": {
+        "lines_sum": "not_applicable",
+        "parts_sum": "fail",
+        "taxable_value:format": "pass",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "200.00",
+      "status": "review",
+      "trust": 0.4683,
+      "reasons": [
+        "The bill shows both IGST and CGST/SGST.",
+        "Taxable value plus tax is 57,808.83, but the total shown is 57,609.00.",
+        "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
+        "On the page, this value sits next to another label.",
+        "Patram was unsure about at least one character."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 0.7406,
+        "both": 0.3,
+        "check_fail": 0.5,
+        "check_pass": 0.0,
+        "clarity": 0.5614,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.3,
+        "lp_margin": 0.8489,
+        "lp_mean": -0.13,
+        "lp_min": -0.3899,
+        "n_tokens": 3.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.5,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        1358,
+        1225,
+        1421,
+        1250
+      ],
+      "read_a": "200.00",
+      "read_b": "200.00",
+      "read_crop": "200.00",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst:format": "pass",
+        "cgst_equals_sgst": "unavailable",
+        "parts_sum": "fail",
+        "tax_type": "fail",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read.",
+        "But another reading shows '49,765.05' next to this label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 0.2922,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.3098,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.293,
+        "lp_mean": -0.5577,
+        "lp_min": -0.5577,
+        "n_tokens": 1.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": "49,765.05",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "49,765.05 (sgst)"
+      ],
+      "rules": {
+        "cgst_equals_sgst": "unavailable",
+        "sgst:format": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "7,843.78",
+      "status": "review",
+      "trust": 0.6251,
+      "reasons": [
+        "The bill shows both IGST and CGST/SGST.",
+        "Taxable value plus tax is 57,808.83, but the total shown is 57,609.00.",
+        "This value is printed next to another label (round off)."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.3,
+        "belief": 6.9073,
+        "both": 0.0,
+        "check_fail": 0.5,
+        "check_pass": 0.0,
+        "clarity": 0.4353,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 8.232,
+        "lp_mean": -0.0002,
+        "lp_min": -0.001,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.5,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        1317,
+        1368,
+        1408,
+        1427
+      ],
+      "read_a": "7,843.78",
+      "read_b": "7,843.78",
+      "read_crop": "7,843.78",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "igst:format": "pass",
+        "parts_sum": "fail",
+        "tax_type": "fail",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "57,609.00",
+      "status": "review",
+      "trust": 0.957,
+      "reasons": [
+        "Taxable value plus tax is 57,808.83, but the total shown is 57,609.00.",
+        "Two readings disagree: '57,609.00' and '0.17'."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.6,
+        "belief": 20.7233,
+        "both": 0.0,
+        "check_fail": 0.0769,
+        "check_pass": 1.0,
+        "clarity": 0.5413,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 10.584,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0769,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        1248,
+        1443,
+        1394,
+        1511
+      ],
+      "read_a": "57,609.00",
+      "read_b": "0.17",
+      "read_crop": "57,609.00",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "0.17 (total)"
+      ],
+      "rules": {
+        "parts_sum": "fail",
+        "total:format": "pass",
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Indian Rupees Fifty Seven Thousand Six Hundred Nine Only",
+      "status": "accept",
+      "trust": 0.9757,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 7.8238,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.4235,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 8.2998,
+        "lp_mean": -0.0001,
+        "lp_min": -0.0004,
+        "n_tokens": 10.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        193,
+        1008,
+        872,
+        1060
+      ],
+      "read_a": "Indian Rupees Fifty Seven Thousand Six Hundred Nine Only",
+      "read_b": "Indian Rupees Fifty Seven Thousand Six Hundred Nine Only",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 7,
+  "tokens": 12478,
+  "seconds": 0.0,
+  "simulated": false,
+  "policy": "SIGNAL (gate 8, NO-ADOPT, certified)",
+  "meta": {
+    "condition": "skew",
+    "family": "letterhead_serif",
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, NO-ADOPT, certified)",
+    "policy_release": 2,
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "74.1",
+      "wrong": "0.7",
+      "proven_accepted": "59.7",
+      "proven_wrong": "0.0"
+    },
+    "policy_certified": true,
+    "policy_gate": 8,
+    "policy_mode": "SIGNAL",
+    "role": "fit",
+    "source": "patram_1_5_synthetic_dev",
+    "original_reads": {
+      "buyer_gstin": "20EFZXQ5668S2ZZ",
+      "place_of_supply": "Maharashtra",
+      "taxable_value": "49,565.05",
+      "sgst": "49,765.05"
+    },
+    "display_name": "HIMDEEP BALAJI FOODS - 1421"
+  }
+}

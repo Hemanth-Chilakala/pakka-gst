@@ -1,0 +1,642 @@
+{
+  "doc_id": "gdfa125b968b",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Rudragiri Bros Printers",
+      "status": "accept",
+      "trust": 0.9996,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 6.2136,
+        "both": 0.6,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.3412,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 6.3208,
+        "lp_mean": -0.0005,
+        "lp_min": -0.002,
+        "n_tokens": 7.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        264,
+        79,
+        499,
+        113
+      ],
+      "read_a": "Rudragiri Bros Printers",
+      "read_b": "Rudragiri Bros Printers",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "36HGQXC2316C1Z8",
+      "status": "review",
+      "trust": 0.7996,
+      "reasons": [
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "A closer look gave '16HGQXC2311C1Z8' instead of '36HGQXC2316C1Z8'.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 2.0,
+        "agree": 0.28,
+        "belief": 1.0284,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 1.6816,
+        "lp_mean": -0.094,
+        "lp_min": -0.3057,
+        "n_tokens": 10.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "36HGQXC2316C1Z8",
+      "read_b": "36HGQXC2361C1Z8",
+      "read_crop": "16HGQXC2311C1Z8",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "36HGQXC2361C1Z8 (supplier)",
+        "36GBSXM5913CIZY (supplier)",
+        "36GBSXMS91SC1ZY (buyer)"
+      ],
+      "rules": {
+        "gstins_differ": "pass",
+        "supplier_gstin:checksum": "pass",
+        "supplier_gstin:format": "pass",
+        "supplier_gstin:holder_type": "not_applicable",
+        "supplier_gstin:state": "pass",
+        "tax_type": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "36GBSXM5915C1ZY",
+      "status": "review",
+      "trust": 0.0023,
+      "reasons": [
+        "The buyer's GSTIN fails its check digit: a character was misread, or the bill is printed wrong.",
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "A closer look gave '36GBSXM5913C1ZY' instead of '36GBSXM5915C1ZY'.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 2.0,
+        "agree": 0.26,
+        "belief": 0.5272,
+        "both": 0.0,
+        "check_fail": 1.0,
+        "check_pass": 0.0,
+        "clarity": 0.2235,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.26,
+        "lp_margin": 0.7046,
+        "lp_mean": -0.1345,
+        "lp_min": -0.4639,
+        "n_tokens": 9.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 1.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        110,
+        274,
+        198,
+        298
+      ],
+      "read_a": "36GBSXM5915C1ZY",
+      "read_b": "36GBSXMS91SC1ZY",
+      "read_crop": "36GBSXM5913C1ZY",
+      "status_before_crop": "review",
+      "suggestion": "36GBSXM5913C1ZY",
+      "competing": [
+        "36GBSXMS91SC1ZY (buyer)",
+        "36HGQXC2361C1Z8 (supplier)"
+      ],
+      "rules": {
+        "buyer_gstin:checksum": "fail",
+        "buyer_gstin:format": "pass",
+        "buyer_gstin:holder_type": "not_applicable",
+        "buyer_gstin:state": "pass",
+        "gstins_differ": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "GST/25-26/4127",
+      "status": "accept",
+      "trust": 0.9793,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 5.7748,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.2314,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 6.2949,
+        "lp_mean": -0.0007,
+        "lp_min": -0.0031,
+        "n_tokens": 8.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        572,
+        193,
+        650,
+        220
+      ],
+      "read_a": "GST/25-26/4127",
+      "read_b": "GST/25-26/4127",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "36HGQXC2361C1Z8 (gstin)",
+        "HGQXC2361C (another number)",
+        "36GBSXMS91SC1ZY (gstin)",
+        "8-Sep-25 (invoice date)",
+        "PO/8001 (another number)"
+      ],
+      "rules": {
+        "invoice_no_format": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "8-Sep-25",
+      "status": "accept",
+      "trust": 0.9994,
+      "reasons": [
+        "Two different readings agree."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 6.5706,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.2235,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 6.6806,
+        "lp_mean": -0.0008,
+        "lp_min": -0.0014,
+        "n_tokens": 4.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        594,
+        210,
+        634,
+        232
+      ],
+      "read_a": "8-Sep-25",
+      "read_b": "8-Sep-25",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "25-26/4127 (invoice no)",
+        "20-Aug-25 (another date)",
+        "15-Sep-25 (another date)"
+      ],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "Telangana",
+      "status": "accept",
+      "trust": 0.9995,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 7.8238,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1931,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 8.2773,
+        "lp_mean": -0.0002,
+        "lp_min": -0.0004,
+        "n_tokens": 3.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        138,
+        320,
+        191,
+        343
+      ],
+      "read_a": "Telangana",
+      "read_b": "Telangana",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "place_consistent": "not_applicable",
+        "tax_type": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "56,751.98",
+      "status": "review",
+      "trust": 0.9231,
+      "reasons": [
+        "The item lines add up to 58,564.98, not the taxable value of 56,751.98. Tax, a discount or a charge may explain it.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 3.1345,
+        "both": 0.0,
+        "check_fail": 0.125,
+        "check_pass": 1.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 3.3721,
+        "lp_mean": -0.011,
+        "lp_min": -0.0426,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.125,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "56,751.98",
+      "read_b": "56,751.98",
+      "read_crop": "56,751.98",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "lines_sum": "not_applicable",
+        "parts_sum": "pass",
+        "taxable_value:format": "pass",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": "4,266.98",
+      "status": "review",
+      "trust": 0.9305,
+      "reasons": [
+        "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 1.5544,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.098,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.2143,
+        "lp_margin": 1.5698,
+        "lp_mean": -0.0393,
+        "lp_min": -0.1917,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        629,
+        599,
+        664,
+        618
+      ],
+      "read_a": "4,266.98",
+      "read_b": "4,266.98",
+      "read_crop": "4,266.98",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "4266.31 (cgst)"
+      ],
+      "rules": {
+        "cgst:format": "pass",
+        "cgst_equals_sgst": "pass",
+        "parts_sum": "pass",
+        "tax_type": "pass",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": "4,266.98",
+      "status": "review",
+      "trust": 0.8912,
+      "reasons": [
+        "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
+        "A closer look gave '1,366.98' instead of '4,266.98'.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": 9.2103,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 9.3594,
+        "lp_mean": -0.0001,
+        "lp_min": -0.0001,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "4,266.98",
+      "read_b": "4,266.98",
+      "read_crop": "1,366.98",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "136.95 (sgst)"
+      ],
+      "rules": {
+        "cgst_equals_sgst": "pass",
+        "parts_sum": "pass",
+        "sgst:format": "pass",
+        "tax_type": "pass",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 8.1116,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 8.209,
+        "lp_mean": -0.0003,
+        "lp_min": -0.0003,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "igst:format": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "65,286.00",
+      "status": "accept",
+      "trust": 0.9993,
+      "reasons": [
+        "Two different readings agree.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 5.113,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.1843,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 5.6129,
+        "lp_mean": -0.0017,
+        "lp_min": -0.006,
+        "n_tokens": 5.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "65,286.00",
+      "read_b": "65,286.00",
+      "read_crop": "65,286.00",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "parts_sum": "pass",
+        "total:format": "pass",
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Indian Rupees Sixty Five Thousand Two Hundred Eighty Six Only",
+      "status": "accept",
+      "trust": 0.9987,
+      "reasons": [
+        "Two different readings agree.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 6.5706,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.1804,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.2308,
+        "lp_margin": 7.7207,
+        "lp_mean": -0.0003,
+        "lp_min": -0.0014,
+        "n_tokens": 13.0,
+        "proven": 1.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        619,
+        677,
+        670,
+        700
+      ],
+      "read_a": "Indian Rupees Sixty Five Thousand Two Hundred Eighty Six Only",
+      "read_b": "Indian Rupees Sixty Five Thousand Two Hundred Eighty Six Only",
+      "read_crop": "Indian Rupees Sixty Five Thousand Two Hundred Eighty Six Only",
+      "status_before_crop": "accept",
+      "suggestion": null,
+      "competing": [
+        "Ammunt Chargrahle (n won) Indian Rapees Sity Five Thouand Two Hundrod Eighty Sis Only (no label)",
+        "Ammenuist Chargeable (im wots) । Indian Rupees Sixty Five Thousand Tw (no label)"
+      ],
+      "rules": {
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 9,
+  "tokens": 11252,
+  "seconds": 0.0,
+  "simulated": false,
+  "policy": "SIGNAL (gate 8, NO-ADOPT, certified)",
+  "meta": {
+    "condition": "phone",
+    "family": "letterhead_serif",
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, NO-ADOPT, certified)",
+    "policy_release": 2,
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "74.1",
+      "wrong": "0.7",
+      "proven_accepted": "59.7",
+      "proven_wrong": "0.0"
+    },
+    "policy_certified": true,
+    "policy_gate": 8,
+    "policy_mode": "SIGNAL",
+    "role": "fit",
+    "source": "patram_1_5_synthetic_dev",
+    "original_reads": {
+      "supplier_gstin": "36HGQXZC236CIZ8",
+      "buyer_gstin": "36GBSXMS91SCIZY",
+      "cgst": "4,366.98",
+      "sgst": "4,366.98",
+      "igst": "0.00"
+    },
+    "display_name": "Rudragiri Bros Printers - GST-25-26-4127"
+  }
+}

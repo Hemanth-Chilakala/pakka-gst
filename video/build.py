@@ -3,9 +3,11 @@
     python video/build.py            the video, with a red RESULT MISSING for every number that is not there yet
     python video/build.py --final    the same, but stops while a number is missing
     python video/build.py --only 3 7 some shots, for a quick look
+    python video/build.py --bills    which demo bills could be shown in which shot (the choice is in video/bills.json)
     python video/build.py --script   writes the spoken text into docs/VIDEO_SCRIPT.md
 
 Needs ffmpeg and Chrome or Edge. Everything else (packages, voice clips, frames, the video) goes to local/video/ in this project.
+While app/demo_v2 is not there, version 1's demo bills stand in and every shot with them is stamped as a draft.
 The app is recorded as it is now: after a change of its look, run the same command again."""
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = Path(os.environ.get("PAKKA_VIDEO_OUT", ROOT / "local" / "video"))
 MISSING = "RESULT MISSING"
-LEAD, TAIL, LIMIT, LUFS = .3, .5, 180.0, -16.0
+LEAD, TAIL, LIMIT, LUFS = .3, .5, 165.0, -16.0
 
 
 def own_python() -> None:
@@ -51,14 +53,29 @@ def empty(d: dict, before: str = "") -> list[str]:
     return [x for k, v in d.items() if not k.startswith("_") for x in (empty(v, f"{before}{k}.") if isinstance(v, dict) else [before + k] if v is None else [])]
 
 
+def side(d: dict, above: str, below: str) -> str | None:
+    """'Clearly' only if the whole 95% interval is on one side of zero."""
+    return None if d["low"] is None or d["high"] is None else above if d["low"] > 0 else below if d["high"] < 0 else "unclear"
+
+
 def outcome(r: dict) -> str | None:
-    lo, hi = r["difference"]["low"], r["difference"]["high"]
-    return None if lo is None or hi is None else "ahead" if lo > 0 else "behind" if hi < 0 else "unclear"
+    return side(r["difference"], "ahead", "behind")
+
+
+def wrong(r: dict) -> str | None:
+    return side(r["wrong_difference"], "higher", "lower")
+
+
+def target(r: dict) -> str | None:
+    return None if r["target_met"] is None else "met" if r["target_met"] else "missed"
 
 
 def certificate(r: dict) -> str | None:
     c = r["certificate"]
     return None if None in (c["passed"], c["strict_passed"]) else "none" if not c["passed"] else "both" if c["strict_passed"] else "one"
+
+
+CHOICES = {"outcome": outcome, "wrong": wrong, "target": target, "certificate": certificate, "stopped": lambda r: r["stopped"]}
 
 
 def written(shots: list[dict], r: dict) -> list[dict]:
@@ -72,14 +89,15 @@ def written(shots: list[dict], r: dict) -> list[dict]:
 
     out = []
     for shot in shots:
-        lines = []
+        lines, silent = [], []                                     # silent: on the slide, not said
         for x in shot["lines"]:
-            hold = x.get("hold")
-            if "choose" in x:
-                pick = {"outcome": outcome, "certificate": certificate}[x["choose"]](r)
+            to = silent if x.get("silent") else lines
+            hold, about = x.get("hold"), x.get("choose")
+            if about:
+                pick = CHOICES[about](r)
                 x = x[pick] if pick else {"text": MISSING, "say": "Result missing."}
-            lines.append({"text": fill(x["text"], MISSING), "say": fill(x.get("say", x["text"]), "result missing")} | ({"hold": hold} if hold else {}))
-        out.append(shot | {"lines": lines})
+            to.append({"text": fill(x["text"], MISSING), "say": fill(x.get("say", x["text"]), "result missing")} | ({"hold": hold} if hold else {}) | ({"about": about, "short": x.get("short")} if about else {}))
+        out.append(shot | {"lines": lines, "silent": silent})
     return out
 
 
@@ -105,30 +123,38 @@ def captions(lines: list[dict], spans: list[list[float]], heard: list | None) ->
 
 
 # ---- one shot -----------------------------------------------------------------------------------------------------------------------
-def demo(bill: str) -> tuple[dict, dict]:
-    folder = ROOT / "app" / "demo"
-    entry = next(b for b in json.loads((folder / "index.json").read_text(encoding="utf-8"))["bills"] if b["doc_id"] == bill)
-    return entry | {"image": (folder / entry["image"]).as_uri()}, json.loads((folder / entry["result"]).read_text(encoding="utf-8"))
-
-
 def slide_data(r: dict, script: list[dict]) -> dict:
-    from shots import FAILS, PASSES, STOPPED
+    import bills
 
-    fields = lambda res: {f["name"]: f for f in res["fields"]}
-    bills = []
-    for b in (PASSES, STOPPED, "ga2f632db1a4"):
-        entry, res = demo(b)
-        bills.append(entry | {"boxes": {k: f["box"] for k, f in fields(res).items() if f["box"]}})
-    s, (page, f) = fields(demo(STOPPED)[1]), demo(FAILS)
-    if not s["sgst"]["signals"]["evidence"] == s["sgst"]["signals"]["both"] == 1:
-        raise SystemExit("the slide 'how' says that both OCR engines see the state tax; they do not")
-    last = {x["id"]: x["lines"] for x in script}[7]
+    c, now = bills.chosen(), 2 if bills.ready() else 1
+
+    def crop(release: int, x: dict) -> dict:
+        if x.get("image"):
+            return {"image": (ROOT / x["image"]).as_uri()} | {k: x[k] for k in ("width", "box", "accepted_box", "view", "note")}
+        b = bills.index(release)[x["bill"]]
+        return {"image": (bills.folder(release) / b["image"]).as_uri(), "width": b["width"], "box": bills.key()[x["bill"]][x["field"]]["box"], "note": "A synthetic development bill, not from the test"}
+
+    f = bills.result(now, c["stopped"]["bill"])["by"][c["stopped"]["field"]]
+    one = json.loads((ROOT / "results" / "gst.json").read_text(encoding="utf-8"))["stats"]["ours"]
     figure = ROOT / r["figure"] if r["figure"] else None
     names = json.loads((HERE / "voice.json").read_text(encoding="utf-8"))
     own = all((HERE / "voice" / f"shot{x['id']}.wav").exists() for x in script)
-    return {"results": r, "bills": bills, "stopped": s, "fails": fields(f)["invoice_no"] | {"image": page["image"], "width": page["width"]},
-            "outcome": last[4]["text"] if outcome(r) else None, "certificate": last[5]["text"] if certificate(r) else None,
+    return {"results": r, "demo": r["demo"], "crops": {"trained": crop(1, c["trained"]), "fails": crop(now, c["fails"])},
+            "stopped": f | {"why": f["reasons"][bills.reason(f)], "seen": f["signals"]["evidence"] == f["signals"]["both"] == 1},
+            "version1": {"wrong": int(one["wrong_rate"]["num"]), "accepted": int(one["wrong_rate"]["den"]), "strict": int(one["strict_rate"]["num"])},
+            "short": {x["about"]: x["short"] for s in script for x in s["lines"] + s["silent"] if x.get("about")},
             "figure": figure.as_uri() if figure and figure.exists() else None, "voice": "" if own else names["credit"]}
+
+
+def stamp(shot: int, r: dict, trial: bool, ready: bool) -> str | None:
+    """What of this shot is not final, written on the picture."""
+    if shot == 7:
+        return "DRAFT: TRIAL NUMBERS, NOT RESULTS" if trial else f"DRAFT: {MISSING}" if empty({k: v for k, v in r.items() if k not in ("demo", "repository_url")}) else None
+    if shot == 9:
+        return None if r["repository_url"] else "DRAFT: LINK MISSING"
+    if ready or shot == 6:
+        return None
+    return "DRAFT: STAND-IN VALUE" if shot == 4 else "DRAFT: BILLS OF VERSION 1"
 
 
 def wait_for(url: str, server: subprocess.Popen) -> bytes:
@@ -139,12 +165,13 @@ def wait_for(url: str, server: subprocess.Popen) -> bytes:
             return urllib.request.urlopen(url, timeout=5).read()
         except OSError:
             time.sleep(.25)
-    raise SystemExit("the app did not start: python -m app --demo")
+    raise SystemExit("the app did not start: python -m app --version 2 --demo")
 
 
-def one_shot(shot: dict, r: dict, script: list[dict], stamp: str | None) -> None:
+def one_shot(shot: dict, r: dict, script: list[dict], mark: str | None) -> None:
     from playwright.sync_api import sync_playwright
 
+    import bills
     import shots
     import voice
     from stage import DPR, VIEW, Stage
@@ -155,13 +182,14 @@ def one_shot(shot: dict, r: dict, script: list[dict], stamp: str | None) -> None
     folder = OUT / "frames" / f"shot{n}"
     shutil.rmtree(folder, ignore_errors=True)
     s = Stage([a + LEAD for a, _ in spans], length, folder)
+    s.figure = shot.get("figure", False)
     with socket.socket() as k:
         k.bind(("127.0.0.1", 0))
         port = k.getsockname()[1]
     data, url = slide_data(r, script), f"http://127.0.0.1:{port}"
-    server = subprocess.Popen([sys.executable, "-B", "-m", "app", "--demo", "--port", str(port)], cwd=ROOT, stdout=subprocess.DEVNULL)
+    server = subprocess.Popen([sys.executable, "-B", "-m", "app", "--version", "2", "--demo", "--demo-dir", str(bills.folder(2 if bills.ready() else 1)), "--port", str(port)], cwd=ROOT, stdout=subprocess.DEVNULL)
     try:
-        shots.check(json.loads(wait_for(url + "/api/state", server)))
+        bills.check(bills.chosen(), json.loads(wait_for(url + "/api/state", server)))
         with sync_playwright() as p:
             for channel in ("chrome", "msedge", None):
                 try:
@@ -191,7 +219,7 @@ def one_shot(shot: dict, r: dict, script: list[dict], stamp: str | None) -> None
         server.kill()
     if s.t > length:
         s.late.append(f"the last action ends {s.t - length:.1f} s after the shot")
-    s.render(OUT / "shots" / f"shot{n}.mp4", captions(shot["lines"], spans, heard), stamp)
+    s.render(OUT / "shots" / f"shot{n}.mp4", captions(shot["lines"], spans, heard), mark)
     for x in s.late:
         print(f"shot {n}: {x}", flush=True)
 
@@ -240,10 +268,8 @@ def write_script(shots: list[dict]) -> None:
     """The table in docs/VIDEO_SCRIPT.md, so that a person can read it aloud."""
     path = ROOT / "docs" / "VIDEO_SCRIPT.md"
     rows = ["| Shot | On screen | Spoken |", "|---|---|---|"]
-    names = {"ahead": "if ahead", "unclear": "if not clearly different", "behind": "if behind", "both": "if the test was passed with both counts", "one": "if passed, but not with the strict count", "none": "if not passed"}
     for s in shots:
-        said = [x["text"] if "text" in x else "<br>" + "<br>".join(f"*{names[k]}:* {v['text']}" for k, v in x.items() if k in names) for x in s["lines"]]
-        rows.append(f"| {s['id']}. {s['title']} | {s['screen']} | {' '.join(said).replace(' <br>', '<br>')} |")
+        rows.append(f"| {s['id']}. {s['title']} | {s['screen']} | {' '.join(x['text'] for x in s['lines'])} |")
     text = path.read_text(encoding="utf-8")
     a, b = "<!-- script: made by python video/build.py --script -->", "<!-- end of script -->"
     head, rest = text.split(a)
@@ -255,26 +281,35 @@ def main() -> int:
     ap.add_argument("--final", action="store_true")
     ap.add_argument("--join", action="store_true", help="only join the shots made last time (the voice must be the same)")
     ap.add_argument("--script", action="store_true")
+    ap.add_argument("--bills", action="store_true")
     ap.add_argument("--only", nargs="+", type=int)
     ap.add_argument("--results", type=Path, default=HERE / "results.json", help="another file, to try the layout; the video is then marked as a trial")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--shot", type=int, help=argparse.SUPPRESS)
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
-    raw = json.loads((HERE / "script.json").read_text(encoding="utf-8"))["shots"]
-    if a.script:
-        write_script(raw)
+    if a.bills:
+        import bills
+        print(bills.candidates())
         return 0
+    raw = json.loads((HERE / "script.json").read_text(encoding="utf-8"))["shots"]
     r = json.loads(a.results.read_text(encoding="utf-8"))
     trial = a.results.resolve() != (HERE / "results.json").resolve()
-    gaps = empty(r) + ([f"figure ({r['figure']} is not there)"] if r["figure"] and not (ROOT / r["figure"]).exists() else [])
+    import bills
+
+    chosen_bills, ready = bills.chosen(), bills.ready()
+    gaps = ([] if ready else ["app/demo_v2 (make it with: python -m app.build_real_demo --version 2)"]) + empty(r) + ([f"figure ({r['figure']} is not there)"] if r["figure"] and not (ROOT / r["figure"]).exists() else [])
     if a.final and (gaps or trial or a.only):
         print("NOT MADE. --final needs the whole video, video/results.json and every number in it. Missing:\n  " + "\n  ".join(gaps or ["-"]))
         return 1
+    bills.check(chosen_bills)
+    r |= {"demo": bills.values(chosen_bills), "stopped": bills.kind(chosen_bills)}
     script = written(raw, r)
+    if a.script:
+        write_script(script)
+        return 0
     if a.shot:
-        stamp = "TRIAL NUMBERS, NOT RESULTS" if trial else f"DRAFT: {MISSING}" if gaps and a.shot == 7 else None
-        one_shot(next(s for s in script if s["id"] == a.shot), r, script, stamp)
+        one_shot(next(s for s in script if s["id"] == a.shot), r, script, stamp(a.shot, r, trial, ready))
         return 0
 
     import voice
@@ -308,9 +343,9 @@ def main() -> int:
     film = OUT / f"{name}.mp4"
     ffmpeg("-f", "concat", "-i", lists[0], "-f", "concat", "-i", lists[1], "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
            "-map_metadata", "-1", "-metadata", "title=Pakka", "-movflags", "+faststart", film)
-    print(f"{film}\nlength {int(t // 60)}:{t % 60:04.1f}, made in {time.time() - start:.0f} s. Voice by a person: shots {own or 'none'}. Missing numbers: {len(gaps)}")
+    print(f"{film}\nlength {int(t // 60)}:{t % 60:04.1f}, made in {time.time() - start:.0f} s. Voice by a person: shots {own or 'none'}. Still open: {len(gaps)}")
     if t > LIMIT:
-        print("TOO LONG: the limit is 3:00")
+        print("TOO LONG: the limit is 2:45")
         return 1
     return 0
 

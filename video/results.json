@@ -1,9 +1,44 @@
 {
- "_note": "Every number of the video. null = RESULT MISSING. Fill it with: python video/fill_results.py",
- "pakka": {"accepted_percent": null, "accepted": null, "wrong": null, "strict": null},
- "baseline": {"accepted_percent": null, "accepted": null, "wrong": null, "strict": null},
- "difference": {"points": null, "low": null, "high": null},
- "certificate": {"passed": null, "strict_passed": null},
- "figure": null,
- "repository_url": null
+ "_note": "Every number of the scored run that the video says. null = RESULT MISSING. Fill it with: python video/fill_results.py",
+ "pakka": {
+  "accepted_percent": 74.1,
+  "accepted": 2240,
+  "wrong": 15,
+  "strict": 63
+ },
+ "baseline": {
+  "accepted_percent": 70.4,
+  "accepted": 2130,
+  "wrong": 45,
+  "strict": 77
+ },
+ "difference": {
+  "points": 3.6376,
+  "low": 1.4881,
+  "high": 5.7209
+ },
+ "wrong_difference": {
+  "points": -1.443,
+  "low": -2.8714,
+  "high": -0.2654
+ },
+ "target_met": true,
+ "certificate": {
+  "passed": true,
+  "strict_passed": false
+ },
+ "figure": "docs/tradeoff.svg",
+ "repository_url": "https://github.com/Hemanth-Chilakala/pakka-gst",
+ "adapter": {
+  "accepted_percent": 79.1,
+  "accepted": 2391,
+  "wrong": 19,
+  "strict": 69
+ },
+ "careful": {
+  "accepted_percent": 59.7,
+  "accepted": 1804,
+  "wrong": 0,
+  "strict": 28
+ }
 }

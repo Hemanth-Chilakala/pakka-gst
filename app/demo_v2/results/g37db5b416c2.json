@@ -1,0 +1,651 @@
+{
+  "doc_id": "g37db5b416c2",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Rudrapushp Sons Trading Co.",
+      "status": "review",
+      "trust": 0.9035,
+      "reasons": [
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.6,
+        "belief": 1.9287,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.0784,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 2.2254,
+        "lp_mean": -0.0273,
+        "lp_min": -0.1357,
+        "n_tokens": 9.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        58,
+        79,
+        311,
+        125
+      ],
+      "read_a": "Rudrapushp Sons Trading Co.",
+      "read_b": "Rudrapushp Sons Trading Co",
+      "read_crop": "Rudrapushp Sons Trading Co.",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "24PFAKXJ4153M1Z7",
+      "status": "review",
+      "trust": 0.0075,
+      "reasons": [
+        "The supplier's GSTIN does not have the 15-character GSTIN pattern.",
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "On a closer look, Patram could not read it.",
+        "A second reading of the page did not find this value.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.1875,
+        "belief": -1.7403,
+        "both": 0.0,
+        "check_fail": 1.0,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 0.0188,
+        "lp_mean": -0.6167,
+        "lp_min": -1.902,
+        "n_tokens": 12.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 1.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "24PFAKXJ4153M1Z7",
+      "read_b": "24F7AKK5415M912Y",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "21ATExe9267R12D (supplier)",
+        "24F7AKK5415M912Y (no label)",
+        "21ATEXK9267M12D (no label)"
+      ],
+      "rules": {
+        "gstins_differ": "pass",
+        "supplier_gstin:checksum": "not_applicable",
+        "supplier_gstin:format": "fail",
+        "supplier_gstin:state": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": "21JATEXV9267R1ZD",
+      "status": "review",
+      "trust": 0.0013,
+      "reasons": [
+        "The buyer's GSTIN does not have the 15-character GSTIN pattern.",
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "A closer look gave '21ATEXV9267R1ZD' instead of '21JATEXV9267R1ZD'.",
+        "A second reading of the page did not find this value.",
+        "We could not find this value on the page.",
+        "Patram was unsure about at least one character.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 0.2323,
+        "belief": 0.0495,
+        "both": 0.0,
+        "check_fail": 1.0,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 1.0,
+        "crop_same": 0.0,
+        "evidence": 0.271,
+        "lp_margin": 1.1777,
+        "lp_mean": -0.2065,
+        "lp_min": -0.6687,
+        "n_tokens": 11.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 1.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        62,
+        366,
+        316,
+        403
+      ],
+      "read_a": "21JATEXV9267R1ZD",
+      "read_b": "21ATEXK9267M12D",
+      "read_crop": "21ATEXV9267R1ZD",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "24F7AKK5415M912Y (no label)",
+        "21ATEXK9267M12D (no label)"
+      ],
+      "rules": {
+        "buyer_gstin:checksum": "not_applicable",
+        "buyer_gstin:format": "fail",
+        "buyer_gstin:state": "pass",
+        "gstins_differ": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": "TI/8934/26-27",
+      "status": "review",
+      "trust": 0.8755,
+      "reasons": [
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "A second reading of the page did not find this value.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 1.0751,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 1.834,
+        "lp_mean": -0.0389,
+        "lp_min": -0.2936,
+        "n_tokens": 8.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "TI/8934/26-27",
+      "read_b": null,
+      "read_crop": "TI/8934/26-27",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "11-06-2026 (date)",
+        "15 (date)",
+        "28-05-2026 (date)",
+        "65932608085217 (another number)",
+        "KUMB0524906 (another number)"
+      ],
+      "rules": {
+        "invoice_no_format": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "11-06-2026",
+      "status": "review",
+      "trust": 0.7299,
+      "reasons": [
+        "The OCR finds the other values of this page, but not this one at a place where it could belong to this field.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": 1.0471,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 1.0759,
+        "lp_mean": -0.0987,
+        "lp_min": -0.3008,
+        "n_tokens": 6.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "11-06-2026",
+      "read_b": "11-06-2026",
+      "read_crop": "11-06-2026",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "28-05-2026 (date)"
+      ],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "21 - ओडिशा",
+      "status": "review",
+      "trust": 0.913,
+      "reasons": [
+        "Nothing on the page calls this the place of supply. A state in an address, or where the goods go, is not one.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "On a closer look, Patram could not read it.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.6,
+        "belief": 2.3649,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 3.4277,
+        "lp_mean": -0.0202,
+        "lp_min": -0.0898,
+        "n_tokens": 9.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        59,
+        393,
+        239,
+        422
+      ],
+      "read_a": "21 - ओडिशा",
+      "read_b": "टीप : Odisha, Code : 21",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "place_consistent": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "49,852.12",
+      "status": "review",
+      "trust": 0.2393,
+      "reasons": [
+        "No single tax rate gives this tax, and no printed rate was read that explains it.",
+        "Taxable value plus tax is 59,100.41, but the total shown is 58,900.00.",
+        "Neither a second reading nor the OCR shows this value on the page.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "A second reading of the page did not find this value.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 2.6241,
+        "both": 0.0,
+        "check_fail": 0.4444,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 2.7568,
+        "lp_mean": -0.0224,
+        "lp_min": -0.07,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.4444,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": "49,852.12",
+      "read_b": null,
+      "read_crop": "49,852.12",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "lines_sum": "unavailable",
+        "parts_sum": "fail",
+        "taxable_value:format": "pass",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 8.1116,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 8.6504,
+        "lp_mean": -0.0003,
+        "lp_min": -0.0003,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst:format": "unavailable",
+        "cgst_equals_sgst": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 9.2103,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 9.582,
+        "lp_mean": -0.0001,
+        "lp_min": -0.0001,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst_equals_sgst": "not_applicable",
+        "sgst:format": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "9,248.29",
+      "status": "review",
+      "trust": 0.2834,
+      "reasons": [
+        "No single tax rate gives this tax, and no printed rate was read that explains it.",
+        "Taxable value plus tax is 59,100.41, but the total shown is 58,900.00.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "On a closer look, Patram could not read it.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.6,
+        "belief": 4.4085,
+        "both": 0.0,
+        "check_fail": 0.4444,
+        "check_pass": 0.0,
+        "clarity": 0.0588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.6,
+        "lp_margin": 4.7266,
+        "lp_mean": -0.0031,
+        "lp_min": -0.0121,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.4444,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        1141,
+        1160,
+        1209,
+        1190
+      ],
+      "read_a": "9,248.29",
+      "read_b": "9,248.29",
+      "read_crop": null,
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "igst:format": "pass",
+        "parts_sum": "fail",
+        "tax_type": "unavailable",
+        "taxable_x_rate": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "58,900.00",
+      "status": "review",
+      "trust": 0.7636,
+      "reasons": [
+        "Taxable value plus tax is 59,100.41, but the total shown is 58,900.00.",
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "Two values stand at this label: '58,900.00' and '1'.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 1.0,
+        "agree": 1.0,
+        "belief": 6.3763,
+        "both": 0.0,
+        "check_fail": 0.1111,
+        "check_pass": 1.0,
+        "clarity": 0.0784,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 1.0,
+        "evidence": 1.0,
+        "lp_margin": 6.9419,
+        "lp_mean": -0.0005,
+        "lp_min": -0.0017,
+        "n_tokens": 5.0,
+        "proven": 0.0,
+        "rivals": 1.0,
+        "rule_fail": 0.1111,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        1096,
+        1218,
+        1208,
+        1248
+      ],
+      "read_a": "58,900.00",
+      "read_b": "58,900.00",
+      "read_crop": "58,900.00",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [
+        "1 (total)",
+        "07136000 (total)",
+        "42 (total)",
+        "6,153.00 (total)"
+      ],
+      "rules": {
+        "parts_sum": "fail",
+        "total:format": "pass",
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": "Indian Rupees Fifty Eight Thousand Nine Hundred Only",
+      "status": "review",
+      "trust": 0.8984,
+      "reasons": [
+        "The page seems to show more than one bill, so it is not certain which one a value belongs to.",
+        "We could not find this value on the page.",
+        "The print is faint or blurred here."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 7.2641,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.0784,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.2308,
+        "lp_margin": 7.7705,
+        "lp_mean": -0.0003,
+        "lp_min": -0.0007,
+        "n_tokens": 9.0,
+        "proven": 0.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        1096,
+        1218,
+        1208,
+        1248
+      ],
+      "read_a": "Indian Rupees Fifty Eight Thousand Nine Hundred Only",
+      "read_b": "Indian Rupees Fifty Eight Thousand Nine Hundred Only",
+      "read_crop": "Indian Rupees Fifty Eight Thousand Nine Hundred Only",
+      "status_before_crop": "review",
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "words_equal_figures": "pass"
+      },
+      "error": null
+    }
+  ],
+  "flags": [
+    "several_documents"
+  ],
+  "calls": 12,
+  "tokens": 19665,
+  "seconds": 0.0,
+  "simulated": false,
+  "policy": "SIGNAL (gate 8, NO-ADOPT, certified)",
+  "meta": {
+    "condition": "combined",
+    "family": "tally_grid",
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, NO-ADOPT, certified)",
+    "policy_release": 2,
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "74.1",
+      "wrong": "0.7",
+      "proven_accepted": "59.7",
+      "proven_wrong": "0.0"
+    },
+    "policy_certified": true,
+    "policy_gate": 8,
+    "policy_mode": "SIGNAL",
+    "role": "fit",
+    "source": "patram_1_5_synthetic_dev",
+    "original_reads": {
+      "supplier_name": "Rudrapurushp Sons Trading Co.",
+      "supplier_gstin": "24AFAK5415M1Z7",
+      "buyer_gstin": "21AATEK9267R1ZD",
+      "invoice_no": "T1/89934/26-27",
+      "place_of_supply": "Gujarat, Code : 24",
+      "taxable_value": "48,702.12",
+      "cgst": "9,248.29",
+      "sgst": "0.41",
+      "igst": "1,275.92"
+    },
+    "display_name": "Rudrapushp Sons Trading Co. - TI-8934-26-27"
+  }
+}

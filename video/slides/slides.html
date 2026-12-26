@@ -20,102 +20,140 @@ h1 { font-size:46px; font-weight:700; line-height:1.2; } h2 { font-size:28px; }
 .pill { display:inline-block; border:1.5px solid; border-radius:99px; padding:5px 22px; font-weight:600; font-size:24px; }
 .accept { color:var(--ok); background:var(--okbg); border-color:var(--okb); } .review { color:var(--warn); background:var(--warnbg); border-color:var(--warnb); } .abstain { color:var(--ab); background:var(--abbg); border-color:var(--abb); }
 .missing { background:#B01818; color:#fff; font-weight:800; font-size:27px; padding:4px 14px; border-radius:6px; white-space:nowrap; font-family:var(--sans); }
-/* problem */
-#problem { padding:0; } .bill { position:absolute; box-shadow:0 6px 26px #0002; border:1px solid var(--border); background:#fff; } .bill img { display:block; width:100%; height:100%; }
-.bill i { position:absolute; border:2.5px solid var(--accent); background:#0F6B5E1c; border-radius:3px; } .bill i.all { border-color:#C26A0C; background:#F59E0B26; } .left { position:absolute; left:3%; top:4%; width:52%; height:22%; }
-.foot { position:absolute; right:26px; bottom:14px; font-size:19px; color:var(--muted); }
 /* title, end */
-#title, #end { text-align:center; padding-top:130px; } #title h1, #end h1 { font-size:104px; margin-top:16px; letter-spacing:-1px; }
+#title { text-align:center; padding-top:130px; } #end { text-align:center; padding-top:90px; } #title h1, #end h1 { font-size:104px; margin-top:16px; letter-spacing:-1px; }
 .deva { font-family:"Nirmala UI","Noto Sans Devanagari",sans-serif; font-weight:400; color:var(--accent); font-size:64px; }
+/* training */
+#training, #second_test, #how, #results, #failure { padding:40px 70px; }
+.print { width:520px; height:212px; background-repeat:no-repeat; border:1.5px solid var(--border); border-radius:10px; position:relative; }
+.print i { position:absolute; border:4px solid var(--accent); border-radius:6px; }
+.train { display:grid; grid-template-columns:520px 1fr; gap:22px 50px; margin-top:26px; align-items:center; }
+.row { display:grid; grid-template-columns:400px 1fr 60px; align-items:center; font-size:32px; padding:9px 0; border-bottom:1px solid var(--border); } .row:last-child { border:0; }
+.row .mono { font-size:52px; font-weight:700; white-space:nowrap; } .row .no, .no { color:var(--bad); } .row .yes { color:var(--ok); } .row b { font-size:46px; } u { text-decoration-thickness:5px; text-underline-offset:9px; }
+.gain { display:flex; align-items:center; gap:34px; margin-top:26px; padding:18px 36px; } .gain b { font-size:92px; line-height:1; white-space:nowrap; } .gain p { font-size:32px; }
+.warn { color:var(--warn); font-weight:700; }
+/* second test */
+.tests { display:grid; grid-template-columns:1fr 1fr; gap:44px; margin-top:40px; } .tests .panel { padding:34px 40px; height:540px; border-top:8px solid var(--abb); } .tests .panel.new { border-top-color:var(--accent); }
+.tests h2 { font-size:40px; } .tests p { font-size:32px; margin-top:14px; } .tests .big { font-size:88px; font-weight:700; line-height:1.1; margin-top:20px; }
 /* how */
-.flow { display:grid; grid-template-columns:repeat(5,1fr); gap:22px; margin-top:48px; }
-.card { padding:24px 22px; height:410px; border-top:6px solid var(--accent); display:flex; flex-direction:column; }
-.card b.n { color:var(--accent); font-size:22px; } .card h2 { margin:2px 0 10px; } .card p { font-size:22px; color:var(--ink2); line-height:1.38; }
-.ex { margin-top:auto; height:104px; border-top:1px solid var(--border); padding-top:16px; font-size:21px; line-height:1.65; color:var(--muted); } .ex .mono { color:var(--ink); font-weight:600; } .ex .no { color:var(--bad); font-weight:600; }
-.legend { display:flex; gap:44px; margin-top:44px; font-size:23px; color:var(--ink2); align-items:center; }
+.flow { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-top:34px; }
+.card { padding:20px 18px; height:440px; border-top:7px solid var(--accent); display:flex; flex-direction:column; }
+.card h2 { font-size:31px; margin:0 0 10px; white-space:nowrap; } .card p { font-size:26px; color:var(--ink2); line-height:1.32; }
+.ex { margin-top:auto; height:150px; border-top:1px solid var(--border); padding-top:12px; font-size:25px; line-height:1.4; color:var(--muted); } .ex .mono { color:var(--ink); font-weight:700; white-space:nowrap; }
+.legend { display:flex; gap:40px; margin-top:34px; font-size:28px; color:var(--ink2); align-items:center; }
 /* command */
-.term { background:#141B1E; color:#E8EFED; border-radius:12px; margin:150px auto 0; width:1180px; padding:0 0 50px; font:500 42px/1.5 var(--mono); }
+.term { background:#141B1E; color:#E8EFED; border-radius:12px; margin:150px auto 0; width:1240px; padding:0 0 50px; font:500 52px/1.5 var(--mono); }
 .term div { height:46px; border-bottom:1px solid #2b3639; margin-bottom:44px; font:400 20px/46px var(--sans); color:#91A3A0; padding-left:24px; } .term p { padding:0 48px; }
 /* results */
-#results { padding-top:36px; } #results h1 { font-size:38px; }
-table { border-collapse:collapse; width:100%; margin-top:18px; } th { text-align:left; font-size:21px; color:var(--muted); font-weight:600; padding:12px 26px; border-bottom:1.5px solid var(--border); }
-td { padding:15px 26px; font-size:25px; border-bottom:1px solid var(--border); } td.num { font-size:40px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; } td.num small { font-size:23px; font-weight:400; color:var(--muted); }
-tr:last-child td { border-bottom:0; } td b { font-size:29px; display:block; }
-.verdict { margin-top:18px; padding:14px 26px; font-size:26px; border-left:6px solid var(--accent); } .verdict b { font-weight:700; }
-.note { font-size:19.5px; color:var(--muted); margin-top:16px; line-height:1.45; }
-#figure { padding:16px 80px; text-align:center; } #figure img { height:768px; max-width:1440px; object-fit:contain; border:1px solid var(--border); border-radius:10px; background:#fff; } .nofig { margin:180px auto; width:900px; padding:90px 40px; }
+#results { padding-top:28px; } #results h1 { font-size:40px; }
+.duel { display:grid; grid-template-columns:1fr 1fr; gap:36px; margin-top:20px; } .side { padding:22px 34px 24px; border-top:9px solid #A8A29A; } .side.ours { border-top-color:var(--accent); }
+.side h2 { font-size:38px; } .side > p { font-size:26px; color:var(--muted); } .nums { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; margin-top:14px; height:226px; align-items:start; }
+.nums b { display:block; font-size:112px; line-height:1.08; font-variant-numeric:tabular-nums; letter-spacing:-3px; white-space:nowrap; } .nums b.bad { color:var(--bad); } .nums span { font-size:31px; display:block; line-height:1.25; } .nums small { font-size:26px; color:var(--muted); display:block; margin-top:4px; white-space:nowrap; }
+.nums .missing { font-size:27px; letter-spacing:0; line-height:1.4; margin:42px 0 38px; width:max-content; }
+.verdicts { display:grid; grid-template-columns:1fr 1fr; gap:14px 36px; margin-top:20px; } .verdict { padding:13px 24px; font-size:30px; font-weight:600; border-left:8px solid var(--accent); min-height:70px; display:flex; align-items:center; } .verdict.wide { grid-column:1 / 3; }
+.note { font-size:22px; color:var(--muted); margin-top:16px; line-height:1.4; }
+#figure { padding:10px 40px; text-align:center; } #figure img { height:700px; max-width:1500px; object-fit:contain; border:1px solid var(--border); border-radius:10px; background:#fff; } #figure > p { font-size:26px; font-weight:600; margin-top:12px; } .nofig { margin:180px auto; width:900px; padding:90px 40px; }
 .nofig .missing { font-size:64px; padding:12px 34px; } .nofig p { margin-top:26px; }
 /* failure */
-#failure { padding-top:40px; } .crop { height:170px; width:760px; background-repeat:no-repeat; border:1px solid var(--border); border-radius:8px; }
-.reads td { font-size:27px; padding:12px 26px; } .reads .mono { font-size:33px; font-weight:600; } .reads tr.hit td { background:var(--badbg); }
-.two { display:grid; grid-template-columns:760px 1fr; gap:44px; margin-top:22px; } .limits { padding:26px 32px; } .limits li { margin:12px 0; font-size:24px; } .limits ul { padding-left:26px; }
+.two { display:grid; grid-template-columns:860px 1fr; gap:36px; margin-top:26px; } .limits { padding:28px 32px; } .limits p { font-size:33px; line-height:1.32; margin-top:20px; } .limits h2 { font-size:36px; }
+#failure .print { width:860px; height:230px; } #failure .row { grid-template-columns:300px 1fr; } #failure .row .mono { font-size:46px; }
+#failure_test { padding:36px 70px; } .strip { width:1460px; height:300px; margin-top:20px; border:1.5px solid var(--border); border-radius:10px; position:relative; overflow:hidden; background-repeat:no-repeat; background-color:#fff; }
+.strip i { position:absolute; border:5px solid; border-radius:7px; } .strip i.right { border-color:var(--ok); } .strip i.wrong { border-color:var(--bad); }
+.took { display:grid; grid-template-columns:860px 1fr; gap:36px; margin-top:24px; } .took .what { padding:16px 0; border-bottom:1px solid var(--border); } .took .what span { display:block; font-size:28px; color:var(--ink2); } .took .what b { font-size:42px; }
+.took .limits { padding:22px 30px; } .took .limits p { font-size:29px; margin-top:12px; }
 </style>
 </head>
 <body>
-<section id="problem"></section>
-
 <section id="title">
   <span class="mark"><svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M6 10.2L8.7 12.9L14.2 7.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   <h1>Pakka <span class="deva">पक्का</span></h1>
-  <p style="font-size:34px;margin-top:8px">Which answers of Patram 1.5 to trust on Indian GST bills</p>
+  <p style="font-size:34px;margin-top:8px">Checks purchase bills, and shows you only the doubtful values</p>
   <p class="muted" style="margin-top:44px">Patram Innovision Hackathon by BharatGen · Track 3</p>
+</section>
+
+<section id="training">
+  <h1>We trained Patram on 2,460 synthetic bill pages</h1>
+  <div class="train">
+    <div class="print" data-print="trained" data-step="1"></div>
+    <div>
+      <div class="row" data-step="1"><span>Printed on the bill</span><span class="mono" data-d="printed"></span></div>
+      <div class="row" data-step="3"><span>Before: original Patram</span><span class="mono" data-diff="before" data-to="printed"></span><b class="no">✕</b></div>
+      <div class="row" data-step="4"><span>Now: with our adapter</span><span class="mono yes" data-d="after"></span><b class="yes">✓</b></div>
+    </div>
+  </div>
+  <div class="panel gain" data-step="5"><b class="muted">87.4%</b><b class="muted">→</b><b style="color:var(--ok)">93.5%</b><p>of printed values read right</p></div>
+  <p class="warn" style="font-size:32px;margin-top:22px">Development pages, not a test result</p>
 </section>
 
 <section id="how">
   <h1>Patram does all the reading. The rest decides whether to trust it.</h1>
-  <p class="muted" style="margin-top:8px">Example: the state tax (SGST) on the bill that was stopped</p>
+  <p class="muted" style="margin-top:6px;font-size:28px">Example: the <span data-d="stopped_field"></span> on the bill that was stopped</p>
   <div class="flow">
-    <div class="panel card" data-step="1"><b class="n">1</b><h2>Read twice</h2><p>Patram reads the page as fields, then as plain text.</p><div class="ex">fields: <span class="mono" data-v="read_a"></span><br>text: <span class="mono" data-v="read_b"></span></div></div>
-    <div class="panel card" data-step="2"><b class="n">2</b><h2>Rules</h2><p>Sums, tax rates, equal CGST and SGST, GSTIN check digit, date.</p><div class="ex"><span class="mono" data-v="cgst"></span> is not <span class="mono" data-v="sgst"></span><br><span class="no">✕ contradiction</span></div></div>
-    <div class="panel card" data-step="3"><b class="n">3</b><h2>Two witnesses</h2><p>Tesseract and RapidOCR look beside the right label. They never supply a value.</p><div class="ex">both see <span class="mono" data-v="sgst"></span></div></div>
-    <div class="panel card" data-step="4"><b class="n">4</b><h2>Closer look</h2><p>Patram reads doubtful fields again from an enlarged cut-out.</p><div class="ex">again: <span class="mono" data-v="read_crop"></span></div></div>
-    <div class="panel card" data-step="5"><b class="n">5</b><h2>Decision</h2><p>A clear contradiction stops the value.</p><p data-step="6" style="margin-top:10px">The rest needs a trust score above a frozen threshold.</p><div class="ex"><span class="pill review">review</span></div></div>
+    <div class="panel card" data-step="1"><h2>1 Two readings</h2><p>Fields: Patram with our adapter. Page as text: original Patram.</p><div class="ex">fields <span class="mono" data-v="read_a"></span><br>text <span class="mono" data-v="read_b"></span></div></div>
+    <div class="panel card" data-step="2"><h2>2 Rules</h2><p>Sums, tax rates, check digits, dates.</p><div class="ex no" id="reason"></div></div>
+    <div class="panel card" data-step="3"><h2>3 Witnesses</h2><p>Two OCR engines look at the same place. They never supply a value.</p><div class="ex" id="witness"></div></div>
+    <div class="panel card" data-step="4"><h2>4 Closer look</h2><p>Doubtful fields are read again, enlarged.</p><div class="ex">again <span class="mono" data-v="read_crop"></span></div></div>
+    <div class="panel card" data-step="5"><h2>5 Decision</h2><p>Contradiction: stop. Otherwise a trust score above a frozen threshold.</p><div class="ex"><span class="pill review" style="font-size:30px">review</span></div></div>
   </div>
-  <div class="legend" data-step="6"><span><span class="pill accept">accept</span>&ensp;trusted, goes to the export</span><span><span class="pill review">review</span>&ensp;a person looks</span><span><span class="pill abstain">abstain</span>&ensp;not found on the page</span></div>
+  <div class="legend" data-step="5"><span><span class="pill accept">accept</span>&ensp;goes to the export</span><span><span class="pill review">review</span>&ensp;a person looks</span><span><span class="pill abstain">abstain</span>&ensp;not found on the page</span></div>
+</section>
+
+<section id="second_test">
+  <h1>Why a second test</h1>
+  <div class="tests">
+    <div class="panel" data-step="1"><h2>Version 1</h2><p>84 synthetic test bills</p><p class="big no"><span data-one="wrong"></span> wrong</p><p>of <span data-one="accepted"></span> accepted values<br>(<span data-one="strict"></span> by our stricter count),<br>published in full</p><p class="no" style="font-weight:700">Target of at most 2% wrong: missed</p></div>
+    <div class="panel new" data-step="2"><h2>Version 2</h2><p>A new test</p><p class="big" style="color:var(--accent)">84 new bills</p><p>synthetic, with new layouts</p><p style="font-weight:700">Sealed until the plan was fixed</p></div>
+  </div>
 </section>
 
 <section id="command">
-  <div class="term"><div>Terminal</div><p><span class="muted">$</span> <span data-type="python |evaluate|.py"></span><span style="color:#6FC7B6">▌</span></p></div>
-  <p style="text-align:center;margin-top:44px;font-size:27px" class="muted">Recomputes every table and figure from stored answers. The waiting time is cut.</p>
+  <div class="term"><div>Terminal</div><p><span class="muted">$</span> <span data-type="python |evaluate|_v2|.py"></span><span style="color:#6FC7B6">▌</span></p></div>
+  <p style="text-align:center;margin-top:44px;font-size:32px" class="muted">Recomputes every number from the stored answers</p>
 </section>
 
 <section id="results">
-  <h1>84 synthetic GST bills, 252 pages, templates never used before</h1>
-  <table class="panel">
-    <tr><th style="width:560px">System</th><th>Accepted</th><th>Wrong among them</th><th>Strict count</th></tr>
-    <tr><td><b>Pakka</b><span class="muted">Patram + rules + witnesses + closer look</span></td><td class="num" data-step="1" data-r="pakka.accepted_percent" data-after="%"></td><td class="num" data-step="1" data-r="pakka.wrong" data-of="pakka.accepted"></td><td class="num" data-step="1" data-r="pakka.strict" data-of="pakka.accepted"></td></tr>
-    <tr><td><b>Baseline</b><span class="muted">Patram's token probabilities + rules</span></td><td class="num" data-step="2" data-r="baseline.accepted_percent" data-after="%"></td><td class="num" data-step="2" data-r="baseline.wrong" data-of="baseline.accepted"></td><td class="num" data-step="2" data-r="baseline.strict" data-of="baseline.accepted"></td></tr>
-  </table>
-  <div class="panel verdict" data-step="3" id="outcome"></div>
-  <div class="panel verdict" data-step="4" id="certificate"></div>
-  <p class="note"><b>Wrong:</b> not as printed, nothing printed there, or the bill contradicts itself there. <b>Strict:</b> also right values that our rule calls not legible.<br>Threshold frozen before the test, for 2% wrong. The bills are synthetic; this says nothing certain about real ones.</p>
+  <h1>The new test: 84 synthetic bills, new layouts</h1>
+  <div class="duel">
+    <div class="panel side ours"><h2>Pakka version 2</h2><p>Patram with our adapter, checked by Pakka</p><div class="nums"><div><b data-r="pakka.accepted_percent" data-after="%"></b><span>of values accepted</span></div><div><b class="bad" data-r="pakka.wrong"></b><span>of them wrong</span><small>stricter count: <span data-r="pakka.strict" style="display:inline;font-size:inherit"></span></small></div></div></div>
+    <div class="panel side" data-step="1"><h2>Baseline</h2><p>Original Patram's confidence plus rules</p><div class="nums"><div><b data-r="baseline.accepted_percent" data-after="%"></b><span>of values accepted</span></div><div><b class="bad" data-r="baseline.wrong"></b><span>of them wrong</span><small>stricter count: <span data-r="baseline.strict" style="display:inline;font-size:inherit"></span></small></div></div></div>
+  </div>
+  <div class="verdicts"><div class="panel verdict" data-step="2" id="outcome"></div><div class="panel verdict" data-step="3" id="wrong"></div><div class="panel verdict wide" data-step="4" id="target"></div><div class="panel verdict wide" data-step="5" id="certificate"></div></div>
 </section>
 
 <section id="figure"></section>
 
 <section id="failure">
-  <h1>An error that got through <span class="muted" style="font-size:24px;font-weight:400">&ensp;a synthetic development bill, not from the test</span></h1>
+  <h1>An error that got through</h1>
   <div class="two">
     <div>
-      <div class="crop"></div>
-      <table class="panel reads">
-        <tr data-step="1"><td>First reading</td><td class="mono" data-w="read_a"></td></tr>
-        <tr data-step="1"><td>Second reading</td><td class="mono" data-w="read_b"></td></tr>
-        <tr data-step="2"><td>Closer look</td><td class="mono" data-w="read_crop"></td></tr>
-        <tr data-step="1"><td>Printed on the bill</td><td class="mono">WH/8010/25-26</td></tr>
-        <tr data-step="1" class="hit"><td>Pakka <span class="pill accept" style="font-size:19px;padding:2px 14px">accept</span></td><td class="mono" data-w="value"></td></tr>
-      </table>
+      <div class="print" data-print="fails"></div>
+      <div style="margin-top:18px"><div class="row"><span>Printed on the bill</span><span class="mono" data-d="fail_printed"></span></div><div class="row"><span>Pakka accepted</span><span class="mono" data-diff="fail_accepted" data-to="fail_printed"></span></div></div>
+      <p class="muted" id="fail-note" style="margin-top:14px;font-size:26px"></p>
     </div>
-    <div class="panel limits" data-step="3" style="align-self:start"><h2>Limits</h2><ul><li>All our bills are synthetic. The error rate on real bills is unknown.</li><li>The mix of good and bad pages is our own guess.</li><li>If every reading makes the same mistake, Pakka may not see it.</li><li>Single pages only. No credit notes, no real handwriting.</li></ul></div>
+    <div class="panel limits" data-step="1" style="align-self:start"><h2>Limits</h2><p>All our bills are synthetic.</p><p>We do not know the error rate on real bills.</p><p>If every reading makes the same mistake, Pakka may not see it.</p></div>
+  </div>
+</section>
+
+<section id="failure_test">
+  <h1>An error that got through</h1>
+  <div class="strip" id="strip"><i class="right" data-step="1"></i><i class="wrong" data-step="2"></i></div>
+  <div class="took">
+    <div>
+      <div class="what" data-step="1"><span>The supplier, as printed</span><b style="color:var(--ok)" data-d="fail_printed"></b></div>
+      <div class="what" data-step="2"><span>What Pakka accepted as the supplier: the buyer</span><b class="no" data-d="fail_accepted"></b></div>
+      <p class="muted" id="test-note" style="margin-top:14px;font-size:26px"></p>
+    </div>
+    <div class="panel limits" data-step="3" style="align-self:start"><h2>Limits</h2><p>All our bills are synthetic.</p><p>We do not know the error rate on real bills.</p><p>If every reading makes the same mistake, Pakka may not see it.</p></div>
   </div>
 </section>
 
 <section id="end">
   <span class="mark"><svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M6 10.2L8.7 12.9L14.2 7.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   <h1>Pakka</h1>
-  <p style="font-size:32px;margin-top:6px">Code, synthetic bills, all results and all disclosures</p>
+  <p style="font-size:34px;margin-top:6px">Code, synthetic bills, all results and all disclosures</p>
   <p id="url" class="mono" style="font-size:36px;margin-top:24px;color:var(--accent);font-weight:600"></p>
-  <p class="muted" style="margin-top:52px">Reads with Patram 1.5 by BharatGen · Built with AI coding assistants</p>
+  <p class="mono" style="font-size:36px;margin-top:14px">python evaluate_v2.py</p>
+  <p class="muted" style="margin-top:36px">Reads with Patram 1.5 by BharatGen</p>
   <p class="muted" id="voice" style="margin-top:12px;font-size:20px"></p>
 </section>
 
@@ -127,45 +165,42 @@ const get = p => p.split(".").reduce((o, k) => o?.[k], D.results);
 const text = (n, v) => { n.textContent = v; };
 window.step = n => { document.body.dataset.at = n; $("[data-step]").forEach(e => e.classList.toggle("on", +e.dataset.step <= n));
   const t = $("[data-type]")[0], parts = t.dataset.type.split("|"); text(t, parts.slice(0, n).join("")); };
-function bill(b, x, y, h, id) {
-  const e = document.createElement("div"); e.className = "bill"; if (id) e.id = id;
-  const w = h * b.width / b.height; e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-  const i = document.createElement("img"); i.src = b.image; e.append(i);
-  if (id) {
-    const area = document.createElement("span"); area.className = "left"; e.append(area);
-    for (const [name, k] of Object.entries(b.boxes)) for (const all of [false, true]) {
-      if (!all && !["supplier_gstin", "buyer_gstin", "taxable_value", "cgst", "sgst", "total"].includes(name)) continue;
-      const m = document.createElement("i"); m.dataset.step = all ? 2 : 1; if (all) m.className = "all"; else m.dataset.f = name;
-      m.style.cssText = `left:${100 * k[0] / b.width - .5}%;top:${100 * k[1] / b.height - .35}%;width:${100 * (k[2] - k[0]) / b.width + 1}%;height:${100 * (k[3] - k[1]) / b.height + .7}%`; e.append(m);
-    }
-  }
-  return e;
+function crop(e, c) {                          // the printed value as it is on the page, enlarged, with a frame around it
+  const w = e.clientWidth, h = e.clientHeight, [x0, y0, x1, y1] = c.box, z = Math.min(.62 * w / (x1 - x0), .42 * h / (y1 - y0), 5);
+  const left = Math.max(0, (x0 + x1) / 2 - w / 2 / z), top = Math.max(0, (y0 + y1) / 2 - h / 2 / z), i = document.createElement("i");
+  e.style.backgroundImage = `url("${c.image}")`; e.style.backgroundSize = `${c.width * z}px`; e.style.backgroundPosition = `${-left * z}px ${-top * z}px`;
+  i.style.cssText = `left:${(x0 - left) * z - 9}px;top:${(y0 - top) * z - 7}px;width:${(x1 - x0) * z + 18}px;height:${(y1 - y0) * z + 14}px`; e.replaceChildren(i);
+}
+function differs(e, v, to) {                   // the characters that are not as printed
+  e.replaceChildren(...[...v].map((x, i) => { const n = document.createElement(v.length !== to.length || x === to[i] ? "span" : "u"); if (n.tagName === "U") n.className = "no"; text(n, x); return n; }));
 }
 window.show = (name, data) => {
   D = data;
   $("section").forEach(s => s.style.display = s.id === name ? "block" : "none");
-  if (name === "problem") {
-    const s = $("#problem")[0], [a, b, c] = D.bills;
-    s.append(bill(b, 70, 60, 680), bill(c, 1090, 60, 680), bill(a, 530, 20, 760, "main-bill"));
-    const f = document.createElement("p"); f.className = "foot"; f.textContent = "Synthetic bills"; s.append(f);
-  }
-  $("[data-v]").forEach(e => text(e, { cgst: D.stopped.cgst.value, sgst: D.stopped.sgst.value }[e.dataset.v] ?? D.stopped.sgst[e.dataset.v]));
-  $("[data-w]").forEach(e => text(e, D.fails[e.dataset.w]));
-  $("[data-r]").forEach(e => { const v = get(e.dataset.r), of = e.dataset.of && get(e.dataset.of);
-    if (v == null || (e.dataset.of && of == null)) e.innerHTML = MISSING;
-    else e.innerHTML = Number(v).toLocaleString("en-IN", e.dataset.after ? { minimumFractionDigits: 1 } : {}) + (e.dataset.after || "") + (of != null ? ` <small>of ${Number(of).toLocaleString("en-IN")}</small>` : ""); });
-  const say = (id, t, extra) => { const e = document.getElementById(id); if (!t) e.innerHTML = MISSING; else { e.innerHTML = "<b></b> <span class=muted></span>"; text(e.children[0], t); text(e.children[1], extra || ""); } };
-  say("outcome", D.outcome, D.outcome && `Difference in accepted values: ${[get("difference.points"), get("difference.low"), get("difference.high")].map(x => (x > 0 ? "+" : "") + (+x).toFixed(1)).join(" [").replace(/ \[([^[]*)$/, ", $1")}] points, 95% interval`);
-  say("certificate", D.certificate, D.certificate && "One-sided 95% test on 400 other synthetic bills");
+  const here = document.getElementById(name);
+  $("[data-v]").forEach(e => text(e, D.stopped[e.dataset.v] ?? "nothing"));
+  $("[data-d]").forEach(e => text(e, D.demo[e.dataset.d]));
+  $("[data-one]").forEach(e => text(e, D.version1[e.dataset.one].toLocaleString("en-IN")));
+  $("[data-diff]").forEach(e => differs(e, D.demo[e.dataset.diff] ?? "", D.demo[e.dataset.to]));
+  text($("#reason")[0], D.stopped.why);
+  const seen = $("#witness")[0]; seen.innerHTML = "<span></span><br><span class=mono></span>"; text(seen.children[0], D.stopped.seen ? "both see" : "not both see"); text(seen.children[2], D.stopped.value);
+  $("[data-r]").forEach(e => { const v = get(e.dataset.r);
+    if (v == null) e.innerHTML = MISSING; else text(e, Number(v).toLocaleString("en-IN", e.dataset.after ? { minimumFractionDigits: 1 } : {}) + (e.dataset.after || "")); });
+  for (const id of ["outcome", "wrong", "target", "certificate"]) { const e = document.getElementById(id); if (D.short[id]) text(e, D.short[id]); else e.innerHTML = MISSING; }
   const fig = $("#figure")[0];
-  if (D.figure) { const i = document.createElement("img"); i.src = D.figure; fig.append(i); }
+  if (D.figure) { const i = document.createElement("img"), p = document.createElement("p"); i.src = D.figure; text(p, "By the stricter count: Pakka 2: 63, careful setting: 28, our adapter + rules: 69, baseline: 77".replace(/63|28|69|77/g, m => ({ 63: get("pakka.strict"), 28: get("careful.strict"), 69: get("adapter.strict"), 77: get("baseline.strict") })[m])); fig.append(i, p); }
   else fig.innerHTML = `<div class="panel nofig">${MISSING}<p class="muted">Figure: wrong among the accepted values, against the share accepted without a person</p></div>`;
   const u = document.getElementById("url"); if (get("repository_url")) text(u, get("repository_url").replace(/^https?:\/\//, "")); else u.innerHTML = '<span class="missing">REPOSITORY LINK MISSING</span>';
-  text(document.getElementById("voice"), D.voice);
-  const k = D.fails.box, z = 760 / 470, c = $(".crop")[0];
-  c.style.backgroundImage = `url("${D.fails.image}")`; c.style.backgroundSize = `${D.fails.width * z}px`; c.style.backgroundPosition = `${-(k[0] - 190) * z}px ${-(k[1] - 32) * z}px`;
+  text(document.getElementById("voice"), D.voice); text($("#fail-note")[0], D.crops.fails.note);
+  $("[data-print]", here).forEach(e => crop(e, D.crops[e.dataset.print]));
+  if (name === "failure_test") {
+    const e = document.getElementById("strip"), c = D.crops.fails, [x0, y0, x1] = c.view, z = e.clientWidth / (x1 - x0);
+    e.style.backgroundImage = `url("${c.image}")`; e.style.backgroundSize = `${c.width * z}px`; e.style.backgroundPosition = `${-x0 * z}px ${-y0 * z}px`;
+    [c.box, c.accepted_box].forEach((b, i) => { e.children[i].style.cssText = `left:${(b[0] - x0) * z - 8}px;top:${(b[1] - y0) * z - 6}px;width:${(b[2] - b[0]) * z + 16}px;height:${(b[3] - b[1]) * z + 12}px`; });
+    text(document.getElementById("test-note"), c.note);
+  }
   window.step(0);
-  return Promise.all([...document.images].filter(i => i.src).map(i => i.decode()));
+  return Promise.all([...document.images].filter(i => i.src).map(i => i.decode()).concat($("[data-print], #strip", here).map(e => { const i = new Image(); i.src = D.crops[e.dataset.print || "fails"].image; return i.decode(); })));
 };
 </script>
 </body>

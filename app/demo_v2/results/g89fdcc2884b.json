@@ -1,0 +1,604 @@
+{
+  "doc_id": "g89fdcc2884b",
+  "fields": [
+    {
+      "name": "supplier_name",
+      "value": "Rudrasagar Printers Pvt. Ltd.",
+      "status": "accept",
+      "trust": 0.9995,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 5.8076,
+        "both": 1.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4784,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 6.0136,
+        "lp_mean": -0.0008,
+        "lp_min": -0.003,
+        "n_tokens": 10.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        53,
+        41,
+        697,
+        77
+      ],
+      "read_a": "Rudrasagar Printers Pvt. Ltd.",
+      "read_b": "Rudrasagar Printers Pvt. Ltd",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {},
+      "error": null
+    },
+    {
+      "name": "supplier_gstin",
+      "value": "05QLDXY1292K1ZU",
+      "status": "accept",
+      "trust": 0.9998,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 3.8384,
+        "both": 1.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.506,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 4.0195,
+        "lp_mean": -0.0025,
+        "lp_min": -0.0213,
+        "n_tokens": 10.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        346,
+        201,
+        592,
+        228
+      ],
+      "read_a": "05QLDXY1292K1ZU",
+      "read_b": "05QLDXY1292K1ZU",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "gstins_differ": "unavailable",
+        "supplier_gstin:checksum": "pass",
+        "supplier_gstin:format": "pass",
+        "supplier_gstin:holder_type": "not_applicable",
+        "supplier_gstin:state": "pass",
+        "tax_type": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "buyer_gstin",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 8.1116,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4353,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 8.6289,
+        "lp_mean": -0.0003,
+        "lp_min": -0.0003,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "05QLDXY1292K1ZU (supplier)"
+      ],
+      "rules": {
+        "buyer_gstin:checksum": "unavailable",
+        "buyer_gstin:format": "unavailable",
+        "buyer_gstin:state": "unavailable",
+        "gstins_differ": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_no",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read.",
+        "But another reading shows '18' next to this label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 7.8238,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4353,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 7.9746,
+        "lp_mean": -0.0004,
+        "lp_min": -0.0004,
+        "n_tokens": 1.0,
+        "rivals": 1.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": "18",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [
+        "18 (invoice no)",
+        "05QLDXY1292K1ZU (gstin)",
+        "18th (invoice date)",
+        "2026 (invoice date)",
+        "37 (invoice no)"
+      ],
+      "rules": {
+        "invoice_no_format": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "invoice_date",
+      "value": "18th April 2026",
+      "status": "accept",
+      "trust": 0.9996,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 20.7233,
+        "both": 1.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 12.166,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 6.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": [
+        197,
+        356,
+        443,
+        383
+      ],
+      "read_a": "18th April 2026",
+      "read_b": "18th April 2026",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "date_valid": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "place_of_supply",
+      "value": "Telangana, Code: 36",
+      "status": "accept",
+      "trust": 0.9997,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 8.5171,
+        "both": 1.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.4588,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 9.3027,
+        "lp_mean": -0.0,
+        "lp_min": -0.0002,
+        "n_tokens": 8.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        181,
+        490,
+        624,
+        518
+      ],
+      "read_a": "Telangana, Code: 36",
+      "read_b": "Telangana, Code: 36",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "place_consistent": "pass",
+        "tax_type": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "taxable_value",
+      "value": "16,927.25",
+      "status": "accept",
+      "trust": 0.9997,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 20.7233,
+        "both": 0.2143,
+        "check_fail": 0.0,
+        "check_pass": 3.0,
+        "clarity": 0.4862,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 11.5879,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 5.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 3.0,
+        "twins": 0.0
+      },
+      "box": [
+        581,
+        828,
+        731,
+        862
+      ],
+      "read_a": "16,927.25",
+      "read_b": "16,927.25",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "lines_sum": "pass",
+        "parts_sum": "pass",
+        "taxable_value:format": "pass",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "cgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 20.7233,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4353,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 10.4395,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst:format": "unavailable",
+        "cgst_equals_sgst": "not_applicable"
+      },
+      "error": null
+    },
+    {
+      "name": "sgst",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 20.7233,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4353,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 13.1465,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "cgst_equals_sgst": "not_applicable",
+        "sgst:format": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "igst",
+      "value": "2,735.89",
+      "status": "accept",
+      "trust": 0.9997,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 20.7233,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 2.0,
+        "clarity": 0.5016,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 11.9063,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 5.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 2.0,
+        "twins": 0.0
+      },
+      "box": [
+        596,
+        863,
+        729,
+        897
+      ],
+      "read_a": "2,735.89",
+      "read_b": "2,735.89",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "igst:format": "pass",
+        "parts_sum": "pass",
+        "tax_type": "pass",
+        "taxable_x_rate": "pass"
+      },
+      "error": null
+    },
+    {
+      "name": "total",
+      "value": "19,663.00",
+      "status": "accept",
+      "trust": 0.9997,
+      "reasons": [
+        "Two different readings agree.",
+        "The value is printed next to the right label.",
+        "It fits the GST checks."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 1.0,
+        "belief": 20.7233,
+        "both": 1.0,
+        "check_fail": 0.0,
+        "check_pass": 1.0,
+        "clarity": 0.5367,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 1.0,
+        "lp_margin": 12.3047,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 5.0,
+        "proven": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 1.0,
+        "twins": 0.0
+      },
+      "box": [
+        527,
+        963,
+        726,
+        995
+      ],
+      "read_a": "19,663.00",
+      "read_b": "19,663.00",
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "parts_sum": "pass",
+        "total:format": "pass",
+        "words_equal_figures": "unavailable"
+      },
+      "error": null
+    },
+    {
+      "name": "amount_in_words",
+      "value": null,
+      "status": "abstain",
+      "trust": 0.0,
+      "reasons": [
+        "Patram says this is not printed, or cannot be read."
+      ],
+      "signals": {
+        "against": 0.0,
+        "agree": 0.0,
+        "belief": 20.7233,
+        "both": 0.0,
+        "check_fail": 0.0,
+        "check_pass": 0.0,
+        "clarity": 0.4353,
+        "crop_changed": 0.0,
+        "crop_diff": 0.0,
+        "crop_same": 0.0,
+        "evidence": 0.0,
+        "lp_margin": 11.3418,
+        "lp_mean": 0.0,
+        "lp_min": 0.0,
+        "n_tokens": 1.0,
+        "rivals": 0.0,
+        "rule_fail": 0.0,
+        "rule_pass": 0.0,
+        "twins": 0.0
+      },
+      "box": null,
+      "read_a": null,
+      "read_b": null,
+      "read_crop": null,
+      "status_before_crop": null,
+      "suggestion": null,
+      "competing": [],
+      "rules": {
+        "words_equal_figures": "unavailable"
+      },
+      "error": null
+    }
+  ],
+  "flags": [],
+  "calls": 2,
+  "tokens": 4782,
+  "seconds": 0.0,
+  "simulated": false,
+  "policy": "SIGNAL (gate 8, NO-ADOPT, certified)",
+  "meta": {
+    "condition": "missing",
+    "family": "thermal_80mm",
+    "policy_kind": "main",
+    "policy_state": "certified",
+    "policy_version": "SIGNAL (gate 8, NO-ADOPT, certified)",
+    "policy_release": 2,
+    "policy_measured": {
+      "bills": 84,
+      "accepted": "74.1",
+      "wrong": "0.7",
+      "proven_accepted": "59.7",
+      "proven_wrong": "0.0"
+    },
+    "policy_certified": true,
+    "policy_gate": 8,
+    "policy_mode": "SIGNAL",
+    "role": "fit",
+    "source": "patram_1_5_synthetic_dev",
+    "display_name": "Rudrasagar Printers Pvt. Ltd."
+  }
+}

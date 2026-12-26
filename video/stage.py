@@ -34,6 +34,7 @@ class Stage:
         self.moves: list[tuple[float, float, tuple]] = []
         self.clicks: list[float] = []
         self.pointer: list[tuple[float, bool]] = [(0.0, False)]
+        self.marks: list[list] = []                                 # start, end, box on the page, words
         self.late: list[str] = []
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -105,6 +106,15 @@ class Stage:
         self.page.wait_for_timeout(500)                             # the app scrolls smoothly by itself
         self.snap(fade)
 
+    def mark(self, target, words: str = "", pad: float = 5) -> None:
+        """A red frame around something, until unmark(). Drawn by the video, not by the app."""
+        x0, y0, x1, y1 = self.box(target)
+        self.marks.append([self.t, 1e9, (x0 - pad, y0 - pad, x1 + pad, y1 + pad), words])
+
+    def unmark(self) -> None:
+        for m in self.marks:
+            m[1] = min(m[1], self.t)
+
     # ---- frames -----------------------------------------------------------------------------------------------------------------
     @staticmethod
     def _along(keys: list, t: float, zoom: bool):
@@ -140,13 +150,16 @@ class Stage:
             shown = [v for s, v in self.pointer if s <= t + 1e-6][-1]
             at = self._along(self.moves, t, False) if shown and self.moves and t >= self.moves[0][0] else None
             ring = next((t - c for c in self.clicks if 0 <= t - c < .45), None)
-            key = (k, mix, cam, at, ring, cap.at(t))
+            marks = [(m[2], m[3], round(min(1.0, (t - m[0]) / .2, (m[1] - t) / .2), 2)) for m in self.marks if m[0] < t < m[1]]
+            key = (k, mix, cam, at, ring, cap.at(t), tuple(marks))
             if key != last_key:
                 want = {path} | ({self.shots[k - 1][2]} if mix < 1 else set())
                 pictures = {p: pictures[p] if p in pictures else cv2.imread(str(p)) for p in want}
                 pic = self._view(pictures[path], cam)
                 if mix < 1:
                     pic = cv2.addWeighted(pic, mix, self._view(pictures[self.shots[k - 1][2]], before), 1 - mix, 0)
+                for m in marks:
+                    self._mark(pic, *m, cam, cap.font)
                 if at:
                     self._pointer(pic, at, cam, ring)
                 raw, last_key = np.vstack([cap.stamped(pic), cap.band(t)]).tobytes(), key
@@ -162,6 +175,22 @@ class Stage:
         x0, y0 = (cx - w / 2) * DPR, (cy - w / 4) * DPR
         m = np.array([[s, 0, x0 + (s - 1) / 2], [0, s, y0 + (s - 1) / 2]])
         return cv2.warpAffine(img, m, (W, PH), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+
+    @staticmethod
+    def _mark(pic: np.ndarray, box: tuple, words: str, seen: float, cam: tuple, font) -> None:
+        k, (cx, cy, w) = W / cam[2], cam
+        x0, y0, x1, y1 = (round((v - c) * k) for v, c in zip(box, (cx - w / 2, cy - w / 4) * 2))
+        layer = pic.copy()
+        cv2.rectangle(layer, (x0, y0), (x1, y1), (28, 28, 185), 6, cv2.LINE_AA)
+        if words:
+            im = Image.new("RGB", (round(font.getlength(words)) + 32, 56), (185, 28, 28))
+            ImageDraw.Draw(im).text((16, 27), words, PAPER, font, anchor="lm")
+            a = np.asarray(im)[:, :, ::-1]
+            y, x = (y0 + y1) // 2 - 28, x1 + 16             # to the right, where bills are empty
+            if x + a.shape[1] > W or not 0 <= y <= PH - 56:
+                raise RuntimeError(f"the words of a mark do not fit into the picture: {words}")
+            layer[y:y + 56, x:x + a.shape[1]] = a
+        cv2.addWeighted(layer, seen, pic, 1 - seen, 0, pic)
 
     @staticmethod
     def _pointer(pic: np.ndarray, at: tuple, cam: tuple, ring: float | None) -> None:

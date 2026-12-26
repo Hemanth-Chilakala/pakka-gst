@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "simulated": false,
+  "bills": [
+    {
+      "bill_id": "g2e7ec3b6e67",
+      "doc_id": "g2e7ec3b6e67",
+      "display_name": "HIMDEEP BALAJI FOODS - 1421",
+      "result": "results/g2e7ec3b6e67.json",
+      "image": "images/g2e7ec3b6e67.jpg",
+      "width": 1661,
+      "height": 2213,
+      "simulated": false
+    },
+    {
+      "bill_id": "g37db5b416c2",
+      "doc_id": "g37db5b416c2",
+      "display_name": "Rudrapushp Sons Trading Co. - TI-8934-26-27",
+      "result": "results/g37db5b416c2.json",
+      "image": "images/g37db5b416c2.jpg",
+      "width": 1267,
+      "height": 1786,
+      "simulated": false
+    },
+    {
+      "bill_id": "g4aac933124f",
+      "doc_id": "g4aac933124f",
+      "display_name": "Rudrasetu Bros Steel Traders Pvt. Ltd. - 3199",
+      "result": "results/g4aac933124f.json",
+      "image": "images/g4aac933124f.jpg",
+      "width": 1157,
+      "height": 1636,
+      "simulated": false
+    },
+    {
+      "bill_id": "g7c57d8e4596",
+      "doc_id": "g7c57d8e4596",
+      "display_name": "Swarnanetra Balaji Saree Emporium - WH-8010-25-26",
+      "result": "results/g7c57d8e4596.json",
+      "image": "images/g7c57d8e4596.jpg",
+      "width": 1408,
+      "height": 1991,
+      "simulated": false
+    },
+    {
+      "bill_id": "g8327d14bc81",
+      "doc_id": "g8327d14bc81",
+      "display_name": "HIMNETRA TYRES & BATTERIES PVT. LTD. - 7243",
+      "result": "results/g8327d14bc81.json",
+      "image": "images/g8327d14bc81.jpg",
+      "width": 634,
+      "height": 871,
+      "simulated": false
+    },
+    {
+      "bill_id": "g89fdcc2884b",
+      "doc_id": "g89fdcc2884b",
+      "display_name": "Rudrasagar Printers Pvt. Ltd.",
+      "result": "results/g89fdcc2884b.json",
+      "image": "images/g89fdcc2884b.jpg",
+      "width": 759,
+      "height": 1367,
+      "simulated": false
+    },
+    {
+      "bill_id": "ga2f632db1a4",
+      "doc_id": "ga2f632db1a4",
+      "display_name": "SHREE VEDAGIRI FOODS - CR25096999",
+      "result": "results/ga2f632db1a4.json",
+      "image": "images/ga2f632db1a4.jpg",
+      "width": 1170,
+      "height": 1655,
+      "simulated": false
+    },
+    {
+      "bill_id": "gb86b82fca13",
+      "doc_id": "gb86b82fca13",
+      "display_name": "Vedarath Surgicals - WH-2089-25-26",
+      "result": "results/gb86b82fca13.json",
+      "image": "images/gb86b82fca13.jpg",
+      "width": 662,
+      "height": 1419,
+      "simulated": false
+    },
+    {
+      "bill_id": "gd6e5bdd94d3",
+      "doc_id": "gd6e5bdd94d3",
+      "display_name": "Madhulata Paper Mart Pvt. Ltd. - WH-3936-25-26",
+      "result": "results/gd6e5bdd94d3.json",
+      "image": "images/gd6e5bdd94d3.jpg",
+      "width": 1535,
+      "height": 2171,
+      "simulated": false
+    },
+    {
+      "bill_id": "gd7eec4f73a8",
+      "doc_id": "gd7eec4f73a8",
+      "display_name": "Bhanulata Balaji Electricals Pvt. Ltd. - WH-1605-26-27",
+      "result": "results/gd7eec4f73a8.json",
+      "image": "images/gd7eec4f73a8.jpg",
+      "width": 1438,
+      "height": 2034,
+      "simulated": false
+    },
+    {
+      "bill_id": "gdfa125b968b",
+      "doc_id": "gdfa125b968b",
+      "display_name": "Rudragiri Bros Printers - GST-25-26-4127",
+      "result": "results/gdfa125b968b.json",
+      "image": "images/gdfa125b968b.jpg",
+      "width": 749,
+      "height": 1060,
+      "simulated": false
+    },
+    {
+      "bill_id": "ge941a83be20",
+      "doc_id": "ge941a83be20",
+      "display_name": "Shree Rudrapushp Textiles - GST-25-26-8309",
+      "result": "results/ge941a83be20.json",
+      "image": "images/ge941a83be20.jpg",
+      "width": 1120,
+      "height": 1581,
+      "simulated": false
+    }
+  ]
+}

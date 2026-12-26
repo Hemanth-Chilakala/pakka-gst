@@ -1,0 +1,9 @@
+{
+ "_note": "The bills of the video. Candidates: python video/build.py --bills. The build stops when a bill does not do what its shot says. fails: none of the demo bills has a wrong accepted value, so the video shows one from the test, after it was scored.",
+ "stopped": {"bill": "ge941a83be20", "field": "sgst"},
+ "passes": "gd7eec4f73a8",
+ "trained": {"bill": "g8327d14bc81", "field": "invoice_date"},
+ "fails": {"bill": "g26e06c8f13a", "field": "supplier_name", "image": "video/media/g26e06c8f13a.jpg", "width": 1649, "view": [40, 120, 1060, 330],
+  "box": [58, 162, 433, 191], "accepted_box": [558, 162, 913, 191], "printed": "Shree Sameerkiran Building Materials", "accepted": "Somajeet Sons Paper Mart Pvt. Ltd.", "note": "A synthetic bill of the test, looked at after the scoring"},
+ "spoken": {"03-01-2026": "the third of January", "01-01-2026": "the first of January"}
+}

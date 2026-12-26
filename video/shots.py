@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import re
 
-STOPPED, PASSES, HIDDEN, FAILS = "ge941a83be20", "gd7eec4f73a8", "gb86b82fca13", "g7c57d8e4596"
+import bills
+
+CHOICE = bills.chosen()
+TAX = {"cgst": "central tax", "sgst": "state tax"}
 
 
 def row(app, bill):
@@ -16,10 +19,6 @@ def box(app, field):
 
 def card(app, field):
     return app.locator(f'[data-field-card="{field}"]').first
-
-
-def reasons(app, field):
-    return card(app, field).locator(".reason-list, [data-status-line]").first
 
 
 def open_bill(s, app, bill, dur=.9):
@@ -35,176 +34,151 @@ def inbox(app, bill):
     app.mouse.move(880, 580)
 
 
+def left_of(locator, px):
+    b = locator.bounding_box()
+    return b["x"] - px, b["y"], 10, b["height"]
+
+
+def shown(app, yes):
+    app.evaluate("yes => document.querySelectorAll('[data-box-field]').forEach(e => { e.style.opacity = yes ? '' : '0'; })", yes)
+
+
 def shot1(s, slide, app):
-    s.use(slide("problem"), False)
-    s.cue(1, -.5)
-    page = s.page
-    s.zoom(page.locator("#main-bill .left"), dur=2.2, pad=20)
-    s.cue(1, 1.0)
-    s.step(1)
-    s.wait(1.6)
-    s.zoom(page.locator('#main-bill [data-f="total"]'), page.locator('#main-bill [data-f="taxable_value"]'), dur=1.7, pad=90)
-    s.cue(2)
-    s.zoom(dur=2.0)
-    s.wait(2.6)
-    s.step(2, .8)
+    p, c = app(), CHOICE["stopped"]
+    mistake = bills.kind(CHOICE) == "mistake"
+    row(p, c["bill"]).click()
+    p.wait_for_timeout(500)
+    card(p, "taxable_value" if mistake else c["field"]).locator(".value-block").click()       # the bill scrolls there by itself
+    p.wait_for_timeout(700)
+    shown(p, False)                                                # first the bill as it is, then with the app's frames
+    s.use(p, True, 0)
+    fields = ("cgst", "sgst") if mistake else (c["field"],)
+    s.cue(0, .7)
+    if mistake:
+        s.zoom(*[box(p, f) for f in ("taxable_value", "cgst", "sgst", "total")], left_of(box(p, "total"), 330), pad=26, dur=1.3)
+    else:
+        s.zoom(box(p, c["field"]), pad=150, dur=1.3, most=3)
+    if mistake:
+        s.cue(1, -.1)
+        s.mark(box(p, "cgst"), TAX["cgst"], 2)
+        s.cue(1, 2.3)
+        s.mark(box(p, "sgst"), TAX["sgst"], 2)
+    else:
+        s.cue(1, .2)
+        s.mark(box(p, c["field"]))
+    s.cue(3, -.7)
+    s.unmark()
+    shown(p, True)
+    s.move(box(p, fields[-1]), .6, at=(.5, .8))
+    s.click()                                                      # its card comes into sight, with the reasons
+    held = card(p, c["field"])
+    s.zoom(held, dur=1.2, pad=14)
+    s.wait(1.0)
+    which = bills.reason(bills.result(2 if bills.ready() else 1, c["bill"])["by"][c["field"]])
+    s.mark(held.locator(".reason-list li").nth(which), pad=4)
 
 
 def shot2(s, slide, app):
     s.use(slide("title"), False)
-    s.cue(1, -.2)
-    inbox_top = app()
-    s.use(inbox_top, True, .6)
-    s.move(inbox_top.locator("#kpi-handled-ratio"), 1.1)
-    s.cue(1, 2.2)
-    s.move(inbox_top.locator("#bill-list-body tr .status-pill").nth(0), 1.2)
-    s.zoom(inbox_top.locator("#bill-list-body tr").nth(0), inbox_top.locator("#bill-list-body tr").nth(1), pad=30)
-    s.cue(2)
-    s.move(inbox_top.locator("#kpi-open-fields"), 1.2)
-    s.zoom(dur=1.4)
-    s.cue(3)
-    if inbox_top.locator("#real-demo-banner").is_visible():
-        s.move(inbox_top.locator("#real-demo-banner-title"), 1.0, at=(.5, 1.0))
-        s.zoom(inbox_top.locator("#real-demo-banner-title"), pad=60, most=1.7)
+    s.cue(0, 2.2)
+    p = app()
+    s.use(p, True, .6)
+    s.move(p.locator("#bill-list-body tr").nth(1), 1.2, at=(.3, .5))
+    s.cue(2, .2)
+    pills = p.locator("#bill-list-body tr .status-pill")
+    s.zoom(*[p.locator("#bill-list-body tr").nth(i) for i in range(3)], pad=30)
+    s.move(pills.nth(0), 1.2)
+    s.move(pills.nth(2), 1.0)
+    s.cue(3, -1.6)
+    s.zoom(dur=1.3)
+    s.cue(3, .2)
+    if p.locator("#real-demo-banner").is_visible():
+        s.move(p.locator("#real-demo-banner-title"), .9, at=(.5, 1.0))
+        s.zoom(p.locator("#real-demo-banner-title"), pad=60, most=2.2, dur=1.2)
 
 
 def shot3(s, slide, app):
     p = app()
-    inbox(p, STOPPED)
+    inbox(p, CHOICE["passes"])
     s.use(p, True, 0)
-    s.cue(0, .2)
-    open_bill(s, p, STOPPED, 1.1)
-    s.cue(1, -.9)
-    s.move(card(p, "taxable_value").locator(".value-block"), .7)
-    s.click()                                                      # the bill scrolls to the amounts by itself
-    s.zoom(*[box(p, f) for f in ("taxable_value", "cgst", "sgst", "total")], (*left_of(box(p, "total"), 330), 10, 10), pad=26, dur=1.3)
-    s.move(box(p, "cgst"), .8, at=(.2, 1.1))
-    s.cue(1, 2.6)
-    s.move(box(p, "sgst"), .7, at=(.2, 1.1))
-    s.cue(2, 1.9)
-    s.move(box(p, "total"), .8, at=(.2, 1.1))
-    s.cue(3)
-    s.zoom(p.locator("#viewer-canvas-wrap"), dur=1.8, pad=0)
-    s.cue(4, -1.1)
-    s.move(box(p, "sgst"), .7, at=(.5, .8))
-    s.click()                                                      # its card comes into sight, with the reasons and the suggestion
-    s.zoom(card(p, "sgst"), dur=1.4, pad=14)
-    s.move(card(p, "sgst").locator(".reason-list li").first, 1.2, at=(.45, .9))
-    s.cue(5, -.2)
-    s.move(card(p, "sgst").locator("[data-suggestion-box]"), .9, at=(.42, .7))
-
-
-def left_of(locator, px):
-    b = locator.bounding_box()
-    return b["x"] - px, b["y"] + b["height"] / 2
+    s.cue(0, .1)
+    open_bill(s, p, CHOICE["passes"], .8)
+    s.move(p.locator("#toggle-accept"), .8, at=(.2, .5))
+    s.click()
+    s.zoom(p.locator("#fields-pane"), pad=10, dur=1.4)
 
 
 def shot4(s, slide, app):
-    p = app()
-    inbox(p, PASSES)
-    s.use(p, True, 0)
-    s.cue(0, .1)
-    open_bill(s, p, PASSES, .9)
-    s.cue(1, .2)
-    s.move(p.locator("#toggle-accept"), .9, at=(.2, .5))
-    s.click()
-    s.zoom(p.locator("#fields-pane"), pad=10, dur=1.6)
-    s.cue(2, .3)
-    s.move(p.locator("#group-accept-count"), .9)
-    s.cue(2, 1.7)
-    s.zoom(dur=1.3)
-    s.move(p.locator("#review-progress-pill"), 1.0, at=(.5, .9))
+    s.use(slide("training"), False)
+    for i in range(5):
+        s.cue(i)
+        s.step(i + 1)
 
 
 def shot5(s, slide, app):
-    p = app()
-    inbox(p, HIDDEN)
-    s.use(p, True, 0)
-    s.cue(0, 0)
-    open_bill(s, p, HIDDEN, .7)
-    s.move(card(p, "taxable_value").locator(".value-block"), .5)
-    s.click()                                                      # scrolls the bill to the amount and the faint line below it
-    b = box(p, "taxable_value").bounding_box()
-    paper = p.locator("#viewer-stage").bounding_box()
-    s.zoom((paper["x"], b["y"] - 50, paper["width"], 190), dur=1.3, pad=6)
-    s.move((b["x"] + 100, b["y"] + b["height"] + 44, 10, 10), .9)
-    s.cue(1, -.2)
-    s.zoom(card(p, "taxable_value"), p.locator("#page-flags-banner strong").first, dur=1.6, pad=14)
-    s.cue(1, 1.0)
-    s.move(card(p, "taxable_value").locator(".reason-list li").first, 1.0, at=(.45, .95))
-
-
-def shot6(s, slide, app):
     s.use(slide("how"), False)
-    for i in range(6):
+    for i in range(5):
         s.cue(i, 1.7 if i == 0 else 0)
         s.step(i + 1)
 
 
+def shot6(s, slide, app):
+    s.use(slide("second_test"), False)
+    for i in range(2):
+        s.cue(i, .1)
+        s.step(i + 1)
+
+
 def shot7(s, slide, app):
-    s.use(slide("command"), False, 0)
-    s.cue(0, .5)
-    for n in range(1, 5):
-        s.step(n, 0)
-        s.wait(.18)
-    s.cue(1, -.1)
     s.use(slide("results"), False)
-    s.cue(2)
+    s.cue(1, -.1)
     s.step(1)
-    s.cue(3)
-    s.step(2)
-    s.cue(4, -.1)
+    for i in (2, 3, 4):
+        s.cue(i, .1)
+        s.step(i if i < 4 else 5)                                  # with the target also the line about the certificate, which is not said
+    s.cue(5, -.1)
     s.use(slide("figure"), False)
-    s.cue(5)
-    done = slide("results")
-    done.evaluate("n => window.step(n)", 4)
-    s.use(done, False)
+    s.cue(5, 3.2)
+    s.zoom((236, 390, 1190, 254), dur=1.6)                         # the points of version 2 and of the adapter with rules
 
 
 def shot8(s, slide, app):
-    p = app()
-    inbox(p, FAILS)
-    s.use(p, True, 0)
-    s.cue(0, .1)
-    open_bill(s, p, FAILS, .9)
-    s.cue(0, 2.3)
-    s.move(box(p, "invoice_no"), .9, at=(.55, .85))
-    s.zoom(box(p, "invoice_no"), dur=1.5, pad=120, most=3.2)
-    s.cue(1, -.4)
-    s.click()                                                      # the app opens the list of accepted fields and goes to this one
-    s.zoom(p.locator("#fields-pane"), dur=1.2, pad=10)
-    s.move(card(p, "invoice_no").locator(".compact-val"), .9, at=(.5, 1.1))
-    s.zoom(card(p, "invoice_no"), dur=1.0, pad=50)
-    s.cue(2, .1)
-    s.use(slide("failure"), False)
-    s.cue(2, .6)
+    c = CHOICE["fails"]
+    if c.get("image"):                                             # not one of the bills in the app: the slide shows it
+        s.use(slide("failure_test"), False)
+        s.cue(1, .2)
+        s.step(1)
+        s.cue(1, 1.9)
+        s.step(2)
+        s.cue(2)
+        s.step(3)
+        return
+    else:
+        p = app()
+        row(p, c["bill"]).click()
+        p.wait_for_timeout(700)
+        s.use(p, True, 0)
+        s.cue(0, .3)
+        s.zoom(box(p, c["field"]), dur=1.3, pad=120, most=3.2)
+        s.move(box(p, c["field"]), .9, at=(.55, .85))
+        s.cue(2, -.6)
+        s.click()                                                  # the app opens the list of accepted fields and goes to this one
+        card(p, c["field"]).evaluate("e => e.scrollIntoView({block: 'center', behavior: 'instant'})")
+        s.snap()
+        s.zoom(card(p, c["field"]), dur=1.0, pad=50)
+        s.cue(3, -.1)
+        s.use(slide("failure"), False)
+    s.cue(3, .5)
     s.step(1)
-    s.cue(2, 2.7)
-    s.step(2)
-    s.cue(3)
-    s.step(3)
 
 
 def shot9(s, slide, app):
+    s.use(slide("command"), False, 0)
+    for n in range(1, 5):
+        s.step(n, 0)
+        s.wait(.16)
+    s.cue(1, -.1)
     s.use(slide("end"), False)
 
 
 SHOTS = {int(re.sub(r"\D", "", k)): v for k, v in list(globals().items()) if re.fullmatch(r"shot\d+", k)}
-
-
-def check(state: dict) -> None:
-    """The video says these things about the four bills, so they must be true in the app that is recorded."""
-    bills = {b["doc_id"]: b for b in state["bills"]}
-    f = {k: {x["name"]: x for x in bills[k]["fields"]} for k in (STOPPED, PASSES, HIDDEN, FAILS)}
-    said = [
-        ("the bills are real model output", not any(b.get("simulated") for b in bills.values())),
-        (f"{STOPPED}: amounts held", all(f[STOPPED][x]["status"] == "review" for x in ("taxable_value", "cgst", "sgst", "total"))),
-        (f"{STOPPED}: 982.14 suggested for 582.14", (f[STOPPED]["sgst"]["value"], f[STOPPED]["sgst"]["suggestion"]) == ("582.14", "982.14")),
-        (f"{PASSES}: 12 fields accepted", [x["status"] for x in f[PASSES].values()] == ["accept"] * 12),
-        (f"{HIDDEN}: instruction found, printed value held", "instruction_like_text" in bills[HIDDEN]["flags"]
-         and (f[HIDDEN]["taxable_value"]["value"], f[HIDDEN]["taxable_value"]["status"]) == ("29,715.91", "review")),
-        (f"{FAILS}: wrong invoice number accepted", (f[FAILS]["invoice_no"]["value"], f[FAILS]["invoice_no"]["status"]) == ("WH/3010/25-26", "accept")),
-    ]
-    wrong = [text for text, ok in said if not ok]
-    if wrong:
-        raise SystemExit("The app no longer shows what the script says. Change the script or the bill:\n  " + "\n  ".join(wrong))

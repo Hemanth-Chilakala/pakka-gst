@@ -2,7 +2,7 @@
 
 ```bash
 python video/build.py                 # draft: a red RESULT MISSING wherever a number is not there yet
-python video/fill_results.py --repo-url https://...    # copies the numbers from results/gst.json into video/results.json
+python video/fill_results.py --repo-url https://...    # copies the numbers from results_v2/ into video/results.json
 python video/build.py --final         # the version to submit; stops while anything is missing
 ```
 
@@ -11,6 +11,7 @@ Needs Python 3.12 or later, ffmpeg, Chrome or Edge, and for new sentences the in
 
 - `script.json`: the text. `text` is the caption, `say` the spelling that the voice pronounces correctly. `python video/build.py --script` copies it into `docs/VIDEO_SCRIPT.md`.
 - `results.json`: every number of the video. `null` means missing.
+- `bills.json`: which bills are shown. `python video/build.py --bills` lists the candidates; the build stops if a bill does not do what the text says.
 - `shots.py`: what happens on the screen, tied to the sentences. `slides/slides.html`: the slides.
 - `--only 3 7` makes some shots. `--results FILE` tries other numbers; that video is stamped as a trial.
 
