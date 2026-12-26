@@ -2,13 +2,13 @@
 
 Modes:
     python -m app --demo
-    python -m app --model WEIGHTS [--device cpu|cuda] [--cache local/app_cache] [--policy policy.json]
-    python -m app --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache local/app_cache]
-    python -m app --cache-only [--cache cache]
+    python -m app --model WEIGHTS --adapter FOLDER --device cuda --dtype fp16 [--cache local/app_cache_v2] [--policy policy.json]
+    python -m app --cache-only [--cache cache2]
 
-Version 2 (Patram with our adapter), with the same modes except --server:
-    python -m app --version 2 --demo
-    python -m app --version 2 --model WEIGHTS --adapter FOLDER --device cuda --dtype fp16
+Version 1 (original Patram), with the same modes and --server:
+    python -m app --version 1 --demo
+    python -m app --version 1 --model WEIGHTS --device cuda --dtype fp16
+    python -m app --version 1 --server URL --tokenizer WEIGHTS/tokenizer.json [--dtype bf16] [--cache local/app_cache]
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from pathlib import Path
 DEFAULT_DEMO_DIR = Path(__file__).resolve().parent / "demo"
 
 
-DEFAULT_VERSION = 1                            # of Pakka; the one place to change when version 2 becomes the default
+DEFAULT_VERSION = 2                            # of Pakka; the one place to change when version 2 becomes the default
 OWN_CACHE = Path("local") / "app_cache"       # never cache/: a private bill must not end up among the released answers
 
 

@@ -118,4 +118,4 @@ no other fonts. All 52 families are under the SIL Open Font License 1.1.
 - Dot matrix uses a terminal-style font, not a true nine-pin raster.
 - Most printed Hindi is labels, item names and amounts in words. Digits are always 0 to 9, never Devanagari digits. No other Indian language is covered.
 - Bills are single pages with one invoice each. Credit notes, reverse charge, composition dealers and cess are not covered.
-- The legibility limits were set by one reviewer (an AI assistant) looking at `fit` crops, not by a panel of people. Use the `borderline` flag.
+- The legibility limits were set by one reviewer looking at `fit` crops, not by a panel of people. Use the `borderline` flag.

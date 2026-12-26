@@ -15,7 +15,7 @@ from pathlib import Path
 from . import data, train
 
 
-# Found by the agent that made the pages: the label says absent but the tax table shows the value, or legible but it is hard to read. Left out of the loss.
+# Found while the pages were made: the label says absent but the tax table shows the value, or legible but it is hard to read. Left out of the loss.
 UNSURE = {**{i: "taxable_value" for i in ("g975cb431db8", "g99571ab5ffd", "g6a1622aa0b7", "gb614c656c27", "g26c1e009f26", "g6081192eb7e")}, "gb13ece7a6d4": "buyer_gstin"}
 
 

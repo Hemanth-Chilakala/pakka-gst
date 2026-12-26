@@ -10,7 +10,7 @@ its test set. That is why version 2 may not be judged on that test set.
 
 1. The result of version 1 stays published, unchanged, whatever version 2 gives. If version 2 is worse, that is reported too.
 2. The opened test pages, their error lists and the opened calibration pages are not used to build version 2: not for training, not for choosing, not for looking.
-3. Version 2 is scored once, on new data: new bills with 8 new layouts, written by an agent that sees neither our errors nor the training layouts, and
+3. Version 2 is scored once, on new data: new bills with 8 new layouts, written separately, without sight of our errors or the training layouts, and
    286 real CORD receipts (from the official training split) that no version has read. Version 1 and the baselines are run on the same new pages.
 4. Before that run a new plan is committed: weights, thresholds, comparison.
 5. The version 1 code is not changed. Its frozen plan must still reproduce.

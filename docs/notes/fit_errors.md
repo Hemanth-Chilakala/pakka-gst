@@ -26,7 +26,7 @@ so everything here may be looked at. Development data: no number here is a resul
 - With SIGNAL the vetoes do the whole work at 2%: without any threshold it accepts the same values, with 13 wrong (1.0%). The baseline without a threshold has 54 wrong.
 - The 13 wrong values that SIGNAL accepts: 11 misread, 1 not printed, 1 printed mistake. Amounts in words 4, invoice numbers 3, dates 2, supplier names 2, place of supply 1, amount 1.
   token_rules accepts 10 of the same 13.
-- Gate version 6 had 75.7% with 27 wrong, version 7 74.5% with 18 wrong. Both later versions close ways, found by two outside reviews and the orchestrator's attacks, for a printed contradiction to be accepted.
+- Gate version 6 had 75.7% with 27 wrong, version 7 74.5% with 18 wrong. Both later versions close ways, found by two outside reviews and the coordinator's attacks, for a printed contradiction to be accepted.
 - `evals.odds`, an estimate from these pages: something is certified for Pakka almost surely (over 99.9%), its fifth of six thresholds with a chance of 65 to 92%, the loosest with 19 to 69%, the lower number under the most
   cautious assumption. Expected lead over token_rules on the calibrate mix: +5.4 points [-2.0, +10.8], cautious +3.8 [-1.5, +31.3]. So the headline may well end as "not clearly different".
 - GATE lets 4 wrong values through: two Hindi amounts in words, where both reads leave out a sign or give another spelling, and two invoice numbers that both reads misread alike

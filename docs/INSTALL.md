@@ -193,7 +193,7 @@ Skip this step if you are only running evaluation from saved answers or launchin
 ### Windows (PowerShell)
 
 ```powershell
-.venv\Scripts\python.exe -m pytest --basetemp=_pytest_tmp `
+.venv\Scripts\python.exe -m pytest --basetemp=local/tmp/pytest `
   tests/test_app_backend.py `
   tests/test_witness_rapid.py `
   tests/test_document.py `
@@ -212,6 +212,7 @@ Skip this step if you are only running evaluation from saved answers or launchin
 
 Notes:
 - `tests/test_reader_batch.py` requires `torch` (`requirements-gpu.txt`).
+- `tests/test_eval_integrity.py` needs Linux: on Windows its worker processes do not get the test's own folders. `tests/test_eval_photo.py` needs a `--basetemp` outside the repository.
 - `tests/test_app_browser.py` requires Playwright Chromium (`pip install playwright==1.66.1 && playwright install chromium`).
 - `tests/test_eval_photo.py` skips 1 HEIC test unless optional `pillow-heif` is installed.
 - `tests/test_eval_baseline.py` skips its fit-page guard test automatically when no local `~/data/release` cache is present.
@@ -236,12 +237,16 @@ Open `http://127.0.0.1:8765` in a browser. The app binds to `127.0.0.1` by defau
 
 ### Live / Cached Modes
 
-- With local Patram weights (requires `requirements-gpu.txt` and Step 5):
+- With local Patram weights and our adapter (requires `requirements-gpu.txt` and Step 5):
   ```bash
-  .venv/bin/python -m app --model ~/models/Patram1.5-7B --policy path/to/policy.json --plan path/to/plan.json
+  .venv/bin/python -m app --model ~/models/Patram1.5-7B --adapter pakka-v2a-s615 --device cuda --dtype fp16
+  ```
+- Version 1, original Patram without the adapter:
+  ```bash
+  .venv/bin/python -m app --version 1 --model ~/models/Patram1.5-7B --device cuda --dtype fp16
   ```
 - From a saved answer cache only (no GPU):
   ```bash
-  .venv/bin/python -m app --cache-only --cache path/to/cache.jsonl --policy path/to/policy.json
+  .venv/bin/python -m app --cache-only
   ```
 - Pass `--rapid-models DIR` (or set `PAKKA_RAPID_MODELS`) if RapidOCR models are not in `~/models/rapidocr`.

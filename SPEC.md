@@ -127,7 +127,7 @@ bench/challenge/      independently written challenge bills                    [
 bench/public/         public benchmark loaders and licences                    [D]
 evaluate.py, evals/   metrics, baselines, tables, figures                      [D]
 app/                  review desk UI                                           [E]
-docs/                 write-up, data statement, video script                   [orchestrator]
+docs/                 write-up, data statement, video script                   [coordinator]
 ```
 
 ## 6. Contract
@@ -141,5 +141,5 @@ GST fields: `supplier_name, supplier_gstin, buyer_gstin, invoice_no, invoice_dat
 - Heavy work (model, OCR, rendering, benchmark downloads) runs on `pakka-vm`, not on the PC. Do not touch any other VM. Do not change billing.
 - Never print, log or commit tokens. No personal names, emails or cloud project ids in the repo.
 - Long jobs are resumable and run in `tmux`; split independent work so it runs in parallel within the VM's 8 vCPUs.
-- Stay inside your own folders. Contract changes go through the orchestrator.
+- Stay inside your own folders. Contract changes go through the coordinator.
 - Report failures as they are.

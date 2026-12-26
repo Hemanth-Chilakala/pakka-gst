@@ -382,7 +382,7 @@ def test_command_line_says_plainly_what_is_missing(world, capsys, monkeypatch, t
         assert cli.main(["--version", "2", *args]) == 2
         said = capsys.readouterr().err
         assert text in said and "Traceback" not in said
-    assert cli.build_parser().parse_args(["--demo"]).version == 1
+    assert cli.build_parser().parse_args(["--demo"]).version == 2
 
 
 def test_browser_shows_version_2_and_both_first_reads(tmp_path, world, adapter_answers):

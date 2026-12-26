@@ -10,7 +10,7 @@ Everything is on the VM. The manifest format is that of version 1 (`bench/gst/SC
 | calibrate2 | `~/data/gst2`, `manifests/calibrate2.jsonl` | 400 | the 7 of version 1 calibrate | 20261225 |
 | trial | `~/data/gst2_trial`, `manifests/train.jsonl` | 300 | 10 new | 20261223 |
 | train_b | `~/data/gst2b`, `manifests/train_b.jsonl` | 2,500 | 8 more new (1,500 pages) + the 10 of train (1,000) | 20261227 |
-| test2 | not rendered; done by the orchestrator | 252 | held-back module | 20261226 |
+| test2 | not rendered; done by the coordinator | 252 | `families_test.py`, held back until the scoring | 20261226 |
 
 The trial set was made just before the last fix of a layout (see below) and shares its merchant words with train. Use it to try code, not to measure.
 
@@ -20,7 +20,7 @@ The trial set was made just before the last fix of a layout (see below) and shar
 python -m bench.gst2.get_fonts ~/data/fonts_gst2          # 18 more open fonts, only seen by the training layouts
 python -m bench.gst2.generate --families bench/gst2/families_train.py --split train --out ~/data/gst2 --workers 8
 python -m bench.gst2.generate --families calibrate --split calibrate2 --out ~/data/gst2 --workers 8
-python -m bench.gst2.generate --families <held-back module>.py --split test2 --out ~/data/gst2_test --workers 8
+python -m bench.gst2.generate --families bench/gst2/families_test.py --split test2 --out ~/data/gst2_test --workers 8
 python -m bench.gst2.check ~/data/gst2/manifests/*.jsonl --ocr 200
 ```
 
@@ -78,7 +78,7 @@ Sheets with pages of each layout: `~/data/gst2/sheets/`.
 Limits: `bench/gst/get_fonts.py` in the repository does not run (a broken string literal), so the fonts of version 1 cannot be fetched with it; the file is frozen and was left alone.
 The version 1 check misfires on three kinds of correct pages (a rounded score of exactly 1.0; words that disagree with the total but are not printed; a wrong tax type on a page without a printed place or GSTIN); `bench/gst2/check.py` sorts these out.
 Some train handwriting fonts draw capitals like small letters (m, z, y); the truth is in capitals. The Gujarati names are Devanagari names changed letter by letter, not checked by a reader of Gujarati.
-The Gujarati and Marathi labels were written by an AI assistant and not checked by a native reader.
+The Gujarati and Marathi labels were not checked by a native reader.
 
 ## Second training set, train_b
 

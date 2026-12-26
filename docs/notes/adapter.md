@@ -120,7 +120,7 @@ taught as printed, it would learn to guess.
 
 | | | Why |
 |---|---|---|
-| Parts | language model (`qkv_proj`, `o_proj`, `up_gate_proj`, `down_proj`) and the connector; vision encoder frozen | the usual choice for reading tasks; [GranViT](https://arxiv.org/pdf/2510.21501) reports little gain from tuning the encoder. Six trial steps with it were 13% slower (17% fewer tokens a second) |
+| Parts | text decoder (`qkv_proj`, `o_proj`, `up_gate_proj`, `down_proj`) and the connector; vision encoder frozen | the usual choice for reading tasks; [GranViT](https://arxiv.org/pdf/2510.21501) reports little gain from tuning the encoder. Six trial steps with it were 13% slower (17% fewer tokens a second) |
 | Rank, alpha | 32, 64, no dropout | as in [SAVIOR](https://arxiv.org/pdf/2611.27319), LoRA for OCR |
 | Learning rate | 2e-4, 5% warm-up, cosine down to 1e-5, AdamW, no weight decay | between the two rates of that paper (1e-4, 5e-4) |
 | Step | 4 pages with their crops, about 16,000 tokens; gradients clipped at 1.0 | |
@@ -170,7 +170,7 @@ Written on 24 December 2026 before the first step; the rule when it replaces run
   (tag `swapped_parties`), the weak spot seen in the closer looks; the rest are drawn at random. One pass, 802 steps.
 - **Learning rate 1e-4**, half of run 1, 5% warm-up, cosine down to 5e-6. Run 1 ended at 1e-5. Starting again at 2e-4 would first undo part of what was learnt; much less would hardly learn 8 new layouts in one pass.
 - **Labels** as in run 1; 4,829 printed values are left out of the loss (the new pages are harder), 217 covered ones are null. Also left out: one
-  buyer GSTIN of the new set that is hard to read, and `taxable_value` on an old page where the label says absent but the tax table shows it. The data agent found six such pages in the first
+  buyer GSTIN of the new set that is hard to read, and `taxable_value` on an old page where the label says absent but the tax table shows it. Six such pages were found in the first
   training set after run 1; run 1 saw them with the wrong label (6 of 2,500 pages), and only one of them is drawn into this mix.
 - **Closer looks** as in run 1, one crop and up to four questions per page. They have improved everywhere, so their share stays.
 - **Watched pages:** the 40 of run 1, still never trained on, and 40 new ones. At step 0 the loss on the old ones must be that of run 1 at its end (0.0168 and 0.1117); this checks that the adapter was loaded rightly.
@@ -234,5 +234,5 @@ weights and config; both are checked before an upload and at loading. Every reco
 - 150 pages, 5 layouts. The fit pages were also used to shape the training data (how the pipeline aims, the rule for illegible values), so the gain on them is a little too kind. Three checkpoints in all were looked at on them.
 - Hindi, Marathi and Gujarati only as in the training layouts. Receipts (CORD) and other documents were not trained.
 - A model trained on the same kind of errors may be surer of its mistakes. Its probabilities must be weighed again (`tune/` does not do that; the trust layer's weights are learnt anew on fit).
-- **An unplanned look:** while preparing, the training agent printed three stored Read A answers of the original model from the mixed cache of version 1 without filtering by split. They may have been
+- **An unplanned look:** while the training was prepared, three stored Read A answers of the original model were printed from the mixed cache of version 1 without filtering by split. They may have been
   calibrate or test pages. Neither the pages nor their truth were seen, and nothing was changed because of them. After that only an extract with the fit pages was used.

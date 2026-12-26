@@ -503,7 +503,7 @@ def test_huge_pixel_photo_and_errors_give_clear_messages_without_traceback(tmp_p
 
     err_buf = io.StringIO()
     with contextlib.redirect_stderr(err_buf):
-        rc = app_main(["--model", str(tmp_path / "missing_weights")])
+        rc = app_main(["--version", "1", "--model", str(tmp_path / "missing_weights")])
     assert rc == 2
     err_text = err_buf.getvalue()
     assert "not found" in err_text.lower()
@@ -899,5 +899,5 @@ def test_own_bills_stay_out_of_the_released_answers(monkeypatch, args, folder):
         raise FileNotFoundError("stopped by the test")
 
     monkeypatch.setattr(runner, "PipelineRunner", stop)
-    assert cli.main(args) == 2
+    assert cli.main(["--version", "1", *args]) == 2
     assert seen == [folder]
