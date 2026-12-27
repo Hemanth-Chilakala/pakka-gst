@@ -305,6 +305,7 @@ def test_browser_static_export_site_works_standalone(tmp_path: Path):
             page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
 
             page.goto(static_url + "/index.html", wait_until="networkidle")
+            assert page.locator("#local-pill").inner_text().strip() == "Edits stay in this browser"
             assert page.locator("#simulated-banner").is_hidden()
             assert page.locator("#real-demo-banner").is_visible()
             assert "Real Patram 1.5 output on synthetic development bills" in page.locator("#real-demo-banner").inner_text()
