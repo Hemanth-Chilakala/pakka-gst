@@ -43,6 +43,7 @@
       nav_review: "Review desk",
       nav_export: "Export",
       local_notice_short: "Bills stay on this machine",
+      static_notice_short: "Edits stay in this browser",
       simulated_title: "Sample data, not model output",
       simulated_detail: "Showing hand-prepared results for smoke bills until real model output is loaded.",
       real_demo_title: "Real Patram 1.5 output on synthetic development bills",
@@ -253,6 +254,7 @@
       nav_review: "समीक्षा डेस्क",
       nav_export: "एक्सपोर्ट",
       local_notice_short: "बिल इसी मशीन पर रहते हैं",
+      static_notice_short: "बदलाव इसी ब्राउज़र में रहते हैं",
       simulated_title: "Sample data, not model output (नमूना डेटा)",
       simulated_detail: "असली मॉडल आउटपुट लोड होने तक 12 स्मोक बिलों के नमूना परिणाम दिखाए जा रहे हैं।",
       real_demo_title: "सिंथेटिक विकास बिलों पर असली Patram 1.5 आउटपुट",
@@ -1059,7 +1061,7 @@
     const host = state.serverState.remote_host;
     document.querySelector("#local-pill span").textContent = host
       ? tf("remote_notice_short", { host })
-      : t("local_notice_short");
+      : t(isStaticMode ? "static_notice_short" : "local_notice_short");
     renderPolicyStrip();
   }
 
