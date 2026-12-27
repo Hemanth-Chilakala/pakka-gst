@@ -1,0 +1,229 @@
+old_id,new_id,author_date,first_line
+8483113c12d95c19f671840701bc809565cb7f17,edae85dfad02fa133b6228491fb6c248e356dcd3,2026-12-22T13:25:03+05:30,"Add build spec, shared types and VM helper"
+08468bedd685804e2b3c6ddf24afc21674dde702,f0d2b7c98ab83002a7e87c63cef71c7a1a51af2e,2026-12-22T13:30:40+05:30,Tighten evaluation contract after design review
+78c5613395ffb04363a7acb62348c605abdcd2c9,6adec2143eeb4ff20dd159831509db3ea0e1fef8,2026-12-22T13:31:24+05:30,"Add replay reader, generation cache and job queue"
+71104ebb627f757351c822bf3bde8ef07c08792c,0d2863ccc3425a50c9575bb856207573e0c68abb,2026-12-22T13:32:00+05:30,"Fill token ids, truncation, backend and dtype in cached generations"
+8dc286d65bcdbd9b95e4f10d3159cdab9eb5bbf2,ec828239db33d468bf4987e09afbb466e1fb8f89,2026-12-22T13:33:22+05:30,Add GST rules with four outcomes and shared blame
+5a6b6e0c843e5393c081c14fbc6cd589fae8f9d5,71e53c619aada1eb034081430749f64cf4a4e216,2026-12-22T13:33:34+05:30,"Add GST bench schema, bill logic and font record"
+8ebc4c2fc851fbf2778c66b9d3d619df5e40c408,bd9248ca54f4a5c1961964bcb53ef42d64cc6af8,2026-12-22T13:37:46+05:30,Add pinned loaders and frozen nested subsets for DUDE and CORD
+4c1ad5888854f1268b55e714b610bc614f6c7c9a,f087275b6d91c2b85ee40b5484cc9b7d6b9e3068,2026-12-22T13:39:11+05:30,"Add signals: label evidence, beliefs, witness, crops, injection, suggestions"
+f49a6e1aca7ae2cfe8b7d27fef9e2978b2748560,ea2f3a477d82cd2e1024be9bd972287eaa57e641,2026-12-22T13:39:14+05:30,"Add evaluation metrics and judging rules, checked against the official DUDE code"
+e794e4e2add17728430a70441ec11b1006fab318,7929ee4716e877453aff46e0e60c6c03dc3d67fc,2026-12-22T13:40:12+05:30,"Fix threshold order, size calibration set, limit DUDE transcripts"
+57baebafeae11504abcd0d8101549e7a7c1e262d,4c38a6f0ae32ff03b145fde2c47963cbe2ed6ccc,2026-12-22T13:43:11+05:30,"Add trust model, document-level certificate and baselines in one interface"
+8ed13d6415ca9dbde926092180cec75a9a65359a,29b3d89f34e29cbb37f884a0c687ecf30909bc0f,2026-12-22T13:43:16+05:30,"Add local engine with shared page cache and continuous batching, batch command and validation set"
+88562994d46f37cdb566798add14ca391a600c3f,2b3c5098f6854e6f8273a3a684523b3cb171d24e,2026-12-22T13:45:51+05:30,Add Kaggle runner and prompt probe
+89e39680a845c82ad692750727f82625930de9f3,e0884b8c8cf5a3eb82b8c61103144e61dc702095,2026-12-22T13:46:13+05:30,"Add bill pipeline, question answering, prompts and command line"
+8dcff913bcdd31a6be188ab11e3344d4115e5240,3190a59e28b5ee89d92df678bb041d995ccfd4bd,2026-12-22T13:46:14+05:30,Add GST bill generator and 12-page smoke set
+46f104173fc40d3f84e29b0d5e8b4f11f8371130,8f8952fcdbbbdb86c6b7d94e416156d96ac20c08,2026-12-22T13:46:37+05:30,Add letterbox helper: crop sizes the model does not distort
+860e9a87801260d9a04eb1e61a3f3fac9c512280,ca88a76b0705c5d883df24eba076d3b9600be5b6,2026-12-22T13:50:29+05:30,"Add evaluate.py: shared recipe for all systems, integrity checks, tables, figures and tier plan"
+bc25ff4a460c46c919963359e607fdf31c586c3a,add0009d6efb232a62a947a9c304ee927e0a99e5,2026-12-22T13:54:01+05:30,"Measure legibility in the worst direction, add checker, tests and mark records"
+0b819c44219b58ffc0ee1dbf12bf68e34015bb3d,2ea17f85f745244d21db95def78361d4096b3ee0,2026-12-22T13:56:14+05:30,"Tune label evidence, witness and injection checks on fit-split pages"
+6ab68f062ffc2f8b350074c60b2bf8db650a3e9c,64b6803859aeaf2cd229337c43c64f9b045e61c1,2026-12-22T13:57:06+05:30,Add vLLM engine and multi-step Kaggle session with fast weight copy
+a629b2ed8e5afb6acd8c7f663103ec5f913603d7,bd23c0d2e5c3b02310940a9670291da5ea010717,2026-12-22T13:59:43+05:30,"Let a heading name one GSTIN, weaken rupee-sign slips, use undistorted crops"
+611d8560acff94975ca114ec0774e6beb7b20aca,5120ad9e05c26640565798902aa8ce7107db92b4,2026-12-22T14:01:10+05:30,"Veto readings marked unclear, test the command line, make shared helpers public"
+33dfffd2ce9ba410bbcaa0aa64bf73ed1c2518d3,6d2d5a1d4a993ee5e8e9eb4331c004cb28bd1139,2026-12-22T14:03:12+05:30,"Compare backends by parsed field, probe prompts on the smoke bills"
+5574db62898c4f38d7dbe5f32a9012b21b600ce4,23a624c103f9387a1c041c8203dad290b67f360a,2026-12-22T14:05:51+05:30,Fix hand-set default policy: no trust from the mere absence of bad signs
+3e6ba3f2a8fede87781337c615c01ca2e3d341e3,95eaa188ea2cdba95215f2909087e8267d2367d0,2026-12-22T14:10:50+05:30,"Finish GST generator: five legibility measures, leak probe, README"
+3ccdd3abde70b7f10e91b6bb9d7def8bf3e8c9a5,ad1b3580e76364136b63f71b4c25bb50a0ed0837,2026-12-22T14:12:02+05:30,"Add HTTP reader for a vLLM server, document the backends"
+50fb0d7498fafb2b48e93c363f79de33c316198a,eafef16af244e00d306516eb18e01e509574ead0,2026-12-22T14:13:13+05:30,Add 40-bill synthetic Indian GST challenge set in bench/challenge
+b4488e6a7e3a0d8afd7c255afb04c7782f21681d,ca2b0db5ddcf75718c1180720ba2464b61c3300a,2026-12-22T14:13:32+05:30,"Connect GST and challenge sets, add no-defence run, data notes and clearer figures"
+9ded8fafe16102fb46290ec12028411eef927661,5b65a1e880a95bd0cebd490e5b68b1280e8cdf8d,2026-12-22T14:17:19+05:30,"Spec: bet size fixed on fit, stricter crop adoption, structural vetoes"
+b5fd15d7d6c189ad95cf8b0438628c341f102fb4,480d1e1604a16ff5e8433c02f7e694ed032d46ea,2026-12-22T14:20:46+05:30,"Publish certification plans and attempts, treat failed outputs as failures everywhere, gate the challenge set"
+b36f4f3d127e7cee491e4064c1a6e7189f5ec4b8,5e26128d2a76438a9bcb132f0b54cbfb87b1bf09,2026-12-22T14:21:43+05:30,"Freeze GST splits: add manifests, refresh smoke set, disclose how limits were set"
+ccb3420f7a6fa5d721feea1192f8c247ff1f5278,c35942a1629281dc4215a9d42ff5ba3afa10745f,2026-12-22T14:22:03+05:30,Start disclosure list for the write-up
+a1b0512a284ec4e7c7cb0db945673429c5a4108a,d66167eb31f25ae02f78e334e79d1017247ead32,2026-12-22T14:22:14+05:30,Add stress-set limits to the disclosure list
+f34f048d7838f1c7b87ce8a0a48a3132e07d3991,3772f77cfdc3d926d4af95da9b16d8a40a9e03d7,2026-12-22T14:24:18+05:30,"Freeze the GST test set, test that intervals resample its 84 bills"
+8c1aeed5da08b9ad4c05af98ecb3f9ef04853e4a,4970167f41350d3961d2501c9cf9288b022a0379,2026-12-22T14:24:38+05:30,"Fix GST reform dates, CH-25/CH-31 phone shadows, and add specimen footer"
+590d75af18ba51e5152134d53f901436f76dba77,aab66b28f880def60bbefea55648382259415402,2026-12-22T14:24:42+05:30,Freeze bench/challenge manifest.jsonl SHA-256 in FROZEN
+8ed664b5090e65bd828919182af829bba9e9dfcd,7d4b41c37d559f8f2fbbba0b9e142f30b05e8ea6,2026-12-22T14:25:23+05:30,Use all 84 GST test bills from tier M on
+c7c2b662bac870743516103b81a7a065decb4c3b,023d48aad68e63babe9d4f1017704bfbaff617d9,2026-12-22T14:25:23+05:30,Pin line endings so frozen hashes match on every system
+82f64355d4ec442fe4b7ab6612e2c745b0b30936,05d51e0ccd4d8b195df2ab4b999cab340ba8bfdf,2026-12-22T14:28:38+05:30,Challenge set: CH-31 buyer GSTIN is unreadable at the fold; refreeze
+210ed75875526d427153128477c3ec95c0efdd53,a92c2e0193a3e346e2537832eadbb624fbeed325,2026-12-22T14:29:50+05:30,"Size GPU key/value memory from the fullest GPU, relay progress lines from the kernel"
+594cd5f35425dd196a2a0988b8609f1e8cc4866c,0e618c148fcc40e559a753a1fbf7535c7ead9f8b,2026-12-22T14:30:12+05:30,"Register the challenge set as test only, queue test pages only on request"
+d233cc5d80503633ac5a007a7b79eab0558ae40e,029f1aa09b1db99341f9227a50d861368cf34ab1,2026-12-22T14:30:26+05:30,Challenge README: score against printed values
+99e278f29b5ddfb3161a579b27f3c069dd2930dd,b901f608ac14cd76445649c97a731ae471770849,2026-12-22T14:43:29+05:30,"Run vLLM tensor-parallel only, stop a session step when a worker dies"
+3b45c620606a708c7e5d151250589885f5a29176,3bb3b095e675c8857e3710c564083eea9aa751d0,2026-12-22T14:56:49+05:30,"Rules: printed rates, complete adjustment sets, unexplained differences go to review"
+7399fc09f93297ee6780ef6fd6ffa72c6e292b7e,b37edca1e772e3c49146eba4c32f2b8eeaec0716,2026-12-22T14:56:50+05:30,"Structural vetoes for every silent wrong accept of the review, stronger token baseline"
+9108f66b827093c420ba674875658c899065304d,4233e7fe0bba3a5f7e39dfd1027d5047b9024d69,2026-12-22T14:56:50+05:30,Review findings and real Patram slips as regression tests under an accept-everything threshold
+f4e11fb696a1d0446f05950244ae34af906e75f3,f7cb4b30ab707792ebe9e7822de26fa75d4b7b1a,2026-12-22T14:57:22+05:30,Spec: state the two narrow exceptions for crop re-reads
+4bfbc88afbbb895f9140000d2c348ce70bcecd3c,1436165b325450c7551b45d9b0ebec0cee2aafa5,2026-12-22T15:05:35+05:30,"Evals: veto counts, policy files as the certificate record, no crop adoption on receipts"
+4ad94ca9543bc9633af10d16227baa2da177b013,f13198785d4a6da5d8b22e80251b210565b91592,2026-12-22T15:07:48+05:30,Spec: accept only with positive proof
+46a5b407089b62644a3a87bb9973bb36cf403175,c298c693f6d8f4e289bacdace7cf162f3d617cbb,2026-12-22T15:16:45+05:30,"Evals: freeze the plan on fit in a committed file, then certify and test only against it"
+917cf78ed5d05f304ddefe5f3c075190d4f31748,95ab3e6f8c45b63d86a9fbec637748d02d8a709b,2026-12-22T15:18:25+05:30,Give vLLM room for the largest image the processor can make
+5ab8d0fa6c0d36a8368889976b5a305a114f7ae9,7f700b2cfc5c7e273d5cf158321104a4ba539f19,2026-12-22T15:18:58+05:30,"Data statement: proof on CORD and DUDE, and the rule that picks its version on fit"
+c8630b4fddd79686686fcec50679ee5baf5be68b,099ad4d479da3188292a8d04f70f6e775f66691b,2026-12-22T15:24:10+05:30,"Evals: proof before trust on receipts in two versions, chosen on fit and stored in the plan"
+f5e9fae63e253775ece8e9c9270e81afaa80909b,6eee521713d0f01f7d97c3930f96bc8ab75c0aa3,2026-12-22T15:27:45+05:30,WIP: accept a field only with positive proof
+fa0b590d754ffe57842fa7dae5987d43043cde3b,0a06b404973b69ef443af79170d15c6717b7d6e7,2026-12-22T15:27:46+05:30,Handoff note B: proof gate and second review
+8275b3151a1930cc930b2146423e834d72bdb2a1,a690d8c2d24135ab39c2a221ada854e4e4c39452,2026-12-22T15:27:51+05:30,Handoff note B: correct the test count
+9df907929e54c41d1d73ba74267e9b3389c44af3,b9e8dae2a4707ab2e89c6c0a6126790e437ae1c8,2026-12-22T15:30:39+05:30,"Resume note: state, frozen sets and order of work"
+f2055fb47d59b8c649f6c252d15317819e6c6768,da6cb10c148537a5f54db4b05717c99912dffab5,2026-12-22T15:31:15+05:30,"Handoff note A: reader, GPU agreement check, fit queue, RunPod facts"
+0a4b9b8b3ca06718af44db7d1df23cd3519215bf,dfc011e0f002ccdc4db2152d65c0abba13c2aeda,2026-12-22T15:32:45+05:30,"App: GST purchase bill review desk, demo data, static exporter, and tests"
+78e8d666ab51895f04ba170425e5b17256d53c3c,06c395d8c500db544280d3bddfc5aed976e65a1f,2026-12-22T15:35:23+05:30,App tests: verify live Config.today and dynamic reason text rendering
+052ba5957ae1037f8a227c4e3d4efa2b3a520551,1acc33981ae6459b33204cef1a5182c8c7f36605,2026-12-22T15:36:09+05:30,"Resume note: app finished, first GPU agreement result"
+65009eb58a49489c5801e83a300158a6cbbff175,57f5f89f023648e408ae66effcc6fcfb35ae185b,2026-12-22T18:33:33+05:30,"Evals: refuse without an active proof gate, all OCR words or a single engine; headline on GST coverage"
+a7bb6c7108d3863cbe4a52742f545b4dba86b74f,c9467e5d0ad375119ca1456b59208bb77d104b12,2026-12-22T18:33:50+05:30,"Questions: proof in two versions, STRICT and AGREE, before and after the crop"
+db35118cc9decd449684ef7a76b4165f10cd91bf,3841332d7117e53c1221e5094bdeb3ddfdac2871,2026-12-22T18:33:51+05:30,"Proof gate: parts in doubt prove no total, old policy files are refused, tests for the second review"
+e051bf816116e0b0890f71e67f8c57d54fc9e1b9,581c8d582ec12ccfc71a6a5b15c68e179d422e93,2026-12-22T18:35:15+05:30,"WIP: Runpod API client and budget guard, untested and on hold"
+1fa3ba4d41fb81e0feb3adb91eee256d2c9df739,4e280cccf81091b0b91816e7708a0764ad60ad97,2026-12-22T18:35:15+05:30,"Reader: pass rule for a GPU engine, and spare memory so vLLM's image encoder cannot run out"
+ecb2153416eeecf3acf84e728568bfb88b2f7a23,efb19c4ee0440bfd567350c5f95b72bebfb8ae5e,2026-12-22T18:37:01+05:30,Evals: the engine acceptance check is not part of the frozen decision code
+29a303651a0d86b680f391b322fa89b555d207ed,ac7031064d6fdb1fb7729bd6f43c3d7cc5e96069,2026-12-22T18:40:25+05:30,"Kaggle: one session validates the engines, applies the pass rule and answers the queue; crashes resume"
+6426cde6aaeefb49b9413161b72539f0e8f43b85,da540fee7ef15a44b5eea739b032da3a62ef2a71,2026-12-22T18:41:53+05:30,"Prompt probe: findings, scores and raw answers"
+1e47b659bf6f77f2a0aa6cdc68220c101f237034,7f5f9d22d0b44ac3f31d11280b5509e0ae45c7e3,2026-12-22T18:42:46+05:30,Disclose that simulated runs used test labels
+6da825021f0984574a4b526a3b07c88a66623f04,e498048eaaccedbc3d61cdec9c3ba905b4d489ce,2026-12-22T18:54:14+05:30,"Layouts of real transcripts: labels name their own table, more Hindi labels, services sold are no charges"
+c720c2695801c2c5fca80d57cd4f56bc48c470d9,c36dbff7ac930ca078696f9c33917a2f86dd42d0,2026-12-22T18:54:14+05:30,Crop prompt: null wording for the buyer's GSTIN and the taxes only; read A and read B unchanged
+52097e7578c30c2ca9a6bbbfd34c5e8005ccfd73,d087facc6a4011be86bfb2dbbf0b719cf9b29381,2026-12-22T18:54:14+05:30,Parts of one value that contradict each other or cannot exist are never normalised away
+440ba6792dee2063402aacb248468722944c1397,2fbe931bb2500a03394b0203b9e2fffae2772ed7,2026-12-22T18:54:46+05:30,"Handoff note B: second review closed, numbers after the normaliser fix"
+155e39dcb22162c3238fb859109a7e1211bab56c,dcb85f251173085bfded39802a7cb048170e9bec,2026-12-22T18:56:16+05:30,Data statement: the same written rule decides on fit whether a crop may replace a GST value
+545b3f6eb1d9e68d4e48cc5a7ad843c87f4e0415,e0ccafde69ed8079bafdb33842a40de14dc316c9,2026-12-22T19:06:54+05:30,Disclosures: third review
+2d96f050a3e5687268046100c983d37018fc122f,013bd12b35284cdb218163b4e65c96b40f07b0b5,2026-12-22T19:13:12+05:30,The fit split decides by the written rule whether a crop may replace a GST value; one command shows the fit split
+f74d1483cb49e881909cb18a5f345b062174fb30,c1beb2ee733cfdbd0ddb85d18a455d2926123d03,2026-12-22T19:13:12+05:30,"Simulated runs use fit pages only, by code: the stand-in refuses every other label"
+b71f69a244839347419e769bf2a1d1a8071bb9a6,eb2a74fe370da34e76830c6c7f0e3a9c319d4dca,2026-12-22T19:13:13+05:30,"Judges: a sign, currency, percent, unit, scale, grouping, paise or state that conflicts with the print is never right"
+372d92028f7e84b95949e0f521c782fd0ae009b0,c4301df61f38dcbd37e27b78f2afcca465c79bad,2026-12-22T19:17:09+05:30,"The committed plan is checked before any page outside fit is loaded, queued or answered; a veto without a reason is an error"
+4bf797365fafbf4736606d05b7989f90dd67248f,54d89548023fe38961c3f0ac3b04a2e77a25515d,2026-12-22T19:17:10+05:30,"Report: certification per system, the baseline's second read and its cost, Pakka without crop re-read on the same answers"
+083a044d6c948cc6371ce145a0a8fc155eba00f4,542576a0a55355e18cf11b8d664720f21aa9df2a,2026-12-22T19:18:08+05:30,"Judges: a currency code written against its number is a currency, inside a part number it is not"
+802455b60d7ad1be3a07e01c6f55f6a33d5e9574,5cb223382bf7a1135ac1289658c5da4923775615,2026-12-22T19:20:09+05:30,"The look at the fit split names its tier and the engine it needs, and runs inside the simulation"
+77509a56565f4de05e7c371085dd9efc4232bfa9,38ffad5f29c526507c743aafc6934ddab65cb3fa,2026-12-22T19:20:30+05:30,"Closed line: a value is proven only if everything on its line, in the next cell and on the next line is understood"
+751754f6de69e9f24f4ac52f17d9bd6be6ed780f,361759527fa6d0396ba98a8205676f38a5050905,2026-12-22T19:21:57+05:30,The frozen plan holds the pipeline setting that goes with the crop choice; judge rules are fixed from now on
+228df3f2ea187ff601a2969a73316917324f838e,4a9b6366ff1c8226051bcd4ef75ab48759adb8be,2026-12-22T19:31:41+05:30,"Closed totals block: every amount line from the taxable value on is understood and fits one sum; only located, uncontradicted amounts prove another"
+0d4c7486d517b84a34f0a4fe6a0782cb7b503213,ca8812fa016d70a089a2963e43e46559c2ce7a29,2026-12-22T19:33:59+05:30,"Portable reader: rows grow on demand, so more fit in memory; Kaggle check finds its reference file"
+5740b545e8c71f23383d9b59c23f852f78ea5a86,6c01a3a0dc5900a606c10c70cf0eeb611794ce32,2026-12-22T19:37:11+05:30,"Attack generator: add GST bill model, check digits, Indian amount words, and 2D page canvas"
+41703b2148172ac220c0a7c638f925d05c320bae,bc1cb28727975bcfc1a6e9b74c74335793049f8d,2026-12-22T19:37:14+05:30,"Attack generator: add 10 public GST invoice layouts, honest cases, and 20 adversarial attack families"
+367674f2e0e5fa0a19f3e7332043388caf474bf2,5c1530065286c454d80220f31a600f09e71e6345,2026-12-22T19:37:16+05:30,"Attack generator: add parallel runner, generator unit tests, and one-page README"
+7aa61888b9904077f9a11231951758726ee0f361,e4046fd9e73f049c80ff54f1097c5902c42cc84f,2026-12-22T19:38:10+05:30,Closed party: a GSTIN counts only when its own block leads to its party's name or explicit heading
+f0fc9dba1dae595d6faf87d0453e0c641e600352,d0042257d8188941dbe8f50b1311e6fe85b6fd49,2026-12-22T19:41:09+05:30,"Spec: closed evidence, value on the page, document type"
+4c4524c38280732ecc7ff3c7f41e7ccbdeedf8f2,6d0218391f8f6426a740f4c8667c6cb65b468c04,2026-12-22T19:43:27+05:30,Questions: whole answers at the label the question names; a policy is bound to its task and gate; a broken veto is an error
+0b3d8805af964e79c355f957a122f49e964a70eb,152fae90315a304acb72cb8b3b1f9fce2caca550,2026-12-22T19:48:13+05:30,Photo set: print pack of 20 synthetic bills for real phone photos
+fc1dc7e822f921c7fcf8e2600820868547a90971,4f3e04dc5acb1b5d8a8ddc53a999e37f04e502ca,2026-12-22T19:52:26+05:30,"Labels: supply state, document date, party details; totals in one row; GSTIN above the letterhead"
+226cf3e626a7798d20a5a11f74e4ebc32dadb902,1af1ca0348b21dfd56d46db97d99320f8d8e5ea5,2026-12-22T20:12:58+05:30,"Page gate: document type, second bill, value located on the page, unknown labels as rivals, signs below a header"
+031cab11c20ac4c2d4c0326d89802687378ea6c5,7f75e117a5e526d1bd479d50c1a881746f28b6c1,2026-12-22T20:20:37+05:30,"Portable reader: no second copy of a page in memory, and one row less instead of dying when a GPU is full"
+489d1a7d28859a6cd32cdca8bd5fc68a6d4e2971,f8c41e69888a05a1385e4b2a92a01c29f7880bd7,2026-12-22T20:26:13+05:30,Unknown labels: any short text before a number is a label until the grammar knows it; goods and money are not; a bare date far from the invoice number is a rival
+52d01cc2bc7abc7441eeaf6dc0522c7f3dd50878,3444ce45f050bc24c358aa39f3b232dcc37f80de,2026-12-22T20:34:42+05:30,"Handoff note B: third review and attack classes closed, new numbers"
+b03b2ddf331574d61e2684e9a93792cd3613c20c,123d0dd57cc67fd5737d793d96574c6c174d2b9a,2026-12-22T20:39:46+05:30,Policies made by the evaluation say which task they are for; fixture of the proof choice gives its reasons
+a90c8cd5d9f227778f3a852cce087ce4b508d055,a289f90186ff2fd57d17b0cdca27fabd263aa021,2026-12-22T20:55:12+05:30,"Photo set in the evaluation: test pages only, policy of the GST set, closed until a plan is committed and every open value has a label"
+bad65be2f23fadecacfd9305c19a07f236edf9be,9bd12e31c6440e95e4793de56a84c68edc35f734,2026-12-22T20:55:15+05:30,"Phone photos to data set: page by code and words, pixels only, legible left open where OCR cannot settle it"
+9fa4a7eb6d375e448545d7b5c2d29d84b297c03b,360318bb87748534c54faa27757ef8f05714f8a5,2026-12-22T20:58:03+05:30,"Page gate: the kind of document in a type cell, and sentences that deny a tax invoice or input tax credit"
+d29801e20627ce00358b9495bd819326158feafe,0c641559da69e88baab1a35024134585421ad27b,2026-12-22T20:58:04+05:30,"Trust layer three times faster: a page keeps its figures, labels and spots; parsers remember; same decisions"
+f1aeb3cc8cfb399a5a6a9f7d91676b1c44b56d23,fa7e66789bfe7c2df5cb037ebae9673a11006f04,2026-12-22T21:05:47+05:30,Disclosures: what reads the locked photos before the freeze
+b32a4abb53b8d88084a29ca82b583c14979e45f3,20aa6fcc3b596ce6ded0ee3805578a87e654384a,2026-12-22T21:08:07+05:30,"Portable reader: unwritten cache memory is zero, so its padding can never reach an answer as NaN"
+e95418222f48de026cc1fc4568ba53f0cf122d7d,9da0ac31a83a5fc1046c0b7d981dfbb46ee13874,2026-12-23T00:22:59+05:30,"Errors on the fit split, value by value: a command that tunes nothing and reads no other split"
+e04fa5e65325a74f168d7b5b65b4eb79f9a3f951,ddbd7daaaceceaf9282d7958d4a156311937928c,2026-12-23T00:23:00+05:30,"Fit errors before the crops: wrong values that get through, right values held back, notes for B"
+bb6c6a4a5c83f44ffde5cf254fa90c73dee1f3ce,96787804e430f986d40981dff2d176554ac260f0,2026-12-23T00:23:29+05:30,Fit errors: all 11 endless receipt transcripts repeat the same mark
+72c7ba72434d68eeac0ca99a24ae0791f75afe84,8b602f35fce99bfad19c09f4566cb01f7cb65853,2026-12-23T00:28:49+05:30,Portable reader stops an answer that repeats itself without end; probe for read B wordings on fit pages
+289897eb246835939f05afc10d92f01a42d01f67,398d16a974b09ec0d0a0113ee2a43bca61df0a5f,2026-12-23T00:33:22+05:30,"Rules: a tax summary is no item table, lines that miss the taxable value hold it, and without a printed rate some mix of rates must give the tax"
+bc991ba24bd6227b580c5e7376175c3089d6e8a2,a092823f025f8dbc58abc76d64f419b0d8328c50,2026-12-23T00:46:00+05:30,"Loops, instruction lines, addresses: what stands above an endless transcript can be proven, an instruction holds only the fields it can change, the state in an address is no place of supply"
+cccd5ec4ce9a020315df5e9e07291ee8e5b81e18,64c24a964745f19ab263e3fe2a72a46393a0ffaf,2026-12-23T01:01:01+05:30,"Amount lines: a wrong amount of the first reading falls alone, the misread Hindi half of a label, tax summaries inside the block, signs on their own line, pieces of OCR figures"
+a4e059886b5dec86c08f75fba15c558fdca4fb7f,cd062e47929297944fed09a2ef56f77d5b07b80e,2026-12-23T01:03:56+05:30,A date goes out without its time of day; look-alike characters in a number lower the trust; proof gate 5
+36515dd0d7412864e07edb3010d3c07cca39b4bc,9cd082d3e35926c087dddebfbac9ee97f64487dc,2026-12-23T01:06:37+05:30,"Several OCR engines: a value is there when one of them shows it whole, a clean contradiction at the same place still blocks; crops stay with the first engine"
+386962e3ebe6edf8c161ad6d6ff72409e81b6e91,a894cbe43a067b9f710146d8ce390180c289f5ce,2026-12-23T01:25:01+05:30,"Receipts: rows as they are printed, rounding and discounts inside the sum, more label words; bold text stays in its line; a page on its side or upside down is turned first"
+b0f249ae7f00a06b28a1b35d8ec4c718ac478127,a6b1b0793d71a07fd17acc4331b2c57ba0633c8e,2026-12-23T01:29:23+05:30,The seller's own GSTIN misread by a character or two is no second firm on the page
+91e6bfc457d1b8fdf3cfdc90ce6ad8e458d74a86,c6d83642b169f9b6017bf5542c175b71d4f00da7,2026-12-23T01:43:10+05:30,"Closer look: a first reading that is no GSTIN yields to a valid one that the page shows, a city to the state at the label; a reply that is no GSTIN says nothing; wrapped amounts in words get a taller crop"
+e163a93d5d18f43da724c3fb709dad31e4d647f7,3b919fa493a0221ac986f9bf1616392c0ead56df,2026-12-23T01:47:36+05:30,"Handoff note B: the real fit reads, what changed and what is left"
+1242aa6308702be366f9847ab1a726705b4f8022,4e5b107b59af6da2cb5e7157e046b46eb0f094e2,2026-12-23T01:49:11+05:30,"Spec: two error definitions, declared before calibrate is opened; disclosure of why"
+bf21704fd7abe3d3c51c471bfcc03899ac2ebe2a,0312d8892fc5e284fa716223c0c79016bba94c59,2026-12-23T01:49:59+05:30,"Read B: leave out empty rows and skip what cannot be read; 26 endless answers become 12, no loss on the control pages"
+f79750e856091f5311a3c2945e48a8391a944ee7,ba212fe220645e0485eb9506c94233c75a9b5cd0,2026-12-23T02:08:00+05:30,Reader: the lower part of a page as a second try when Read B is cut off; test on 24 fit pages
+0e3e5fd174baeda331ca3e7683dcb6a4f647ecb7,a836f140d5e9deae2bbda759ea3cec91343a141a,2026-12-23T02:09:04+05:30,"Evaluation: two counts of errors side by side, the strict one with its own certification attempt; shares sent to a person and said not present; turned pages; twins in receipts and synthetic rows"
+c29b7d29ed200be4017cc21fa3b2bf87ec343e17,83305a876c76f9fd24fe17ed7580a554ed32cb84,2026-12-23T02:09:06+05:30,"Fit errors and data notes: both counts, with and without crops; the headline comparison favours the baseline on GST fit"
+510cb237a5ac063b498d06d38a4c722b0784de50,7a5966ec578d2aece5ebbb37c308205cb1fba00b,2026-12-23T02:20:40+05:30,Add RapidOCR witness and pinned ONNX model downloader
+761117ee098e30b3603aae0b5dc0765a59fff29c,2a799620560ea58a621860f74eacc5b3dfb49450,2026-12-23T02:20:41+05:30,Add unit and live tests for RapidWitness
+e204614af44ddfd06226b4afc1491c513fce4c88,43b959599905367207deb88d17d7f6e89c9bc690,2026-12-23T02:20:41+05:30,Document RapidWitness licences and fit-split benchmark tables
+8aa0c1003992e883b11c59da17585d2be3012457,854593bcf905b76cb52eceba31e6c55497fb4129,2026-12-23T02:28:04+05:30,Evaluation: GATE or SIGNAL chosen on fit before KEEP or ADOPT; both gates beside the baseline; the result of the comparison in plain words; leave one template out in tune
+71c6c2805f987883ab590c47539e19a75a685db5,fc2cbf75c403593b4e5fb179db90343524e572fd,2026-12-23T02:28:04+05:30,"Guard: the fit result of token_rules is recorded, from stored rows and from reading the pages again"
+d612a72a8f65454d895fb309ee8274a0555dbc74,7dd1e223075c0532bae65cb6b43ffc85897c40bd,2026-12-23T02:28:05+05:30,Data notes and disclosure 16: the gate was redesigned on fit after the headline comparison was behind
+e36a9ca235dca5aaf3b60980d4dad8408f54bf0a,48b4f82db404c209a994f0135344a17427539e73,2026-12-23T02:36:23+05:30,"Evaluation: two OCR engines for bills, Tesseract first; both are named in the evidence, checked and recorded in the plan; evals.ocr fills page words ahead"
+9947f4124a5b2aad64949fe26f44d027a0b28fda,53c327b289a24066c6d64ac51c187d5e3d4178c3,2026-12-23T02:48:25+05:30,"App: page-hold notices, dual OCR wiring, frozen plan config, proven-only switch, and field provenance"
+3f188a105bfbc11df93a352fdb3f0ac61331fdf7,344a2be2d5b6cd6a7cf6dda7399ad56d3ca98631,2026-12-23T02:48:30+05:30,"App tests and screenshots: page holds, dual OCR, frozen plan, provenance, EXIF, and error handling"
+bc754fe8123e2a82d66176ba60d1241986fe7c97,d59225f0ec5b74df25c17f17a1d6321cf41b27ca,2026-12-23T02:52:09+05:30,"Add pinned requirements.txt and requirements-gpu.txt, aligned with app/requirements.txt"
+2150c5422c0a908562838bdbcd1f0d0645849578,d76e3d30995ae6f1793ee3ba96cf0ecff707d545,2026-12-23T03:04:15+05:30,Signals: word boxes of a tilted page are levelled; comparisons of readings and OCR prints in a module of their own
+95771662006827e99a175d81e1120a7fc3020a5a,6f1eb366c14f855379f4e6dc59147caf77824299,2026-12-23T03:04:15+05:30,"Gate version 6: proof as a signal (SIGNAL) or a veto (GATE), two-source contradictions, one misread amount held alone, Read B may correct Read A"
+c0c87b5935cf29c235c6e762421b3ab48b529bdb,292169418e2af0d88b2d6dc1826d6c770cf823aa,2026-12-23T03:04:15+05:30,"Receipts: two OCR engines and proof by the payment line; a value filled in by another reading is an answer, not an abstention"
+a77f1acc647460b6fcb8941d3c1076fda557bee4,01d0a6422986257086b011c1f420ae35a3d76336,2026-12-23T03:04:16+05:30,"Attacks: saved policies, recorded token probabilities from fit, several engines"
+7cb49aa63c980ab5c4c1281e16a8f2162a6fb742,873fe908005e5e4bd0df99e98ff15f6f410afdf0,2026-12-23T03:16:18+05:30,Add clean-machine installation guide in docs/INSTALL.md
+f5c0ad2e68f85f69ab7fdf94d0f747a37e859320,ec9a2cc20a6a64c82319b0275a8d5205fb053e2c,2026-12-23T03:19:19+05:30,App: connect proven-only switch to pakka.trust.model GATE/SIGNAL Policy.with_mode
+e7206a8ea5efdc01bb4e27d08b2ac22304ee931f,8334fda13392b56be1206813578e790c41f78efb,2026-12-23T03:21:31+05:30,"Evaluation: KEEP and ADOPT rows apart in fit_errors, replaced and filled-in values counted for either reading, SIGNAL shown for CORD on fit; data notes follow gate version 6"
+193f72ef4d1082d5836bbba18aec6eab964282d7,fc29551d5961a40f8524095bb1f72fc4939c2205,2026-12-23T03:22:30+05:30,fit_errors: take out unfinished lines about the lower part of a page that slipped into the last commit
+99f07edb85aaf039c3a0ea21325c1ff3dff431c5,2962dbb8619b151ba68a8c1f59699c5b868f4b9f,2026-12-23T03:40:30+05:30,"Guard: token_rules recorded again on purpose, with the answers to the final wording of the second read (GST fit 1279 of 1800 at the target, before 1287)"
+00621cd06fb03f68f0dea1deddf8c9b13657fd53,e0c254a3c0139b22114a3d8be9147d36061ee3e0,2026-12-23T03:45:36+05:30,"Pipeline: values shown with a sign or currency or nowhere stay blocked, sums rounded to the rupee close, the lower part of a cut-off second read confirms amounts"
+4b1805ebb3d1a727a3da98ac4066cadfee568ebb,c3d8a0d8660652d078e49e64a9bd1cb3c9f790f9,2026-12-23T03:45:37+05:30,"Trust: faint print ranks below legible print, by a minimum weight of the clarity signal"
+56dcf5070cec13f64d355243eb441276e1d2278b,b5ffd07e067826a7f76e4ee979025766681eb745,2026-12-23T03:45:38+05:30,Attack runner: every case is read once for all policies; options described
+a13b72e946d224a9cf0a012c357802cc486a70a4,526ceede9b2f7daec61702fda37d8831734faa3b,2026-12-23T03:45:38+05:30,"SPEC: gate version 6, contradiction is a veto and proof a signal"
+70e7e5591d7aa8fda0e7a09a3ef221a2405c1438,600837ee8b70477dda074329700d609fccd125d4,2026-12-23T03:47:28+05:30,"Handoff B: gate version 6, final fit and attack numbers"
+85104a90c34d0534ee77d8b5c7fbbc4aa8a27577,9372cf16f293b766d2c9a2e58809c97c14c13629,2026-12-23T03:55:03+05:30,"Evaluation: coverage at 2, 1 and 0.5 percent wrong beside the declared comparison, paired interval on fit too, ""not clearly different"" when it includes zero; evals.odds estimates from fit how likely each planned threshold is to be certified"
+7fa44266ddd660a66be5c1f52deb3e76912467e1,2b925321803499957dc9cd1cc7658768783d7698,2026-12-23T04:10:19+05:30,Fit errors made again on gate version 6 with every request answered; disclosure 16 says what the redesign gave on fit and where the gain comes from
+451b246cc738964fad7949bf5e920db6bc7bb4f4,54935d037b0d408fcf7e9e1f680bab2c486a095c,2026-12-23T04:31:28+05:30,"Evaluation: stored signals are bound to the code, gate, prompts, settings and exact questions behind them and must have been made again with the same result before a plan is frozen or anything is scored; work on fit opens no file of another split; the receipt baseline is charged for the second read"
+32c6a8d7bc385c7cfc68ed1e9bd1fa520d819dfc,6672efd00d1f9ac3ded170246c181257dfdbaa31,2026-12-23T04:32:11+05:30,Probe of Read B: opens the fit receipts only
+20d368da46db1ec9c9d36ee768a6083d1531bf28,294651654f5f383d43720078767737adfe960237,2026-12-23T05:35:28+05:30,Gate version 7: what the page prints is checked whatever the first reading says; sources stay as read; corrections and repairs need print; a policy carries its configuration
+41434a6bde706a233019f0eccafb9f68067ada2f,f2aeb8bd383688bdb507d7d1c32d9519d74c412d,2026-12-23T05:35:28+05:30,"Receipts: a minus, another currency or unit, and a payment by phone are vetoes"
+85fead5627e19090cd1ba4f8d86fee2338e11495,b1826c23a026c4859bd091d3280e4109337d88de,2026-12-23T05:35:29+05:30,"SPEC section 3 and handoff B: gate version 7, fit numbers, attacks, sensitivity"
+819af9bee69b2d551272c78bb0c7f6f15368d9a0,009a52614beb91097219db74c70ef90db564a8e0,2026-12-23T05:37:46+05:30,"Evaluation: the exported policy for bills says how its rows were made, so the app can show it as certified only when it runs that way"
+16f5700a7483807258d664caf7e11a7d53128a19,b9acd62dce53dac16a29cb6fc37a4d2d63808896,2026-12-23T05:53:23+05:30,Disclosures: when a reading may be corrected and which version is chosen or only shown; fit errors made again on gate version 7
+85260058e0f14b7a4ebe0bbda7db821d550e867f,ba5b0cb743a3a015d9f957a7de74e50fe4185f06,2026-12-23T06:19:00+05:30,"Evaluation: signals, replay note, plan and results are bound to the content of every answer and OCR file; photos are declared before the plan and scored apart; recorded repairs"
+420503a871615af7d0cb75a4610cb26d73ebc734,ddb39862833399a9605ffe5bef16d2b90b361841,2026-12-23T06:51:18+05:30,"Gate version 8: whole-rupee lines count in every sum; rates prove no tax; another GSTIN, wrapped labels and other labels of the words are seen; corrections need Read B"
+5061cb9610e5939792a2e6d06cc99d1b1baffb4a,77b3bbdeb96f90ec5e646c45af866c746586b518,2026-12-23T06:51:18+05:30,Receipts: a payment without cash and a printed minus are vetoes; the cases of the second re-check are tests
+53cc92de21523960d26058468c535a26e5984843,b1134bec9446f03fba9ddded3d43e5921b0fe96b,2026-12-23T06:58:20+05:30,"SPEC section 3 and handoff B: gate version 8, price of every rule, known limits"
+fd0875ac146b2e54d9c92cd1453863feb3ee0e7f,ad723a45e0b2ed8b1e536940a684d4c155a885c1,2026-12-23T06:58:44+05:30,Handoff B: which model calls gate version 8 makes
+4ad2c0014c4a2b77cfaba4ae1387fbb4cc5a589f,d433c9f5866eb7e380c5ecc6fd8306ee818681ba,2026-12-23T07:06:25+05:30,Handoff D: state of the final checks on gate version 8 at the pause
+ab7a7656218f06d8a4f64e37e48edac75596d3d9,354194037c9201cf3ba885bf774adad4a5e4e5e4,2026-12-23T10:15:51+05:30,"Evaluation: the attack generator as a table of its own, declared in the plan, made after the main results"
+89a03f1ae2771a846a173432e05eedd97a8b2782,2dd1375c9d4d36dfb2b77dcd1c06bd673bfbea9f,2026-12-23T10:23:37+05:30,"Submission documents: README, licence, third-party list, write-up (2 pages), video script; final numbers are marked places"
+ff8c7ce6bcad79af115f770c12f1e87a1e3e432a,f8a9d9ebd5b03f291c8d7c86b1c1d14a7b888821,2026-12-23T10:28:04+05:30,Disclosures and fit errors on gate version 8; the attack table is made of known attacks
+6a8d9f7b5a08dfb910ab669c8bee664cd4875796,1c4fb6940137c8da7683622f5e833ca739a63be3,2026-12-23T10:34:28+05:30,Handoff D: ready to freeze
+60a78590eafd852936f7358225d5a7662f1fb5e4,a3751eb8370f82f3fbc970e29eb251add1538950,2026-12-23T10:35:47+05:30,Disclosure 8: who set the legibility limits
+cb2185d55f5faeb05501beda948573314d7684ee,f124f83b6ec3edb457578c4c6a732c78e955bddb,2026-12-23T10:36:51+05:30,"Frozen plan: weights, thresholds, versions and hashes from the fit split, before calibrate and test are opened"
+93005c96e4695d27cbd4614895799ce8e610f7d6,34afd4c9a34504c8bfe753128c5534a66dc964b0,2026-12-23T10:43:24+05:30,app: replace simulated demo with real Patram 1.5 output on 12 fit GST bills
+c941cabe5aa04c27784ff973e18dbea05677ea5f,b8eff38f1815b6bb907740e0ca578b80e7b01711,2026-12-23T15:25:25+05:30,"Ignore local/, the folder for private and temporary files"
+4e6d5cb3c6180b24950ace32392283bdbb1b7091,6e893b0c1933390398dd82e9f3d32ce391533d61,2026-12-23T15:33:58+05:30,"App: run the version the policy was frozen as, name it in plain words, and correct notes that did not match"
+0f13a2e539baf3232319b7a147e4096717011bf0,ef58189f174e34b957a385068b41916e1e86f444,2026-12-23T15:36:37+05:30,"App: answers on your own bills go to local/app_cache, never among the released answers"
+2af19913bef7c3141ab366d76626b41adf4e0bfa,abbf40c1727945c5e673cce29fcb186f9c851889,2026-12-23T15:46:15+05:30,"Ignore photos/, the folder for the print pack and the phone photos"
+4bd2baf8fc4c4b72e738d39ef1241e356e7cfb79,55410825db3d119254678b5d3d4edcb38962ed6a,2026-12-23T15:47:21+05:30,"Video: one command makes the submission video from the real app, with a red mark for every missing result"
+aaa666483ac9e6391fc2445f9aaadc23650918ac,807a79fdceafdd3d20b7ca67b62ce750e8ef3d5a,2026-12-23T16:55:22+05:30,Photos: a person's file name and the words outweigh a misread code; a local page for the readability labels; how the photos were placed
+764bd47e54f254b57d49040e2d37a1f5b611c455,a293cd38c653f68d679a287a00fa7bf2a8149a00,2026-12-24T08:16:15+05:30,"Released answers, OCR signals and the one scored run"
+b51f8948867c8bd3129d48c0ceffda16e6b2bd2e,8d9c891a23850b8305b280cc0ed6567bfa943932,2026-12-24T08:25:06+05:30,"Version 2: rules and plan, written before any training or new test"
+80c1fee25c5a2da138f3cf619c4e40385e31725a,3fcaaf3915e9516ea5bab2eec8d38df0ec8d7117,2026-12-24T08:33:21+05:30,"Documents: final numbers of the scored run, how we use Patram, loss by page condition, errors that got through"
+ac8ac4ecb58e3a4b68d8a716a08cb36aa89686c4,75bd45718bdcf49fdc52657eb9e275a8f49793f4,2026-12-24T08:34:09+05:30,README: how long the attack table takes
+6cb957d14e732bbd1d66fd85b8862f107246e5e8,d46e0839eeae34f6b401fec76fbafad5535c6b02,2026-12-24T08:36:33+05:30,"Version 2 data: driver for new splits, ten training layouts, check, trial set"
+34b78486591f0299fdfbed32373d4fb7bb4583f7,2a09b05f779b359e704e318deadbc41879e7be42,2026-12-24T08:37:39+05:30,"App: the tested policy by default, its test figures read from results/gst.json, plain messages for bad files, cache/ only read"
+dfbac81e386fc26c53c9292279a538d41baf8214,7de0dbdb614eb3345b02cb35bf41da288b128c3b,2026-12-24T08:39:12+05:30,"Phone photos: 32 photos and the labels of a person, frozen before Patram reads one"
+8a5979afa829f3c1a7e5c2b191704a58b994cd29,9f92eba46b2e9761bb73dfcfdedb28b1cc11c45e,2026-12-24T08:41:28+05:30,README: which policy the app and the command line use
+de08aab99de094bb44adef05f58e846eae67b7fd,9232df21fa5b47034ad147b7b778a5f95cdd1814,2026-12-24T08:43:25+05:30,"Version 2: hash of the held-back test layouts, before training"
+6f582291ac79d84a22a3be8768a2427d080d748b,a17f11387a9390ea8a84d173ba0ed46a2503facb,2026-12-24T08:43:57+05:30,Held-back layouts: say what is known about the model that wrote them
+b0959c2f1f0a821a0f019c3a8687e2a46afe45e1,52258cf3e1e2af2cb911132573deebf708996397,2026-12-24T08:45:36+05:30,"Held-back layouts: the model that wrote them, from the session log"
+a7d3c078abd6cf8a5fbb8498e67b1bf0cef38a5c,b2e77e13fb959c75a4bda5b1809745e638a23fc1,2026-12-24T08:53:30+05:30,"Version 2 data: full train and calibrate2 splits, tests, notes"
+84fbcf01bf64f9d8b9f12062b90453ae867218f6,481819e47cb7278fd0a063aca504c1ce1435ff30,2026-12-24T08:55:21+05:30,"Font script: repair a broken string, so the bills can be rendered again"
+ad25daa3b7a490b03554af0f48e91be5b6019460,81295782dad9c789bcb7951839b6214191c30345,2026-12-24T08:56:13+05:30,Version 2: hash of the rendered held-back test set
+5a8b9b9afe47fdfeccdd7b0481d643240b823d2f,522bf8ddaf3cf35b23b862b94ab4919db4ca5e74,2026-12-24T08:59:44+05:30,Version 2 plan: corrections before any calibrate or test page is read
+106fdd8f059ba0e68f40d25872814910978e624a,e5f1d0782f291e9182d1f05b4a87c3f26c7598c2,2026-12-24T09:18:58+05:30,"Version 2 evaluation: two worlds on version 1's code, plan in two parts, dry run"
+9f0cfa3b5c7a7dade4d4a9bf8dc3091fa05593f6,41cc67671ddf98e8167b9f53d3b2ab154ecf8892,2026-12-24T09:25:20+05:30,"Version 2 rules: when the report may say better, written by the code"
+193639f2a3d43883c5a69b1749ec05fe5ad13696,ab4bee29b2e42574c24ba33743c7f82a3cb1413e,2026-12-24T09:40:30+05:30,"Version 2, part 1 of the plan: rules, receipts and everything about original Patram, from fit only"
+368350294dd1a10f9a5f4e7dc622703a3651d949,47428738ed76fba042a9cdae66b3652b338d6ec2,2026-12-24T09:41:22+05:30,"Version 2: receipt test frozen, before Patram reads it"
+cbdf3bef659af4c5c47d52be69e038eae1ba458b,cf36fe96da7e8a35af85de54834ad078951b8fc6,2026-12-24T09:46:42+05:30,"Adapter for Read A and the closer look: training, loader, fit check, guard tests"
+5fed52e28c20169de1f53b11e0db9d9b6103c0dc,743af8ed9318723dce04be1dc8c352a58e7c864a,2026-12-24T11:26:30+05:30,"Version 2: rule for the one second training run, before it starts"
+57b17b85e50190da42dd7c67ab4156cfabaee089,6b3ee82bb1497e6891a84fd0644a923f30f6df30,2026-12-24T11:30:40+05:30,"Version 2: both models side by side on fit, before part 2"
+e048c99641087546a4ca45986bda6149d2562fa0,9219b62d36501794920131d4c9cc31112a8a3be2,2026-12-24T11:46:33+05:30,"Adapter: results of run 1 on fit, plan of run 2 before it starts, two review points"
+47079cfe07f4b13191582169092e682ab1d53119,e7d6dbda6ad9b67270c0c8acf81d557b8c74aa03,2026-12-24T11:47:42+05:30,Kaggle runner: hashes of weights and config travel with the requests and come back with the answers
+ce4ec9589f4267fbb2a5c3c022726461daa8181d,82fd5e8bd35dc81c78fcd9816a0d223f7df26f92,2026-12-24T11:48:00+05:30,"Version 2: overlap audit over both training sets, fit, calibrate and test"
+2c8bc8a53e37ef0c51cacacd098473876b1d3316,c09e1ca5a40fe596b66ada2fe3d296f78143f29b,2026-12-24T11:49:35+05:30,"Version 2 data: second training set train_b, 8 more layouts, its check and notes"
+be7812c909ae45dc05cb849cd292dbeae3abe884,e9ff199dbc2a0b59bfb4d624518718a8a3507074,2026-12-24T11:51:16+05:30,"Run 2: data mix and labels in doubt, before the first step"
+6b8ba5f36ea2da6fc1ce88111befc44e2dcff050,b81addfd469392fe0f97066908d8c8b4378d3ce0,2026-12-24T11:56:51+05:30,"Version 2: answered requests leave the queue when they are folded, and before anything is queued again"
+1e49b80251192a4b7c468faa6448afaa094868da,f43ec6f91daabec2ba02e66737161f69a8bd612c,2026-12-24T11:57:09+05:30,Disclosure: two near-duplicate pairs between fit and calibrate receipts of version 1
+695924d29a072e59c3a307b54cba68dc58cccf24,1bb0523caaee3c78e6201210f923e691e6aee0bf,2026-12-24T11:57:13+05:30,"Training: watched pages are read by index (endless loop), test of the whole program"
+b0e0da2275a6d623991c2d033564174c7b48d27a,2173bf30520dcdf9a4943f30a5edde0bc0325cfd,2026-12-24T12:15:38+05:30,"Version 2: findings of the review, a descriptive table at 1% wrong, and the amendment to part 1"
+dc6325f1cb6b96b80360fdb3f6e03cd92a2f3a2d,bc70ffd82aa465da9d25a6fb8fa6e0527acfd628,2026-12-24T12:18:48+05:30,Version 2 plan: 212 calibrate receipts
+f4df49329ea3e35b4280092c7edc1443a1a41021,347f6cbd802faddb8986b125132d62428a9e6ac2,2026-12-24T12:29:33+05:30,Kaggle runner: the list of fit pages is read only when it is used
+49664f267cf2a1a508b7e97d03cac91a8ff1ceec,57c4eae5e3250e8a10198889c54f590610615bd3,2026-12-24T12:40:56+05:30,"Version 2: second look of the review: closed amendments, a fixed list of training runs, results that are never replaced"
+12e8418d60e666b22cbe13f6710ee742dfa795c8,5e885ae8f2df4dcf391c8029fee5607ae35f9054,2026-12-24T13:07:37+05:30,"Version 2: a second run compares contents with the stored results, so it also passes on Windows and in a copy without this history"
+c0a4eedd6601d2f211c2f5f3a6f1ea80770b80d2,198824518d75da6dfd073a1feb6065fa66a330a1,2026-12-24T14:06:08+05:30,"Adapter list: final checkpoint of run 2, before its fit check"
+bc6065d7e9b70ab3862c3724dec677d946a9835a,31ada8a1841f3bb25fb7c73fc939f9f9025dd2a1,2026-12-24T14:35:49+05:30,"Adapter: run 2 does not meet the rule, run 1 stays"
+ae684d87a4b02c81a5e5dd70f01f01bc76dde9b8,4b9a57dfe734e155676e0fa61b6ea90a95718a6e,2026-12-24T14:36:01+05:30,Adapter note: counted instead of guessed
+caa45f1dadef4278d36d4304a7fba812ba22f0fa,147e382ae54895f6ce89f8801ac216d4222c260b,2026-12-24T14:38:15+05:30,"Version 2: run 1 stays the adapter; run 2 reads 0.1 points more right on fit, the rule asks for 1"
+be25dc5cae8861fb826c6b4e6d41a89370ec4a93,074ba2ab67f0669fd2983901028ee97680fb2789,2026-12-24T14:39:28+05:30,"Version 2: part 2 of the plan is frozen, from the fit pages only"
+556191dcaecbe2058f393cdb3efab505b2cc4d95,18053bce5d50fce3275f4b4bb3ab09d6c1a360e3,2026-12-24T14:40:22+05:30,"Version 2: the test bills are sealed and frozen, after part 2 and before any of them is read"
+9eadb52d00ac583c0cc6c689a0e1338f813526c6,84f1856b2360ab180af1478acba3e8bfc0530c07,2026-12-24T14:57:20+05:30,"App: ready for version 2 behind --version 2; version 1 stays the default. Readers, policy and answers are checked against the plan, figures only from the scored run"
+de154d6819d126e0e8cff2afbf2e0a80285d9208,754dec300a086d060075554376d432c68a33646a,2026-12-24T18:57:45+05:30,Version 2 notes: two calibration page texts were read twice and differ by one token; the first stored answer stays
+fe99e260f9fa94f763ff8a1a5060e2b5e41e20e4,e77aca72c5c204c9c8b08d0ea84bb2d1c7e5cb5b,2026-12-26T08:22:06+05:30,"Version 2: the answers of run 2 in a folder of their own, with a check of the choice; note on the photo workspace"
+8b42f91ac92c9668b01bf7c16396ab9073c08083,432dfe979869eef803eb836943720387265670eb,2026-12-26T09:56:50+05:30,"Version 2: results of the one scored run, and the answers behind them"
+d2c7f8bbaece5b09e8d50f44f11e0d77a2f7425b,22cd674bb050bbd1f6e266883c3a1171c358d524,2026-12-26T10:13:24+05:30,"Video, trade-off chart and demo bills of version 2, with the numbers of the scored run"
+306419038637a1a3da8501d47f209c70fc67f1df,6128671a13dae2bd0a4adafa673eab0b94203671,2026-12-26T10:32:52+05:30,"Version 2 is the default of the app; screenshots, test layouts and notes brought up to date"
+89140d6032b20a34274b03dae20a6576c8d7825b,524fe09bcd190dbf07347cbc95d54a54bfd4b042,2026-12-26T11:16:59+05:30,"Calculated estimate of the time a person spends per bill, from a keystroke model and the stored decisions"
+89ab8a25f1a500f527280e1e602c9f427f990c80,f931ca2f9d24b8891a0c4be2b5d114a8ec39bf09,2026-12-26T12:23:47+05:30,"Version 2: phone photos scored once, and the final README, write-up and disclosures"
+c2e9f83f1438bd8ef7a6c34c1b05bbf8f5d1361a,7d0d0258f93118b5e2233d0fc3c100fffbaceb3d,2026-12-26T12:55:26+05:30,README: what git status shows after evaluate.py
+98daaa01aab4657701de4c2cd1918e3fb2fe2a8b,9f9a8be16271df9933bf896ea7ea9c05e271dbc7,2026-12-26T13:57:32+05:30,"Missed values and the photo result stated up front; clearer app wording, install guide, chart labels and video script"
+93cf262691ee65588b7eac4a2e746c574eccc13e,0ea607a71446130f5382c6f418a8561474c68535,2026-12-27T07:51:46+05:30,"The video, with captions"

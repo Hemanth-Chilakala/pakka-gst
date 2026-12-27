@@ -337,6 +337,7 @@ The last command applies the same frozen policy to both sets of answers and coun
 type or the batch size can tip the choice. The frozen plan accepts only the released answers for the main results. They all come from one engine: transformers on a CUDA GPU, fp16.
 
 The order of events can be checked in the git history: the plan (`evals/frozen_plan.json`: weights, thresholds, hashes of code, prompts and data) was committed before the calibration and test pages were read by the model.
+Commit messages were tidied before publication, so commit ids differ from those quoted in frozen files; [docs/notes/commit_ids.csv](docs/notes/commit_ids.csv) maps them. Files and dates are unchanged.
 [docs/DATA.md](docs/DATA.md) lists what the scripts verify.
 
 Tests without GPU or private data: `python -m pytest tests/test_trust.py tests/test_proof.py tests/test_rules_engine.py tests/test_eval_metrics.py`. On Windows add `--basetemp=local/tmp/pytest`, as [docs/INSTALL.md](docs/INSTALL.md) does with its own folder. The full list is in [docs/INSTALL.md](docs/INSTALL.md).
