@@ -35,7 +35,9 @@ Weights and candidate thresholds were set on development pages, one test on 400 
 
 ## For judges: check it on a laptop
 
-No GPU and no model needed. [Watch the video](https://drive.google.com/file/d/1XXEyjVQGU04N-b_obmQH1Fj_txA3vgBW/view?usp=sharing) or [read the two pages](docs/Pakka_writeup.pdf) while the [set-up](#set-up), 5 lines, installs. For the demo alone, `pip install -r app/requirements.txt` is enough and takes about a minute. Then:
+**[Open the live demo](https://hemanth-chilakala.github.io/pakka-gst/)** in any browser, also on a phone: the review desk with 12 stored bills. Nothing to install; it does not read new bills, and your changes stay in your browser until you reload.
+
+The rest needs no GPU and no model either. [Watch the video](https://drive.google.com/file/d/1XXEyjVQGU04N-b_obmQH1Fj_txA3vgBW/view?usp=sharing) or [read the two pages](docs/Pakka_writeup.pdf) while the [set-up](#set-up), 5 lines, installs. For the demo alone, `pip install -r app/requirements.txt` is enough and takes about a minute. Then:
 
 | Type | Time | Look at |
 |---|---|---|
@@ -47,7 +49,7 @@ No GPU and no model needed. [Watch the video](https://drive.google.com/file/d/1X
 Commit messages were tidied before publication, so `python evaluate.py` notes that the commit recorded in its frozen plan is "NOT in the history of this copy", and `python evaluate_v2.py` adds a remark on the order of commits; [docs/notes/commit_ids.csv](docs/notes/commit_ids.csv) maps each old commit id to its new one, and files and dates are unchanged.
 After `python evaluate.py`, `git status` can list files in `results/` as changed: on another computer the last digits of long decimals and the bytes of the charts can differ. The numbers in the tables of `results/results.md` stay the same.
 
-**In short:** [2-page write-up](docs/Pakka_writeup.pdf) · [video, 2:55](https://drive.google.com/file/d/1XXEyjVQGU04N-b_obmQH1Fj_txA3vgBW/view?usp=sharing) ([MP4 download](https://github.com/Hemanth-Chilakala/pakka-gst/raw/main/docs/Pakka_video.mp4)) · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
+**In short:** [live demo](https://hemanth-chilakala.github.io/pakka-gst/) · [2-page write-up](docs/Pakka_writeup.pdf) · [video, 2:55](https://drive.google.com/file/d/1XXEyjVQGU04N-b_obmQH1Fj_txA3vgBW/view?usp=sharing) ([MP4 download](https://github.com/Hemanth-Chilakala/pakka-gst/raw/main/docs/Pakka_video.mp4)) · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
 
 ![The review desk: the bill on the left, the field that needs a look on the right](app/screenshots/review_math_1280.png)
 
