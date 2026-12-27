@@ -416,3 +416,17 @@ def test_browser_shows_version_2_and_both_first_reads(tmp_path, world, adapter_a
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1") and not errors
         browser.close()
+
+
+def test_a_port_that_is_taken_is_replaced_by_a_free_one():
+    import socket
+
+    from app.__main__ import usable_port
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        taken = s.getsockname()[1]
+        other = usable_port("127.0.0.1", taken)
+    assert other not in (0, taken)
+    assert usable_port("127.0.0.1", other) == other

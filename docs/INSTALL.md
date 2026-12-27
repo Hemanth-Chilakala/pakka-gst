@@ -233,11 +233,11 @@ Notes:
 .venv\Scripts\python.exe -m app --demo --host 127.0.0.1 --port 8765
 ```
 
-Open `http://127.0.0.1:8765` in a browser. The app binds to `127.0.0.1` by default; changing `--host` can expose the desk to the network.
+Open `http://127.0.0.1:8765` in a browser. If that port cannot be used on your computer, the app takes a free one and prints its address. The app binds to `127.0.0.1` by default; changing `--host` can expose the desk to the network.
 
 ### Live / Cached Modes
 
-- With local Patram weights and our adapter: after Step 5, download `adapter_model.safetensors` and `adapter_config.json` from [the adapter release](https://github.com/Hemanth-Chilakala/pakka-gst/releases/tag/adapter-v2a-s615) and put both in a folder `pakka-v2a-s615` (the app checks both by hash). The app listens on port 8000 unless you add `--port`. Windows (PowerShell): `.venv\Scripts\python.exe -m app --model "$HOME\models\Patram1.5-7B" --adapter pakka-v2a-s615 --device cuda --dtype fp16`. Linux:
+- With local Patram weights and our adapter: after Step 5, download `pakka-v2a-s615.zip` from [the adapter release](https://github.com/Hemanth-Chilakala/pakka-gst/releases/tag/adapter-v2a-s615). Extract it so that the folder `pakka-v2a-s615` directly contains `adapter_model.safetensors` and `adapter_config.json`. The app checks both by hash. The app listens on port 8000 unless you add `--port`. Windows (PowerShell): `.venv\Scripts\python.exe -m app --model "$HOME\models\Patram1.5-7B" --adapter pakka-v2a-s615 --device cuda --dtype fp16`. Linux:
   ```bash
   .venv/bin/python -m app --model ~/models/Patram1.5-7B --adapter pakka-v2a-s615 --device cuda --dtype fp16
   ```

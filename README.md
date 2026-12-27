@@ -35,19 +35,19 @@ Weights and candidate thresholds were set on development pages, one test on 400 
 
 ## For judges: check it on a laptop
 
-No GPU and no model needed. [Watch the video](docs/Pakka_video.mp4) or [read the two pages](docs/Pakka_writeup.pdf) while the [set-up](#set-up), 5 lines, installs. For the demo alone, `pip install -r app/requirements.txt` is enough and takes about a minute. Then:
+No GPU and no model needed. [Watch the video](https://drive.google.com/file/d/1XXEyjVQGU04N-b_obmQH1Fj_txA3vgBW/view?usp=sharing) or [read the two pages](docs/Pakka_writeup.pdf) while the [set-up](#set-up), 5 lines, installs. For the demo alone, `pip install -r app/requirements.txt` is enough and takes about a minute. Then:
 
 | Type | Time | Look at |
 |---|---|---|
-| `python -m app --demo --port 8765`, then open <http://127.0.0.1:8765> | seconds | *Shree Rudrapushp Textiles*: a bill with a printed mistake, stopped. *HIMNETRA TYRES & BATTERIES*: a date that original Patram misreads and the adapter reads right. None of these 12 development bills has a wrong accepted value; the errors of the test are under [Where version 2 fails](#where-version-2-fails). |
-| `python evaluate_v2.py` | about 3 minutes | `results_v2/results.md`: the tables of version 2 for bills and receipts, computed again from the stored answers. It ends with "Stored results unchanged" if every number is the same. Add `--photos` for the phone photos. |
+| `python -m app --demo --port 8765`, then open <http://127.0.0.1:8765>, or the address it prints if that port is taken | seconds | *Shree Rudrapushp Textiles*: a bill with a printed mistake, stopped. *HIMNETRA TYRES & BATTERIES*: a date that original Patram misreads and the adapter reads right. None of these 12 development bills has a wrong accepted value; the errors of the test are under [Where version 2 fails](#where-version-2-fails). |
+| `python evaluate_v2.py` | 3 to 6 minutes | `results_v2/results.md`: the tables of version 2 for bills and receipts, computed again from the stored answers. It ends with "Stored results unchanged" if every number is the same. Add `--photos` for the phone photos. |
 | `python evaluate.py` | 2 to 3 minutes | `results/results.md`: the same for version 1 |
 | [Read your own bill](#read-your-own-bill-with-patram) | needs a GPU | what Pakka accepts and what it holds |
 
 Commit messages were tidied before publication, so `python evaluate.py` notes that the commit recorded in its frozen plan is "NOT in the history of this copy", and `python evaluate_v2.py` adds a remark on the order of commits; [docs/notes/commit_ids.csv](docs/notes/commit_ids.csv) maps each old commit id to its new one, and files and dates are unchanged.
 After `python evaluate.py`, `git status` can list files in `results/` as changed: on another computer the last digits of long decimals and the bytes of the charts can differ. The numbers in the tables of `results/results.md` stay the same.
 
-**In short:** [2-page write-up](docs/Pakka_writeup.pdf) · video: [docs/Pakka_video.mp4](docs/Pakka_video.mp4) · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
+**In short:** [2-page write-up](docs/Pakka_writeup.pdf) · [video, 2:55](https://drive.google.com/file/d/1XXEyjVQGU04N-b_obmQH1Fj_txA3vgBW/view?usp=sharing) ([MP4 download](https://github.com/Hemanth-Chilakala/pakka-gst/raw/main/docs/Pakka_video.mp4)) · [full design](SPEC.md) · [data and judging rules](docs/DATA.md) · [everything we disclose](docs/notes/disclosures.md)
 
 ![The review desk: the bill on the left, the field that needs a look on the right](app/screenshots/review_math_1280.png)
 
@@ -144,11 +144,11 @@ Patram does all the reading. Everything else only decides whether to trust it.
 3. **Ask two witnesses.** Two small OCR engines, Tesseract and RapidOCR, look for the value beside the right label. They confirm or contradict. They never supply a value.
 4. **Look closer.** A doubtful field is cut out, enlarged and read again by Patram.
 5. **Decide.** A contradiction always stops a value, whatever its score: a failed sum, another value at the label, instructions hidden in the page, a page that is no purchase bill. What is left gets a trust score. It is accepted
-   only above a threshold that was frozen before the test.
+   only at or above a threshold that was frozen before the test.
 
 | Status | Meaning |
 |---|---|
-| accept | nothing contradicts the value, and its score is above the frozen threshold |
+| accept | nothing contradicts the value, and its score meets the frozen threshold |
 | review | read, but contradicted or not certain enough; a person sees the crop and the reason |
 | abstain | Patram returned no value: the field may be missing, unreadable or overlooked. It is exported blank unless a person fills it |
 

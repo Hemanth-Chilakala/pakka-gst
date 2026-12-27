@@ -13,6 +13,8 @@ Version 1 (original Patram), with the same modes and --server:
 from __future__ import annotations
 
 import argparse
+import os
+import socket
 import sys
 from pathlib import Path
 
@@ -50,6 +52,21 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--plan", type=Path, default=None, help="Evaluation plan with the pipeline settings (default: evals/frozen_plan.json; for version 2 evals2/frozen_plan_adapted.json)")
     ap.add_argument("--rapid-models", type=Path, default=None, help="Optional folder with RapidOCR ONNX models")
     return ap
+
+
+def usable_port(host: str, port: int) -> int:
+    """The wanted port, or a free one if it is taken. Windows also reserves ranges of ports that change from computer to computer."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    for wanted in (port, 0):
+        with socket.socket(family, socket.SOCK_STREAM) as s:
+            if os.name != "nt":
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind((host, wanted))
+                return s.getsockname()[1]
+            except OSError:
+                continue
+    return port                                              # the address itself is the problem: the server says so
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -135,8 +152,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Version: {runner.version.summary}")
         if runner.ocr_warning:
             print(f"Warning: {runner.ocr_warning}")
-    print(f"Pakka Review Desk [{mode_label}] -> http://{args.host}:{args.port} ({where})")
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    port = usable_port(args.host, args.port)
+    if port != args.port:
+        print(f"Port {args.port} cannot be used on this computer, so another one was taken.")
+    print(f"Pakka Review Desk [{mode_label}] -> http://{args.host}:{port} ({where})", flush=True)
+    uvicorn.run(app, host=args.host, port=port, log_level="warning")
     return 0
 
 
