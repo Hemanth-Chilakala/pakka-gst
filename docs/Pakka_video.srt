@@ -1,0 +1,147 @@
+1
+00:00:00,220 --> 00:00:02,475
+This purchase bill has a mistake.
+
+2
+00:00:02,475 --> 00:00:09,721
+The central tax is 982.14. The state tax says 582.14.
+
+3
+00:00:09,721 --> 00:00:11,232
+They must be equal.
+
+4
+00:00:11,232 --> 00:00:15,222
+That is easy to miss. Pakka stopped it, and says why.
+
+5
+00:00:16,187 --> 00:00:21,487
+Pakka is for a small business, or its bookkeeper, that types in purchase bills.
+
+6
+00:00:21,487 --> 00:00:26,615
+It reads each bill with Patram 1.5, the open model by BharatGen.
+
+7
+00:00:26,615 --> 00:00:34,007
+Then it marks twelve fields: accept, review or abstain. You check what it flags, and what it left blank.
+
+8
+00:00:34,007 --> 00:00:37,266
+The bills are synthetic. The answers are real.
+
+9
+00:00:37,720 --> 00:00:39,444
+This bill passes.
+
+10
+00:00:39,444 --> 00:00:43,165
+All twelve fields are accepted, so it is ready for export.
+
+11
+00:00:43,620 --> 00:00:51,743
+Patram misread many Indian bills. So we trained it, on 2,460 synthetic bill pages of our own.
+
+12
+00:00:51,743 --> 00:00:54,530
+This bill prints 03-01-2026.
+
+13
+00:00:54,530 --> 00:00:57,065
+Patram read 01-01-2026.
+
+14
+00:00:57,065 --> 00:00:59,626
+After the training, it reads it right.
+
+15
+00:00:59,626 --> 00:01:06,805
+On our development pages, values read right rose from 87.4% to 93.5%.
+
+16
+00:01:07,287 --> 00:01:13,176
+The trained Patram reads the fields. The original Patram reads the whole page as text.
+
+17
+00:01:13,176 --> 00:01:16,056
+Rules check the sums and the check digits.
+
+18
+00:01:16,056 --> 00:01:20,509
+Two OCR engines are witnesses. They never supply a value.
+
+19
+00:01:20,509 --> 00:01:23,442
+Doubtful fields are read again, enlarged.
+
+20
+00:01:23,442 --> 00:01:29,281
+A clear contradiction stops a value. The rest needs a trust score above a frozen threshold.
+
+21
+00:01:29,753 --> 00:01:33,605
+Our first version missed its target of at most 2% wrong.
+
+22
+00:01:33,605 --> 00:01:39,148
+For version 2, we fixed the plan before any model read the 84 new test bills.
+
+23
+00:01:39,620 --> 00:01:46,197
+Pakka accepted 74.1% of the values, and 0.7% of those were wrong.
+
+24
+00:01:46,197 --> 00:01:54,689
+The baseline, original Patram's confidence plus rules, accepted 70.4%, with 2.1% wrong.
+
+25
+00:01:54,689 --> 00:01:56,719
+Pakka accepts clearly more.
+
+26
+00:01:56,719 --> 00:01:59,812
+Its share of wrong values is clearly lower.
+
+27
+00:01:59,812 --> 00:02:02,985
+On these bills Pakka meets the 2% target.
+
+28
+00:02:02,985 --> 00:02:08,821
+A stricter count adds right but illegible values. By that count, both miss the target.
+
+29
+00:02:08,821 --> 00:02:17,273
+The gain comes from the training: our adapter with simple rules accepts 79.1%, with 0.8% wrong.
+
+30
+00:02:17,273 --> 00:02:23,521
+It has a price: 70 printed values were left blank. Original Patram left 17.
+
+31
+00:02:23,521 --> 00:02:31,205
+Our careful setting accepts 59.7%, with 0 wrong in this test, or 28 by the stricter count.
+
+32
+00:02:31,687 --> 00:02:33,650
+Some errors still get through.
+
+33
+00:02:33,650 --> 00:02:36,982
+On this bill, Pakka took the buyer for the supplier.
+
+34
+00:02:36,982 --> 00:02:43,555
+On 32 phone photos of printed test bills, 3.7% of the accepted values were wrong.
+
+35
+00:02:43,555 --> 00:02:46,970
+That misses our target. Real bills are untested.
+
+36
+00:02:47,453 --> 00:02:50,932
+One command checks the main results from the stored answers.
+
+37
+00:02:50,932 --> 00:02:52,752
+Then try your own bills.
