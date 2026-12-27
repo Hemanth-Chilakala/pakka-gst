@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pakka — GST Bill Review Desk</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <button type="button" id="brand-home" class="brand-btn" aria-label="Pakka Inbox">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <rect x="2" y="2" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M6 10.2L8.7 12.9L14.2 7.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="brand-text">
+              <span class="brand-name">Pakka</span>
+              <span class="brand-sub" data-i18n="app_subtitle">GST Purchase Bill Desk</span>
+            </span>
+          </button>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary">
+          <button type="button" class="nav-tab is-active" data-view="inbox" id="nav-inbox">
+            <span data-i18n="nav_inbox">Inbox</span>
+            <span class="nav-count" id="nav-inbox-count">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="review" id="nav-review">
+            <span data-i18n="nav_review">Review desk</span>
+            <span class="nav-count nav-count-warn" id="nav-review-count" hidden>0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="export" id="nav-export">
+            <span data-i18n="nav_export">Export</span>
+            <span class="nav-count nav-count-ok" id="nav-export-count">0</span>
+          </button>
+        </nav>
+
+        <div class="topbar-utilities">
+          <span class="local-pill" id="local-pill">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="3.2" y="7" width="9.6" height="6.8" rx="1.4" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M5.4 7V5.2a2.6 2.6 0 015.2 0V7" stroke="currentColor" stroke-width="1.4"/>
+            </svg>
+            <span data-i18n="local_notice_short">Bills stay on this machine</span>
+          </span>
+          <div class="lang-switch" role="group" aria-label="Interface language">
+            <button type="button" class="lang-btn is-active" data-lang="en" id="lang-en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="hi" id="lang-hi" aria-pressed="false">हिंदी</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="simulated-banner" class="simulated-banner" role="status" hidden>
+      <div class="simulated-inner">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8 5v3.5M8 11.2h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <strong id="simulated-banner-title">Sample data, not model output</strong>
+        <span class="simulated-detail" data-i18n="simulated_detail">Showing hand-prepared results for smoke bills until real model output is loaded.</span>
+      </div>
+    </div>
+
+    <div id="real-demo-banner" class="real-demo-banner" role="status" hidden>
+      <div class="real-demo-inner">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M5.4 8.2L7.2 10L10.8 6.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <strong id="real-demo-banner-title" data-i18n="real_demo_title">Real Patram 1.5 output on synthetic development bills</strong>
+        <span id="real-demo-policy-detail" class="real-demo-detail"></span>
+      </div>
+    </div>
+
+    <div id="policy-strip" class="policy-strip" role="region" aria-label="Version and engine status">
+      <div class="policy-strip-inner">
+        <div class="policy-strip-left">
+          <span class="policy-label" data-i18n="version_label">Version:</span>
+          <span id="policy-note-text" class="policy-note-text">—</span>
+          <span id="version-state-pill" class="status-pill pill-warn" hidden></span>
+          <span id="ocr-engines-pill" class="status-pill pill-abstain" hidden></span>
+        </div>
+        <div class="proven-group">
+          <label class="proven-switch" id="proven-switch" for="toggle-only-proven" hidden>
+            <input type="checkbox" id="toggle-only-proven" class="proven-checkbox" role="switch" aria-describedby="only-proven-reason" disabled>
+            <span class="proven-track" aria-hidden="true"></span>
+            <span class="proven-label" data-i18n="only_proven_label">Require supporting evidence</span>
+          </label>
+          <span id="only-proven-reason" class="proven-reason" hidden></span>
+        </div>
+      </div>
+      <p id="version-measured" class="version-measured" hidden></p>
+      <div id="policy-alerts" class="policy-alerts" hidden>
+        <div id="ocr-warning-banner" class="policy-alert policy-alert-warn" role="status" hidden></div>
+        <div id="only-proven-note" class="policy-alert policy-alert-info" role="status" hidden></div>
+      </div>
+    </div>
+
+    <main id="main-content" class="main-content" tabindex="-1">
+      <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+      <!-- SCREEN 1: INBOX -->
+      <section id="view-inbox" class="view-section">
+        <div class="container">
+          <div class="impact-strip" aria-label="Batch summary">
+            <div class="kpi-card kpi-primary">
+              <div class="kpi-label" data-i18n="kpi_handled_label">Fields not flagged</div>
+              <div class="kpi-primary-row">
+                <span class="kpi-value tabular" id="kpi-handled-ratio">0 / 0</span>
+                <span class="kpi-pct tabular" id="kpi-handled-pct">0%</span>
+              </div>
+              <div class="kpi-sub" id="kpi-handled-sub">Accepted or left blank by Pakka. Check flagged fields and verify blanks before export.</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_open_label">Needs your look</div>
+              <div class="kpi-value tabular" id="kpi-open-fields">0</div>
+              <div class="kpi-sub" id="kpi-open-bills">0 bills waiting</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_ready_label">Ready to export</div>
+              <div class="kpi-value tabular" id="kpi-ready-bills">0 / 0</div>
+              <div class="kpi-sub" data-i18n="kpi_ready_sub">Zero open fields</div>
+            </div>
+
+            <div class="kpi-action-card">
+              <button type="button" id="btn-start-review" class="btn btn-primary btn-lg">
+                <span data-i18n="btn_start_review">Start reviewing</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <div class="kpi-action-note" data-i18n="kpi_action_note">Jumps to the first doubtful field.</div>
+            </div>
+          </div>
+
+          <div class="panel upload-panel" id="upload-panel">
+            <div class="upload-dropzone" id="upload-dropzone" tabindex="0" role="button" aria-label="Upload GST bills">
+              <div class="upload-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 16V5M12 5L7.5 9.5M12 5L16.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M4 16.5v1.5A2 2 0 006 20h12a2 2 0 002-2v-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="upload-copy">
+                <div class="upload-title" id="upload-title" data-i18n="upload_title">Drop JPG, PNG, or PDF purchase bills here</div>
+                <div class="upload-sub" id="upload-sub" data-i18n="upload_sub">Bills stay on this machine. Pages are read one at a time while you work.</div>
+              </div>
+              <div class="upload-actions">
+                <input type="file" id="file-input" class="sr-only" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+                <button type="button" id="btn-browse-files" class="btn btn-secondary" data-i18n="btn_browse">Choose files</button>
+              </div>
+            </div>
+            <div id="upload-feedback" class="upload-feedback" role="alert" hidden></div>
+          </div>
+
+          <div class="panel ledger-panel">
+            <div class="ledger-header">
+              <div>
+                <h1 class="section-title" data-i18n="inbox_heading">Purchase bills</h1>
+                <p class="section-sub" id="inbox-policy-sub" data-i18n="inbox_sub">Each bill is checked across 12 GST fields. Open any bill to check flagged items.</p>
+              </div>
+              <div class="filter-bar" role="tablist" aria-label="Filter bills">
+                <button type="button" class="filter-chip is-active" data-filter="all" id="filter-all">
+                  <span data-i18n="filter_all">All</span> (<span id="count-all" class="tabular">0</span>)
+                </button>
+                <button type="button" class="filter-chip" data-filter="review" id="filter-review">
+                  <span data-i18n="filter_review">Needs review</span> (<span id="count-review" class="tabular">0</span>)
+                </button>
+                <button type="button" class="filter-chip" data-filter="ready" id="filter-ready">
+                  <span data-i18n="filter_ready">Ready</span> (<span id="count-ready" class="tabular">0</span>)
+                </button>
+              </div>
+            </div>
+
+            <div class="bill-table-wrap">
+              <table class="bill-table" aria-label="Purchase bills list">
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="col_bill">Supplier &amp; bill</th>
+                    <th scope="col" data-i18n="col_date">Date</th>
+                    <th scope="col" class="num-col" data-i18n="col_total">Total (INR)</th>
+                    <th scope="col" data-i18n="col_status">Status</th>
+                    <th scope="col" class="action-col" data-i18n="col_action">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="bill-list-body"></tbody>
+              </table>
+              <div id="inbox-empty" class="empty-state" hidden>
+                <p data-i18n="inbox_empty">No bills match this filter.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: REVIEW DESK -->
+      <section id="view-review" class="view-section" hidden>
+        <div class="review-shell">
+          <div class="review-toolbar">
+            <div class="review-toolbar-left">
+              <button type="button" id="btn-back-inbox" class="btn btn-quiet">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M12.5 8h-9M7.5 4l-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span data-i18n="btn_back_inbox">Inbox</span>
+              </button>
+              <div class="review-bill-meta">
+                <h1 class="review-bill-title" id="review-bill-title">—</h1>
+                <div class="review-bill-sub" id="review-bill-sub"></div>
+              </div>
+            </div>
+
+            <div class="review-toolbar-right">
+              <span id="review-progress-pill" class="status-pill"></span>
+              <div class="bill-pager">
+                <button type="button" id="btn-prev-bill" class="btn btn-secondary btn-sm" title="Previous bill ([)">
+                  <span aria-hidden="true">&larr;</span>
+                  <span class="pager-text" data-i18n="btn_prev_bill">Prev</span>
+                </button>
+                <span id="review-bill-index" class="pager-index tabular">1 / 1</span>
+                <button type="button" id="btn-next-bill" class="btn btn-secondary btn-sm" title="Next bill (])">
+                  <span class="pager-text" data-i18n="btn_next_bill">Next</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </button>
+              </div>
+              <button type="button" id="btn-review-to-export" class="btn btn-primary btn-sm" data-i18n="btn_open_export">Export</button>
+            </div>
+          </div>
+
+          <div id="page-flags-banner" class="page-flags-banner" role="alert" hidden></div>
+
+          <div class="mobile-pane-tabs" role="tablist" aria-label="Review panes">
+            <button type="button" class="mobile-tab is-active" id="mobile-tab-fields" data-pane="fields" role="tab" aria-selected="true">
+              <span data-i18n="tab_fields">Fields</span>
+            </button>
+            <button type="button" class="mobile-tab" id="mobile-tab-image" data-pane="image" role="tab" aria-selected="false">
+              <span data-i18n="tab_bill_image">Full bill image</span>
+            </button>
+          </div>
+
+          <div class="review-split" id="review-split" data-mobile-pane="fields">
+            <!-- Left pane: full bill with interactive bounding boxes -->
+            <div class="viewer-pane" aria-label="Bill document viewer">
+              <div class="viewer-controls">
+                <div class="zoom-group">
+                  <button type="button" class="btn btn-quiet btn-xs" id="btn-zoom-fit" data-i18n="zoom_fit">Fit</button>
+                  <button type="button" class="btn btn-quiet btn-xs" id="btn-zoom-out" aria-label="Zoom out">&minus;</button>
+                  <span id="zoom-label" class="zoom-label tabular">100%</span>
+                  <button type="button" class="btn btn-quiet btn-xs" id="btn-zoom-in" aria-label="Zoom in">+</button>
+                </div>
+                <label class="toggle-boxes">
+                  <input type="checkbox" id="toggle-accepted-boxes" checked>
+                  <span data-i18n="toggle_accepted_boxes">Show accepted boxes</span>
+                </label>
+              </div>
+              <div class="viewer-canvas-wrap" id="viewer-canvas-wrap">
+                <div class="viewer-stage" id="viewer-stage">
+                  <img id="bill-image" class="bill-image" alt="Purchase bill scan">
+                  <div id="box-overlay" class="box-overlay" aria-label="Detected field regions"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right pane: prioritized fields -->
+            <div class="fields-pane" id="fields-pane" aria-label="Extracted GST fields">
+              <div class="fields-scroll" id="fields-scroll">
+                <!-- Group 1: Needs your look -->
+                <div class="field-group" id="group-review">
+                  <div class="field-group-head">
+                    <h2 class="field-group-title" data-i18n="group_needs_look">Needs your look</h2>
+                    <span class="group-count tabular" id="group-review-count">0</span>
+                  </div>
+                  <div id="list-review" class="field-card-list"></div>
+                  <div id="all-clear-card" class="all-clear-card" hidden>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6"/>
+                      <path d="M6.8 10.2L9 12.4L13.5 7.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div>
+                      <strong data-i18n="all_clear_title">No open fields on this bill</strong>
+                      <p data-i18n="all_clear_sub">No flagged fields remain. Check blanks for missed values before export.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Group 2: Checked by you -->
+                <div class="field-group" id="group-resolved" hidden>
+                  <div class="field-group-head">
+                    <h2 class="field-group-title" data-i18n="group_checked">Checked by you</h2>
+                    <span class="group-count tabular" id="group-resolved-count">0</span>
+                  </div>
+                  <div id="list-resolved" class="field-compact-list"></div>
+                </div>
+
+                <!-- Group 3: No value read (Abstained) -->
+                <div class="field-group field-group-collapsible" id="group-abstain" hidden>
+                  <button type="button" class="collapse-toggle" id="toggle-abstain" aria-expanded="false">
+                    <span class="collapse-left">
+                      <svg class="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      <span data-i18n="group_abstain">No value read</span>
+                    </span>
+                    <span class="group-count tabular" id="group-abstain-count">0</span>
+                  </button>
+                  <div id="list-abstain" class="field-compact-list" hidden></div>
+                </div>
+
+                <!-- Group 4: Accepted by Pakka (collapsed quiet list) -->
+                <div class="field-group field-group-collapsible" id="group-accept">
+                  <button type="button" class="collapse-toggle" id="toggle-accept" aria-expanded="false">
+                    <span class="collapse-left">
+                      <svg class="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      <span data-i18n="group_accepted">Accepted by Pakka</span>
+                    </span>
+                    <span class="group-count tabular" id="group-accept-count">0</span>
+                  </button>
+                  <div id="list-accept" class="field-compact-list" hidden></div>
+                </div>
+              </div>
+
+              <div class="kbd-bar" aria-label="Keyboard shortcuts">
+                <span><kbd>J</kbd>/<kbd>K</kbd> <span data-i18n="kbd_move">Move</span></span>
+                <span><kbd>C</kbd>/<kbd>Enter</kbd> <span data-i18n="kbd_confirm">Confirm</span></span>
+                <span><kbd>E</kbd> <span data-i18n="kbd_edit">Edit</span></span>
+                <span><kbd>S</kbd> <span data-i18n="kbd_suggest">Use suggestion</span></span>
+                <span><kbd>X</kbd> <span data-i18n="kbd_not_on_bill">Not on bill</span></span>
+                <span><kbd>N</kbd> <span data-i18n="kbd_next">Next open</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: EXPORT -->
+      <section id="view-export" class="view-section" hidden>
+        <div class="container">
+          <div class="panel export-head-panel">
+            <div class="export-head-row">
+              <div>
+                <h1 class="section-title" data-i18n="export_heading">Export checked bills</h1>
+                <p class="section-sub" data-i18n="export_sub">Every row has a source column: accepted by Pakka, confirmed or corrected by a person, not on the bill, or not reviewed yet.</p>
+              </div>
+              <div class="export-actions">
+                <button type="button" id="btn-export-csv" class="btn btn-primary">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 2.5v8M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span data-i18n="btn_download_csv">Download CSV</span>
+                </button>
+                <button type="button" id="btn-export-json" class="btn btn-secondary">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 2.5v8M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span data-i18n="btn_download_json">Download JSON</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="export-select-bar">
+              <div class="export-summary-text" id="export-summary-text"></div>
+              <div class="export-select-btns">
+                <button type="button" id="btn-select-finished" class="btn btn-quiet btn-xs" data-i18n="btn_select_finished">Select finished</button>
+                <button type="button" id="btn-select-all" class="btn btn-quiet btn-xs" data-i18n="btn_select_all">Select all</button>
+                <button type="button" id="btn-select-none" class="btn btn-quiet btn-xs" data-i18n="btn_select_none">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel ledger-panel">
+            <div class="bill-table-wrap">
+              <table class="bill-table export-table" aria-label="Bills available for export">
+                <thead>
+                  <tr>
+                    <th scope="col" class="check-col"><span class="sr-only">Select</span></th>
+                    <th scope="col" data-i18n="col_bill">Supplier &amp; bill</th>
+                    <th scope="col" data-i18n="col_export_state">Review state</th>
+                    <th scope="col" class="num-col" data-i18n="col_pakka_acc">Pakka accepted</th>
+                    <th scope="col" class="num-col" data-i18n="col_person_conf">Confirmed</th>
+                    <th scope="col" class="num-col" data-i18n="col_person_corr">Corrected</th>
+                    <th scope="col" class="num-col" data-i18n="col_open">Open</th>
+                  </tr>
+                </thead>
+                <tbody id="export-bill-list"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel preview-panel">
+            <div class="ledger-header">
+              <div>
+                <h2 class="section-title-sm" data-i18n="export_preview_title">Export row preview</h2>
+                <p class="section-sub" data-i18n="export_preview_sub">The first 12 rows of your selection, with their source.</p>
+              </div>
+            </div>
+            <div class="bill-table-wrap">
+              <table class="bill-table preview-table" aria-label="Export preview">
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="col_doc">Bill ID</th>
+                    <th scope="col" data-i18n="col_field">Field</th>
+                    <th scope="col" data-i18n="col_value">Value</th>
+                    <th scope="col" data-i18n="col_source">Source</th>
+                  </tr>
+                </thead>
+                <tbody id="export-preview-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Explicit confirmation dialog for exporting bills with open fields -->
+    <div id="open-confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 3L18 17H2L10 3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M10 8v4M10 14.3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <h2 id="modal-title" data-i18n="modal_open_title">Export bills with open fields?</h2>
+        </div>
+        <p class="modal-body-text" id="modal-open-desc"></p>
+        <ul id="modal-open-list" class="modal-bill-list"></ul>
+        <p class="modal-note" data-i18n="modal_open_note">Unchecked fields will be marked as unreviewed in the exported file, not finished.</p>
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel" class="btn btn-secondary" data-i18n="btn_cancel">Cancel</button>
+          <button type="button" id="modal-confirm" class="btn btn-danger" data-i18n="btn_confirm_open_export">Confirm export with open fields</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="demo-data.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
